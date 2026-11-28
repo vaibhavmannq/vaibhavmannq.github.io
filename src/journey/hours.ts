@@ -117,7 +117,9 @@ export const BLUE_SILHOUETTE = (() => {
   const [d, r, f] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
   const dark = Number.isFinite(d) ? Math.min(1, Math.max(0, d as number)) : 1;
   const rim = Number.isFinite(r) ? Math.max(0, r as number) : dark;
-  const floor = Number.isFinite(f) ? Math.max(0, f as number) : 1;
+  // s36: the floor at 0.4 by default (the arch and stacks near-black as the render; shots `bh-sheet.jpg`): the owner's
+  // blacks call (D56/D59), so `?bh=0` is the look before and `?bh=1,1,1` keeps the floor as it was
+  const floor = Number.isFinite(f) ? Math.max(0, f as number) : dark === 0 ? 1 : 0.4;
   return { dark, rim, floor };
 })();
 if (BLUE_SILHOUETTE.dark === 0 && BLUE_SILHOUETTE.rim === 0) SILHOUETTE.bluehour = 0;
