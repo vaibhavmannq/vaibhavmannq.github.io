@@ -230,3 +230,40 @@ assert coastlib.load().HEADLAND == H
 print(f"ok headland: remnants {[r[3] for pc in L for r in pc['rocks']]}, {len(S)} pieces seaward, stacks {hs}, stumps {stumps}, "
       f"reef {reef[3]} m, gaps {[round(g, 1) for g in gaps]}, o {min(os_):.0f}..{max(os_):.0f} m, {len(c.SHELVES)} shelves, "
       f"{len(groups)} skerry groups ({len(sk)} rocks)")
+
+# ---- the boulders under the arch (s36, Task 19, R273) ----
+# Blue hour's live view showed about five boxes in a near-even row under the opening (ARCH_HEAPS' first heap as
+# angular hulls); the render has one low rounded rock there. From the live camera (src/journey/shots.json), the rock
+# above the sea inside the opening's span (az -75.5..-63.1 deg) is now 3-4 pieces: one large low one, the rest small,
+# uneven in spacing and height, all half sunk. Each is a closed, smooth (shared corners) boulder.
+import json
+cam = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src", "journey", "shots.json"),
+                     encoding="utf-8"))["bluehour"]["cam"]
+rz = math.radians(c.ARCH["rotz"]); au = np.array([math.cos(rz), math.sin(rz)]); an = np.array([-math.sin(rz), math.cos(rz)])
+seen, tris = [], 0
+for b in c.ARCH_BLOCKS:
+    V, F = c.boulder(*b); V = np.array(V); F = np.array(F); tris += len(F)
+    assert len(V) == 10 * 4 ** b[8] + 2, len(V)                                      # one icosphere, corners shared
+    E = {}
+    for f in F:
+        for e_ in ((f[0], f[1]), (f[1], f[2]), (f[2], f[0])): E[e_] = E.get(e_, 0) + 1
+    assert all(k == 1 and E.get((e_[1], e_[0])) == 1 for e_, k in E.items())        # closed, wound one way
+    assert sum(np.dot(V[f[0]], np.cross(V[f[1]], V[f[2]])) for f in F) > 0             # outward
+    W = np.array([ox, oy]) + V[:, :1] * au + V[:, 1:2] * an
+    az = np.degrees(np.arctan2(W[:, 0] - cam[0], W[:, 1] - cam[1]))
+    wet = (V[:, 2] > 0) & (az > -75.5) & (az < -63.1)
+    if wet.any():
+        seen.append((float(az[wet].mean()), float(max(np.ptp(V[:, 0]), np.ptp(V[:, 1]))), float(V[:, 2].max()), float(V[:, 2].min())))
+assert tris <= 6000, tris                                                            # beside the arch's 60 k (ARCH_TRIS)
+assert 3 <= len(seen) <= 4, seen
+big = [s_ for s_ in seen if s_[1] >= 5.0]
+assert len(big) == 1 and 1.2 <= big[0][2] <= 2.5, seen                               # one large low rock
+assert all(s_[1] <= 3.0 and s_[2] <= 1.2 for s_ in seen if s_ is not big[0]), seen  # the rest small and lower
+assert all(s_[3] <= -0.5 for s_ in seen), seen                                       # half sunk
+azs = sorted(s_[0] for s_ in seen); gaps_ = np.diff(azs)
+assert gaps_.max() >= 2.0 * gaps_.min(), azs                                         # not an even row
+# the heap round the heavy foot keeps its count and its places (the first heap is still drawn, then dropped)
+foot = c.ARCH_BLOCKS[len(c.ARCH_OPEN_ROCKS):]
+assert [b[:7] for b in foot] == c._arch_blocks()[c.ARCH_HEAPS[0][0]:] and len(foot) == c.ARCH_HEAPS[1][0]
+print(f"ok arch boulders: {len(seen)} in the opening from Blue hour (sizes {[round(s_[1], 1) for s_ in seen]} m, "
+      f"tops {[round(s_[2], 1) for s_ in seen]} m), {len(foot)} at the foot, {tris} tris")
