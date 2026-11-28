@@ -6,6 +6,7 @@ import {
   bowlPrisms,
   FALLS_AZ,
   ledgePlants,
+  NF_STUMP,
   tierLine,
   wallHeight,
   wallRadius,
@@ -134,7 +135,7 @@ describe("Night's wall as a column cliff (M8.5 #9)", () => {
 
 describe('plants on the ledge (M8.5 #9)', () => {
   it('puts 10-16 shrubs on colonnade tops near the falls, each on its column', () => {
-    const l = ledgePlants(prisms);
+    const l = ledgePlants(bowlPrisms([{ ...cam, r: 4.5 }], 'plunge', false), false); // today's falls (`?nf=0`)
     const n = l.length / 10;
     expect(n).toBeGreaterThanOrEqual(10);
     expect(n).toBeLessThanOrEqual(16);
@@ -145,5 +146,18 @@ describe('plants on the ledge (M8.5 #9)', () => {
       if (Math.abs(az - FALLS_AZ) < 32) near++;
     }
     expect(near / n).toBeGreaterThanOrEqual(0.5); // half or more near the falls
+  });
+  it('under `?nf` keeps them off the wide sheet stumps, a third or more still near the falls', () => {
+    const l = ledgePlants(prisms, true);
+    const n = l.length / 10;
+    expect(n).toBeGreaterThanOrEqual(10);
+    expect(n).toBeLessThanOrEqual(16);
+    let near = 0;
+    for (let i = 0; i < l.length; i += 10) {
+      const az = (Math.atan2((l[i + 1] as number) - BOWL.x, (l[i + 2] as number) - BOWL.y) * 180) / Math.PI;
+      expect(Math.abs(az - FALLS_AZ)).toBeGreaterThan(NF_STUMP);
+      if (Math.abs(az - FALLS_AZ) < 34) near++;
+    }
+    expect(near / n).toBeGreaterThanOrEqual(0.33);
   });
 });

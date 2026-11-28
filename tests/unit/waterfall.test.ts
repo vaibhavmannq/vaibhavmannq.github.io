@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { FLIGHT_OVERRIDES, sampleFlight } from '../../src/journey/flights';
-import { FALLS_AZ, type FallsKind, fallsLayout, SHOULDER, wallHeight } from '../../src/world/bowl';
+import {
+  BOWL,
+  bowlPrisms,
+  FALLS_AZ,
+  type FallsKind,
+  fallsLayout,
+  nightFalls,
+  SHOULDER,
+  wallHeight,
+  wallRadius,
+} from '../../src/world/bowl';
 import {
   FOAM_SEGMENTS,
   fallsGeometry,
@@ -16,8 +26,8 @@ const G = 9.8;
 const rim = wallHeight(FALLS_AZ);
 
 /** The wetted span across the main body at a drop fraction: merged [x - w, x + w] of the strands there. */
-function spans(kind: FallsKind, frac: number): [number, number][] {
-  const f = fallsLayout(kind);
+function spans(kind: FallsKind, frac: number, nf = false): [number, number][] {
+  const f = fallsLayout(kind, nf);
   const z = rim * (1 - frac);
   const iv: [number, number][] = [];
   for (const s of f.strands) {
@@ -42,7 +52,7 @@ function spans(kind: FallsKind, frac: number): [number, number][] {
 
 for (const kind of ['plunge', 'shoulder'] as const) {
   describe(`the falls, ${kind} (M8.5 #9; research/m85-night-falls-and-walls.md §3; owner waterfall 5)`, () => {
-    const f = fallsLayout(kind);
+    const f = fallsLayout(kind, false); // today's (`?nf=0`; the wide plunge has its own tests below)
 
     it('is one body from the rim to the lagoon: every strand starts at the lip or where another one struck', () => {
       for (const [i, s] of f.strands.entries()) {
@@ -146,7 +156,7 @@ describe('the shoulder (M8.5 #9)', () => {
 
 describe('the plunge (M8.5 #9)', () => {
   it('strikes nothing', () => {
-    const f = fallsLayout('plunge');
+    const f = fallsLayout('plunge', false);
     expect(f.strike).toBeNull();
     expect(f.strands.every((s) => s.after === undefined)).toBe(true);
   });
@@ -158,5 +168,128 @@ describe('the old falls stay for A/B (?falls=old)', () => {
     expect(f.strands.length).toBe(6);
     expect(f.skirt).toBeNull();
     expect(Math.sqrt(2 * G * ((f.strands[2]?.rows[0]?.z ?? 0) - 0))).toBeGreaterThan(16);
+  });
+});
+
+describe('`?nf`: the wide plunge, its skirt, rings and mist band (s37 Task 20d; owner waterfall 5, Abiqua)', () => {
+  const f = fallsLayout('plunge', true);
+  const today = fallsLayout('plunge', false);
+  const span = (s: [number, number][]) => (s.at(-1)?.[1] ?? 0) - (s[0]?.[0] ?? 0);
+  const edges = (st: (typeof f.strands)[number], r: (typeof st.rows)[number]) =>
+    [r.x - r.w, r.x + r.w].map((x) => [x, r.y + (st.tilt ?? 0) * (x - r.x), r.z] as const);
+
+  it('is only the plunge: `?falls=shoulder` and `?falls=old` ignore it, and `?nf=0` is today', () => {
+    expect(f.wide).toBe(true);
+    expect(today.wide).toBe(false);
+    expect(fallsLayout('shoulder', true).wide).toBe(false);
+    expect(fallsLayout('old', true)).toEqual(fallsLayout('old', false));
+    expect(today.band).toEqual([]);
+    expect(bowlPrisms([], 'old', true)).toEqual(bowlPrisms([], 'old', false));
+  });
+
+  it('is ~1.5x as wide as today at the lip and at the foot, with no dry gap in its upper 60 %', () => {
+    const lip = span(spans('plunge', 0.01, true)) / span(spans('plunge', 0.01));
+    const foot = span(spans('plunge', 0.98, true)) / span(spans('plunge', 0.98));
+    expect(lip).toBeGreaterThan(1.4);
+    expect(lip).toBeLessThan(1.65);
+    expect(foot).toBeGreaterThan(1.4);
+    expect(foot).toBeLessThan(1.65);
+    for (let frac = 0.02; frac <= 0.6; frac += 0.04) expect(spans('plunge', frac, true).length).toBe(1);
+  });
+
+  it('keeps 1.5 m from the ride to Midnight, which passes its left edge', () => {
+    const path = FLIGHT_OVERRIDES['night>midnight'] ?? [];
+    const pts = Array.from({ length: 400 }, (_, i) => sampleFlight(path, i / 399).pos);
+    let nearest = Number.POSITIVE_INFINITY;
+    for (const s of f.strands)
+      for (const r of s.rows)
+        for (const [x, y, z] of edges(s, r))
+          nearest = Math.min(nearest, ...pts.map(([px, py, pz]) => Math.hypot(px - x, py - y, pz - z)));
+    expect(nearest).toBeGreaterThan(1.5);
+  });
+
+  it('falls in front of the wall: no standing column of the bowl stands between it and the lagoon', () => {
+    const prisms = bowlPrisms([], 'plunge', true).filter((p) => p.kind === 0);
+    let hidden = 0;
+    for (const s of f.strands)
+      for (const r of s.rows.filter((_, i) => i % 4 === 0))
+        for (let j = 0; j <= 10; j++) {
+          const x = r.x - r.w + (2 * r.w * j) / 10;
+          const y = r.y + (s.tilt ?? 0) * (x - r.x);
+          for (const p of prisms) {
+            if (p.z + p.dz * p.length < r.z + 0.3) continue; // below the water here
+            const k = (r.z - p.z) / p.dz;
+            const ax = p.x + p.dx * k;
+            const ay = p.y + p.dy * k;
+            if (Math.abs(ax - x) < p.radius * 0.8 && ay < y && ay > y - 8) hidden++;
+          }
+        }
+    expect(hidden).toBe(0);
+  });
+
+  it('wears a skirt ~3x its foot across and ~25 % of the drop tall, in front of the wall', () => {
+    const sk = f.skirt;
+    const arc = sk?.arc;
+    expect(arc?.base.length).toBe(SKIRT_SEGMENTS + 1);
+    expect(arc?.top.length).toBe(SKIRT_SEGMENTS + 1);
+    const across = (arc?.base.at(-1)?.[0] ?? 0) - (arc?.base[0]?.[0] ?? 0);
+    const foot = span(spans('plunge', 0.98, true));
+    expect(across / foot).toBeGreaterThan(2.7);
+    expect(across / foot).toBeLessThan(3.3);
+    expect((sk?.h ?? 0) / rim).toBeGreaterThan(0.22);
+    expect((sk?.h ?? 0) / rim).toBeLessThan(0.28);
+    const footY = Math.max(...f.strands.map((s) => s.rows.at(-1)?.y ?? 0));
+    for (const [x, y] of arc?.base ?? []) {
+      const az = (Math.atan2(x - BOWL.x, y - BOWL.y) * 180) / Math.PI;
+      expect(Math.hypot(x - BOWL.x, y - BOWL.y)).toBeLessThan(wallRadius(az) - 0.9); // off the wall's face
+      expect(y).toBeLessThan(footY); // on the lagoon's side of the foot
+    }
+  });
+
+  it('spreads rings on the water from the foot, and lays a low band of mist along the walls foot', () => {
+    expect(f.rings).toBeGreaterThan(2);
+    expect(f.rings * f.pool.r).toBeLessThan(30);
+    expect(f.band.length).toBe(2);
+    for (const strip of f.band) {
+      expect(strip.h).toBeLessThanOrEqual(4);
+      expect(strip.pts.length).toBeGreaterThan(150); // round the bowl but the falls
+      for (const p of strip.pts) {
+        const az = (Math.atan2(p.x - BOWL.x, p.y - BOWL.y) * 180) / Math.PI;
+        const d = wallRadius(az) - Math.hypot(p.x - BOWL.x, p.y - BOWL.y);
+        expect(d).toBeGreaterThan(2);
+        expect(d).toBeLessThan(7);
+        expect(Math.abs(az)).toBeGreaterThan(15); // not over the falls: the skirt is there
+      }
+    }
+  });
+
+  it('stays one mesh under 9 k triangles, with the band and the rings in it', () => {
+    const g = fallsGeometry(f);
+    const info = g.getAttribute('info');
+    const count = [0, 0, 0, 0];
+    for (let i = 0; i < info.count; i++) count[info.getX(i)] = (count[info.getX(i)] ?? 0) + 1;
+    const band = f.band.reduce((n, s) => n + 2 * s.pts.length, 0);
+    expect(count).toEqual([
+      f.strands.length * (SHEET_ROWS + 1) * (SHEET_COLS + 1),
+      1 + 5 * FOAM_SEGMENTS,
+      SPRAY_COUNT * 4,
+      (SKIRT_RINGS + 1) * (SKIRT_SEGMENTS + 1) + band,
+    ]);
+    expect((g.index?.count ?? 0) / 3).toBeLessThan(9000);
+  });
+
+  it('reads `?nf=` as on, skirt, rings, band (`0` today; default all on at 1)', () => {
+    const g = globalThis as { location?: { search: string } };
+    const keep = g.location;
+    try {
+      g.location = { search: '' };
+      expect(nightFalls()).toEqual({ on: true, skirt: 1, rings: 1, band: 1 });
+      g.location = { search: '?nf=0' };
+      expect(nightFalls().on).toBe(false);
+      g.location = { search: '?nf=1,1.3,0,0.5' };
+      expect(nightFalls()).toEqual({ on: true, skirt: 1.3, rings: 0, band: 0.5 });
+    } finally {
+      g.location = keep;
+    }
   });
 });
