@@ -6,6 +6,8 @@ import {
   bowlPrisms,
   FALLS_AZ,
   ledgePlants,
+  ROUND_NEAR,
+  roundNear,
   tierLine,
   wallHeight,
   wallRadius,
@@ -145,5 +147,58 @@ describe('plants on the ledge (M8.5 #9)', () => {
       if (Math.abs(az - FALLS_AZ) < 32) near++;
     }
     expect(near / n).toBeGreaterThanOrEqual(0.5); // half or more near the falls
+  });
+});
+
+describe('the drums near the eye rounded (Task 20f, gap 10)', () => {
+  const rounded = roundNear(prisms, cam);
+  it('rounds only fallen drums within ROUND_NEAR m of the eye, the rest untouched', () => {
+    const marked = rounded.filter((p) => p.round);
+    expect(marked.length).toBeGreaterThan(20);
+    for (const p of marked) {
+      expect(p.kind).toBe(2);
+      expect(Math.hypot(p.x + (p.dx * p.length) / 2 - cam.x, p.y + (p.dy * p.length) / 2 - cam.y)).toBeLessThan(
+        ROUND_NEAR,
+      );
+    }
+    rounded.forEach((p, i) => {
+      if (!p.round) expect(p).toBe(prisms[i]);
+    });
+  });
+
+  it('draws each as a closed stone facing out, a few thousand triangles in all', () => {
+    const stones = rounded.filter((p) => p.round);
+    const g = bowlGeometry(stones, { x: -320, y: -331 });
+    const nv = g.position.length / 3;
+    expect(g.index.length / 3).toBeLessThan(stones.length * 101);
+    expect(Math.max(...g.index)).toBeLessThan(nv);
+    // every triangle's face turns away from its stone's middle (the stones are convex but for the lumps)
+    const per = nv / stones.length;
+    let out = 0;
+    for (let t = 0; t < g.index.length; t += 3) {
+      const [a, b, c] = [g.index[t], g.index[t + 1], g.index[t + 2]].map((i) => i as number) as [
+        number,
+        number,
+        number,
+      ];
+      const s = stones[Math.floor(a / per)] as (typeof stones)[number];
+      const mid = [s.x + (s.dx * s.length) / 2, s.y + (s.dy * s.length) / 2, s.z + (s.dz * s.length) / 2];
+      const P = (i: number) => [0, 1, 2].map((k) => g.position[i * 3 + k] as number);
+      const [pa, pb, pc] = [P(a), P(b), P(c)] as [number[], number[], number[]];
+      const e1 = [0, 1, 2].map((k) => (pb[k] as number) - (pa[k] as number));
+      const e2 = [0, 1, 2].map((k) => (pc[k] as number) - (pa[k] as number));
+      const n = [
+        (e1[1] as number) * (e2[2] as number) - (e1[2] as number) * (e2[1] as number),
+        (e1[2] as number) * (e2[0] as number) - (e1[0] as number) * (e2[2] as number),
+        (e1[0] as number) * (e2[1] as number) - (e1[1] as number) * (e2[0] as number),
+      ];
+      const toFace = [0, 1, 2].map((k) => (pa[k] as number) - (mid[k] as number));
+      if (n.reduce((q, x, k) => q + x * (toFace[k] as number), 0) > 0) out++;
+    }
+    expect(out / (g.index.length / 3)).toBeGreaterThan(0.98);
+    for (let i = 0; i < nv; i++)
+      expect(
+        Math.hypot(g.normal[i * 3] as number, g.normal[i * 3 + 1] as number, g.normal[i * 3 + 2] as number),
+      ).toBeCloseTo(1, 5);
   });
 });

@@ -2,14 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { SHOTS } from '../../src/journey/shots';
 import { BOWL, wallRadius } from '../../src/world/bowl';
 import {
+  CLUMP_BLADES,
   FIREFLIES,
   FLASH_S,
+  FLY_NEAR,
   fireflyHomes,
+  fireflyHomesNear,
   fireflyLight,
   flashPeriod,
+  nightFliesOn,
+  nightReedsOn,
   nightWeight,
   REEDS,
+  reedClumpSites,
+  reedClumps,
   reedPlants,
+  reedShare,
 } from '../../src/world/nightlife';
 
 describe("Night's fireflies and reeds (plan M5 Task 4; book §6; owner fireflies videos 1-3)", () => {
@@ -59,6 +67,88 @@ describe("Night's fireflies and reeds (plan M5 Task 4; book §6; owner fireflies
       if (Math.abs(bearing - 17) < 10) expect(tall).toBeLessThan(0.5);
       expect(d).toBeGreaterThan(1.2);
     }
+  });
+
+  it('Task 20f: clumps the reeds in the lower corners and along the buttress, none mid-water', () => {
+    const r = reedClumps();
+    const [cx, cy] = SHOTS.night.cam;
+    const yaw = SHOTS.night.look[0];
+    let corners = 0;
+    let buttress = 0;
+    for (let i = 0; i < CLUMP_BLADES; i++) {
+      const x = r[i * 7] as number;
+      const y = r[i * 7 + 1] as number;
+      const d = Math.hypot(x - cx, y - cy);
+      const bearing = ((((Math.atan2(x - cx, y - cy) * 180) / Math.PI - yaw + 540) % 360) - 180) as number;
+      const tall = r[i * 7 + 2] as number;
+      const az = (Math.atan2(x - BOWL.x, y - BOWL.y) * 180) / Math.PI;
+      expect(Math.hypot(x - BOWL.x, y - BOWL.y)).toBeLessThan(wallRadius(az) - 2);
+      expect(d).toBeGreaterThan(1.2);
+      if (Math.abs(bearing - 17) < 10) expect(tall).toBeLessThan(0.5);
+      // the middle of the frame stays open water: every blade off to a side
+      expect(Math.abs(bearing)).toBeGreaterThan(d < 6 ? 15 : 22);
+      expect(bearing < 0 || d < 6).toBe(true); // far ones only on the buttress's (left) side
+      if (d < 5) corners++;
+      else buttress++;
+      expect(r[i * 7 + 6]).toBeGreaterThan(0.01);
+    }
+    expect(corners).toBeGreaterThan(CLUMP_BLADES * 0.5);
+    expect(buttress).toBeGreaterThan(CLUMP_BLADES * 0.2);
+    // both corners
+    const side = (s: number) =>
+      Array.from({ length: CLUMP_BLADES }, (_, i) => i).filter((i) => {
+        const x = r[i * 7] as number;
+        const y = r[i * 7 + 1] as number;
+        const b = (((Math.atan2(x - cx, y - cy) * 180) / Math.PI - yaw + 540) % 360) - 180;
+        return Math.hypot(x - cx, y - cy) < 5 && Math.sign(b) === s;
+      }).length;
+    expect(side(-1)).toBeGreaterThan(CLUMP_BLADES * 0.2);
+    expect(side(1)).toBeGreaterThan(CLUMP_BLADES * 0.2);
+  });
+
+  it('Task 20f: any tier draws some of every clump (low a complete picture first, D54)', () => {
+    const r = reedClumps();
+    const sites = reedClumpSites();
+    const n = Math.round(CLUMP_BLADES * reedShare(0.4));
+    expect(reedShare(0.4)).toBe(0.5);
+    expect(reedShare(1)).toBe(1);
+    const per = new Array(sites.length).fill(0) as number[];
+    for (let i = 0; i < n; i++) {
+      const x = r[i * 7] as number;
+      const y = r[i * 7 + 1] as number;
+      let best = 0;
+      sites.forEach((s, k) => {
+        const b = sites[best] as (typeof sites)[number];
+        if (Math.hypot(x - s[0], y - s[1]) < Math.hypot(x - b[0], y - b[1])) best = k;
+      });
+      per[best] = (per[best] as number) + 1;
+    }
+    for (const c of per) expect(c).toBeGreaterThan(8);
+  });
+
+  it('Task 20g: ten fireflies near the lens, the rest where they were', () => {
+    const near = fireflyHomesNear();
+    const far = fireflyHomes();
+    const [cx, cy] = SHOTS.night.cam;
+    for (let i = 0; i < FIREFLIES; i++) {
+      const x = near[i * 4] as number;
+      const y = near[i * 4 + 1] as number;
+      const d = Math.hypot(x - cx, y - cy);
+      expect(near[i * 4 + 2]).toBeGreaterThanOrEqual(0.3);
+      expect(near[i * 4 + 2]).toBeLessThanOrEqual(2);
+      expect(near[i * 4 + 3]).toBe(far[i * 4 + 3]); // the same clocks: never blinking together
+      if (i < FLY_NEAR) {
+        expect(d).toBeGreaterThan(0.8);
+        expect(d).toBeLessThan(3.1);
+      } else for (let k = 0; k < 4; k++) expect(near[i * 4 + k]).toBe(far[i * 4 + k]);
+    }
+  });
+
+  it('switches: ?nr=0 and ?ff=0 keep M5 reeds and fireflies', () => {
+    expect(nightReedsOn('')).toBe(true);
+    expect(nightReedsOn('?nr=0')).toBe(false);
+    expect(nightFliesOn('?x=1')).toBe(true);
+    expect(nightFliesOn('?ff=0&nr=0')).toBe(false);
   });
 
   it('show only around Night', () => {
