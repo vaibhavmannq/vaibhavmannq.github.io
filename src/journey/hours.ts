@@ -112,9 +112,9 @@ export const BLUE_CLOUDS: Partial<Record<StopId, number>> = { bluehour: 1 };
 export const BLUE_CLOUD_LOOK = (() => {
   const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('bcl') ?? '');
   const [s, a, t] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
-  const strength = Number.isFinite(s) ? Math.max(0, s as number) : 1;
-  const away = Number.isFinite(a) ? Math.min(0.9, Math.max(0, a as number)) : 0.22;
-  const toward = Number.isFinite(t) ? Math.max(0, t as number) : 0.6;
+  const strength = Number.isFinite(s) ? Math.max(0, s as number) : 1.2; // s36 shots `bcl-sheet.jpg`: 1,0.22,0.6 too faint; 1.4,0.32,0.9 the render's left
+  const away = Number.isFinite(a) ? Math.min(0.9, Math.max(0, a as number)) : 0.28;
+  const toward = Number.isFinite(t) ? Math.max(0, t as number) : 0.75;
   return { strength, away, toward };
 })();
 if (BLUE_CLOUD_LOOK.strength === 0) BLUE_CLOUDS.bluehour = 0;
