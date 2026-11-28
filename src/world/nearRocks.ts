@@ -275,12 +275,17 @@ export function createNearRocks(
   geometry.computeBoundingSphere();
   const mesh = new Mesh(geometry, rock);
   mesh.name = 'nearrocks';
-  mesh.visible = false;
+  // s36 (the phone, III → IV): turned visible at 0.6 of the ride, the rocks' first draw set up their buffers and
+  // bindings mid-flight (a 117–134 ms frame every ride; with `?bn=0` none). So they are processed every frame from the
+  // first one (never culled), set up while the world loads, and hidden by an empty draw range instead.
+  mesh.frustumCulled = false;
+  const count = position.length / 3;
+  geometry.setDrawRange(0, 0);
   return {
     part: {
       object: mesh,
       update(f) {
-        mesh.visible = nearRocksInPlay(f.state);
+        geometry.setDrawRange(0, nearRocksInPlay(f.state) ? count : 0);
       },
       setTier() {},
       dispose() {

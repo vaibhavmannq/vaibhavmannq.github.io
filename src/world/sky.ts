@@ -324,9 +324,14 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
       dir,
     );
     // the horizon row (the haze) is never violet: skip it there; it takes BGLOW[4] of Blue hour's glow (0: none)
-    return row === undefined
-      ? archGlow(violetFn(glowed, dir) as unknown as V3, dir, 1)
-      : archGlow(glowed, dir, BGLOW[4]);
+    // Blue hour's glow on the dome's own pixels only (s36, the phone: the clouds read the sky five times a pixel over
+    // ~6 screens of cards, and the glow's two haze reads there cost a 117–184 ms frame and ~2 fps on III → IV; the
+    // cards tint toward the glow by their own branch, 19c). The mirror reflects the dome, so the water keeps it.
+    if (row === undefined) {
+      const v = violetFn(glowed, dir) as unknown as V3;
+      return smooth ? archGlow(v, dir, 1) : v;
+    }
+    return archGlow(glowed, dir, BGLOW[4]);
   };
 
   // Far things fade into the sky's soft horizon colour in their compass direction (horizonAt, used as the scene's fog),
