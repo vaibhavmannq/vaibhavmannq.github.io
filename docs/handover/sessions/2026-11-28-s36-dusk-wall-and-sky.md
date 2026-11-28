@@ -33,3 +33,17 @@ Dusk: straight 76, left 70, right 70, up 68, down 72 → **~71 %** (from ~68). W
   default.
 - The phone at Sunrise: two dips seen once on the new build, not reproduced in nine windows (watch on the next run).
 - Then Task 18 closes on the owner's word; Phase 3 continues with the next place (Blue hour, Task 19).
+
+## Later in s36 (R272; owner: "improve all 3", "use sub agents ... try new stuff")
+- Golden, Sunset, Dusk improved and closed on my side (R272): Golden ~89, Sunset ~90, Dusk ~74 %. Owed: the phone on the
+  final build (unplugged), the owner's test of Dusk's switches.
+- Owner's new rule: agents may build experiments in worktrees behind switches; I keep the one browser (memory updated).
+- **Blue hour (Task 19, drafted in the plan) begun with agents:** 19d silhouettes merged (175370b, floor 0.4 by default,
+  2f09bf2; `?bh=0` before, `?bh=1,1,1` old floor; light.test exempts Blue hour's floor per D56); 19b glow in the arch
+  merged (b22c4ee, `?bglow=0` off, defaults 10,9,0.26,0.7,0,1; shots `s36/bg2-sheet.jpg`).
+- **Stopped mid-way at the usage limit:** 19g near rocks (branch `s37-bluehour-near`, round 1 built: framing good, rocks
+  too smooth, sparks invisible; round 2 was being built, may be uncommitted in `.claude/worktrees/agent-a3e75a7fd1a90c02c`);
+  19c clouds (agent just started, `.claude/worktrees/agent-a29f0e5ae90a1785a`, likely nothing committed).
+- Not yet done for b22c4ee: Blue hour five views low/high together, rides III→IV / IV→V, the whole-night sweep,
+  `world:test` (one run on 4df1806 was still in test_reshape at the stop), the phone.
+- Next: finish 19g round 2, 19c, then 19a's audit on the merged build, sweep, phone, the owner's test.

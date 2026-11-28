@@ -393,7 +393,10 @@ no borrowed set pieces (no towers, piano, etc.).
 - **s36 (2026-11-28): Dusk's far left wall and its sky** (log `sessions/2026-11-28-s36-dusk-wall-and-sky.md`; ledger R271;
   8b686b7). 14 basalt columns where the left face stands on the beach (`wall_rocks`; Dusk's and Sunrise's left views);
   a violet high sky at Dusk, off the mirror, behind `?dv=` (his call). Low sweep and phone level. Dusk ~71 %.
-- **Next:** the owner's test of Dusk (the wall; `?dv=0` vs the violet sky); then Task 18 closes on his word. Phase 3: Sunset and Golden done on looks (2 of 9 places), 0 of 17 formally closed.
+- **s36 later:** Golden ~89, Sunset ~90, Dusk ~74 % closed on my side (R272; phone owed). Blue hour begun with agents in
+  worktrees: glow in the arch (`?bglow=0`) and silhouettes (`?bh=0`) merged; near rocks and clouds stopped mid-way
+  (see the s36 log's last section).
+- **Next:** finish Blue hour 19g/19c, its audit, sweep, phone; the owner's test of Dusk and Blue hour switches. Phase 3: Sunset and Golden done on looks (2 of 9 places), 0 of 17 formally closed.
   - Still open from before: mid at Dusk/Sunrise and the mid rides on this laptop; the headland pack fetched at every
     start; `horizon.spec.ts` (pre-existing); the Firefox smoke timing.
   - First visits: measure with `QUIET_COLD=1` (`.superpowers/quiet-browser.mjs`; a second Chrome with no shader disk
