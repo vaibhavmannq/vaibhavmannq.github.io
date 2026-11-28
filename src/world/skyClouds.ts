@@ -16,30 +16,62 @@ export function skyMode(search: string): SkyMode {
   return new URLSearchParams(search).get('sky') === 'photo' ? 'photo' : 'cards';
 }
 
-/** One hour's clouds: `cover` 0..1, the share of the sky's cards out; `opacity` of a full cloud (night clouds thin). */
+/**
+ * One hour's clouds: `cover` 0..1, the share of the sky's cards out; `opacity` of a full cloud (night clouds thin);
+ * `lean` 0..1, how far the cover leans away from Blue hour's glow (s37, Task 19c): the cards' share out is `lean` more
+ * away from it and `lean` less toward it (leanShare), so the clouds break toward the arch with no card added.
+ */
 export interface CloudWeather {
   cover: number;
   opacity: number;
+  lean: number;
 }
 
 export const CLOUD_WEATHER: Record<StopId, CloudWeather> = {
   // scattered fair-weather cumulus
-  golden: { cover: 0.4, opacity: 0.95 },
-  sunset: { cover: 0.5, opacity: 0.9 },
-  dusk: { cover: 0.36, opacity: 0.92 },
-  bluehour: { cover: 0.46, opacity: 0.88 },
+  golden: { cover: 0.4, opacity: 0.95, lean: 0 },
+  sunset: { cover: 0.5, opacity: 0.9, lean: 0 },
+  dusk: { cover: 0.36, opacity: 0.92, lean: 0 },
+  // s37 (19c): the render's cloud is dense away from the glow and breaks toward the arch
+  bluehour: { cover: 0.46, opacity: 0.88, lean: 0.14 },
   // the aurora rules: a few thin moonlit clouds
-  night: { cover: 0.08, opacity: 0.55 },
-  midnight: { cover: 0.06, opacity: 0.5 },
+  night: { cover: 0.08, opacity: 0.55, lean: 0 },
+  midnight: { cover: 0.06, opacity: 0.5, lean: 0 },
   // broken to overcast
-  beforedawn: { cover: 0.78, opacity: 0.95 },
-  firstlight: { cover: 0.72, opacity: 0.93 },
-  sunrise: { cover: 0.4, opacity: 0.95 },
+  beforedawn: { cover: 0.78, opacity: 0.95, lean: 0 },
+  firstlight: { cover: 0.72, opacity: 0.93, lean: 0 },
+  sunrise: { cover: 0.4, opacity: 0.95, lean: 0 },
 };
 
 /** Pure: two hours' weather mixed, as the light is mixed in a ride (w 0 → a, 1 → b), each channel clamped. */
 export function blendWeather(a: CloudWeather, b: CloudWeather, w: number): CloudWeather {
   const t = Math.min(1, Math.max(0, w));
   const c = (v: number) => Math.min(1, Math.max(0, v));
-  return { cover: c(a.cover + (b.cover - a.cover) * t), opacity: c(a.opacity + (b.opacity - a.opacity) * t) };
+  return {
+    cover: c(a.cover + (b.cover - a.cover) * t),
+    opacity: c(a.opacity + (b.opacity - a.opacity) * t),
+    lean: c(a.lean + (b.lean - a.lean) * t),
+  };
+}
+
+/** The share of the cards out past which they stack deep and cost without looking denser (First light, s32). */
+export const SHARE_CAP = 0.85;
+
+/**
+ * Pure: how near a direction is to Blue hour's glow, 0 (78° or more from it, overhead too) to 1 (within ~18°), from the
+ * cosine between the direction and the glow's flat aim. The cards' shader and leanShare read the same curve.
+ */
+export const TOWARD_GLOW = [0.2, 0.95] as const;
+export function towardGlow(cosToAim: number): number {
+  const t = Math.min(1, Math.max(0, (cosToAim - TOWARD_GLOW[0]) / (TOWARD_GLOW[1] - TOWARD_GLOW[0])));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Pure: one card's share out under a lean (s37, 19c): `lean` more away from the glow, `lean` less toward it, never past
+ * SHARE_CAP. With the cover near the cap (Blue hour's is 0.83) it mostly thins the side toward the glow: fewer card
+ * pixels there, none added anywhere.
+ */
+export function leanShare(share: number, lean: number, toward: number): number {
+  return Math.min(SHARE_CAP, Math.max(0, share + lean * (1 - 2 * toward)));
 }
