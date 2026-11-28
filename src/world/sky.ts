@@ -44,6 +44,16 @@ const hash3 = (c: V3): F => fract(sin(dot(c, vec3(127.1, 311.7, 74.7))).mul(4375
 /** Where the painted horizon rows are read: inside the bottom HORIZON_ROWS (6) rows of a 1024-row photo. */
 const HORIZON_V = 2.5 / 1024;
 
+/**
+ * The sky photo's compass smoothing (s36): how many texels along u the dome's sample is averaged over (`?ss=0` turns it
+ * off). The clear-sky copies rise one 8-bit level every ~8 texels (the JPEG's blocks), a staircase the decode sharpens.
+ */
+const SKY_SMOOTH = (() => {
+  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('ss') ?? '');
+  const n = Number.parseFloat(q);
+  return Number.isFinite(n) ? n : 8;
+})();
+
 /** The gold lobe toward a low sun: strength, width (1 − cos), height (in y); picked against the render (s33, R241). */
 const GLOW = [1.6, 0.25, 0.18] as const;
 
@@ -178,10 +188,23 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
     return out;
   });
   const horizonGlow = (c: V3, dir: V3): V3 => glowFn(c, dir) as unknown as V3;
+  // s36 (Task 18e, "the sky's vertical streaks"): the photos are 8-bit JPEGs, and along the compass the clear sky
+  // changes so slowly that it climbs one level per ~8 texels, a staircase whose steps the decode's curve sharpens into
+  // vertical lines (worst in Dusk's pale low sky; measured in dusk-clear.jpg: a sawtooth of period 8). The dome's
+  // sample is the mean of four taps across SKY_SMOOTH texels along u, a ramp instead of steps. A sub-pixel dither was
+  // tried first: the edge smoothing averaged it away. The haze rows (row given) keep one tap.
+  const sampleSky = (tex: typeof texA, st: Node<'vec2'>, smooth: boolean): V3 => {
+    if (!smooth || SKY_SMOOTH <= 0) return tex.sample(st).level(float(0)).rgb as unknown as V3;
+    const du = SKY_SMOOTH / 4 / 2048;
+    let acc = tex.sample(st.add(vec2(-1.5 * du, 0))).level(float(0)).rgb as unknown as V3;
+    for (const k of [-0.5, 0.5, 1.5]) acc = acc.add(tex.sample(st.add(vec2(k * du, 0))).level(float(0)).rgb) as unknown as V3;
+    return acc.mul(0.25) as unknown as V3;
+  };
   const colorAt = (dir: V3, row?: number): V3 => {
     const st = row === undefined ? equirectUV(dir) : vec2(equirectUV(dir).x, row);
+    const dome = row === undefined;
     const glowed = horizonGlow(
-      mix(decode(texA.sample(st).level(float(0)).rgb), decode(texB.sample(st).level(float(0)).rgb), u.skyWeight)
+      mix(decode(sampleSky(texA, st, dome)), decode(sampleSky(texB, st, dome)), u.skyWeight)
         .mul(u.skyGain)
         .mul(u.skyTint),
       dir,

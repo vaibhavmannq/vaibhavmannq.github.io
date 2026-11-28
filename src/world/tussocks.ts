@@ -33,6 +33,24 @@ export const TUSSOCK = {
   frame: [20, 20] as const,
 } as const;
 
+/**
+ * Dusk's plateau (s36, Task 18d's second half; the Dusk render's right third runs on as dark rank grass; s35b audit: the
+ * right view's plateau beyond the thrift was bare olive turf): drifts only, to the right of the gaze, out to its far
+ * edge; no crest fringe (the headland's edge there is the thrift's). Seeds of its own, so Sunset's stay as they were.
+ */
+export const DUSK_TUSSOCK = {
+  arc: [12, 95] as const,
+  from: 25,
+  to: 160,
+  candidates: 9000,
+  patch: 0.3,
+  /** at most this factor of growth with distance (Sunset's 2 hid the lone tree's trunk on the skyline) */
+  growMax: 1.4,
+  /** none within this many metres of Sunset's lone tree (coast.py LONE_TREE), so its trunk shows from Dusk */
+  treeClear: [62.8, 145.8, 9] as const,
+  seeds: [18_001, 18_002] as const,
+} as const;
+
 /** The tussock's kind in the plant data: drawn as the tall grass's colour (kind < 0.5) by its own mesh (meadow.ts). */
 export const TUSSOCK_KIND = 0.25;
 
@@ -40,13 +58,18 @@ export const TUSSOCK_KIND = 0.25;
  * Sunset's tussocks as plant data (PLANT_STRIDE floats each: x, y, z, yaw, height, kind, owner), shuffled so a lower
  * tier draws an even share. `surface` is the ground the meadow stands on.
  */
-export function scatterTussocks(surface: HeightAt): Float32Array {
-  const stop = STOPS.find((s) => s.id === 'sunset');
+export function scatterTussocks(surface: HeightAt, id: 'sunset' | 'dusk' = 'sunset'): Float32Array {
+  const stop = STOPS.find((s) => s.id === id);
   if (!stop) return new Float32Array(0);
-  const owner = COVE_STOPS.indexOf('sunset');
+  const dusk = id === 'dusk';
+  const owner = COVE_STOPS.indexOf(id);
   const [cx, cy, cz] = stop.cam;
   const yaw0 = stop.landscape.yaw;
-  const r = mulberry32(16_005);
+  const [a0, a1] = dusk ? DUSK_TUSSOCK.arc : [-TUSSOCK.cone, TUSSOCK.cone];
+  const from = dusk ? DUSK_TUSSOCK.from : TUSSOCK.from;
+  const to = dusk ? DUSK_TUSSOCK.to : TUSSOCK.to;
+  const patchLevel = dusk ? DUSK_TUSSOCK.patch : TUSSOCK.patch;
+  const r = mulberry32(dusk ? DUSK_TUSSOCK.seeds[0] : 16_005);
   const eyes = STOPS.map((s) => s.cam);
   const slopeAt = (x: number, y: number, e = 0.5) =>
     Math.hypot(surface(x + e, y) - surface(x - e, y), surface(x, y + e) - surface(x, y - e)) / (2 * e);
@@ -58,8 +81,8 @@ export function scatterTussocks(surface: HeightAt): Float32Array {
   };
   const inFrame = (off: number, d: number) => Math.abs(off) < TUSSOCK.frame[0] && d < TUSSOCK.frame[1];
 
-  // 1. the crest fringe
-  for (let off = -TUSSOCK.cone; off <= TUSSOCK.cone; ) {
+  // 1. the crest fringe (Sunset only)
+  for (let off = -TUSSOCK.cone; !dusk && off <= TUSSOCK.cone; ) {
     const az = ((yaw0 + off) * Math.PI) / 180;
     let best = -1e9;
     let bd = -1;
@@ -93,9 +116,9 @@ export function scatterTussocks(surface: HeightAt): Float32Array {
   }
 
   // 2. drifts over the hill, seen from the eye
-  for (let i = 0; i < TUSSOCK.candidates; i++) {
-    const d = Math.sqrt(TUSSOCK.from ** 2 + (TUSSOCK.to ** 2 - TUSSOCK.from ** 2) * r());
-    const off = (r() * 2 - 1) * TUSSOCK.cone;
+  for (let i = 0; i < (dusk ? DUSK_TUSSOCK.candidates : TUSSOCK.candidates); i++) {
+    const d = Math.sqrt(from ** 2 + (to ** 2 - from ** 2) * r());
+    const off = a0 + (a1 - a0) * r();
     const a = ((yaw0 + off) * Math.PI) / 180;
     const x = cx + d * Math.sin(a);
     const y = cy + d * Math.cos(a);
@@ -103,21 +126,22 @@ export function scatterTussocks(surface: HeightAt): Float32Array {
     const hr = r();
     const z = surface(x, y);
     if (z < 0.8 || slopeAt(x, y) > TALL_SLOPE || inFrame(off, d)) continue;
+    if (dusk && Math.hypot(x - DUSK_TUSSOCK.treeClear[0], y - DUSK_TUSSOCK.treeClear[1]) < DUSK_TUSSOCK.treeClear[2]) continue;
     const patch = coastFbm(x * 0.06 + 71, y * 0.06 + 13, 3);
-    if (keep > (patch - TUSSOCK.patch) * 4) continue;
+    if (keep > (patch - patchLevel) * 4) continue;
     let hidden = false;
     for (let k = 1; k < 24 && !hidden; k++) {
       const f = k / 24;
       if (surface(cx + (x - cx) * f, cy + (y - cy) * f) > cz + (z + 0.4 - cz) * f) hidden = true;
     }
     if (hidden) continue;
-    put(x, y, (0.6 + 0.4 * hr) * Math.max(1, Math.min(TUSSOCK.growMax, d / TUSSOCK.growFrom)));
+    put(x, y, (0.6 + 0.4 * hr) * Math.max(1, Math.min(dusk ? DUSK_TUSSOCK.growMax : TUSSOCK.growMax, d / TUSSOCK.growFrom)));
   }
 
   // one seeded shuffle: a tier draws a prefix
   const n = out.length / PLANT_STRIDE;
   const data = Float32Array.from(out);
-  const s = mulberry32(16_006);
+  const s = mulberry32(dusk ? DUSK_TUSSOCK.seeds[1] : 16_006);
   for (let i = n - 1; i > 0; i--) {
     const j = Math.floor(s() * (i + 1));
     for (let k = 0; k < PLANT_STRIDE; k++) {

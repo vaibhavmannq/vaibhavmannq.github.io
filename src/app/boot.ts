@@ -422,7 +422,14 @@ async function loadBase(
   const cove = await runSliced(scatterCoveSteps(surface), SLICE_MS, yieldTask);
   const ridgePlants = scatterRidge(ridgeGround, ridgeSite, PLANT_STOPS.indexOf('midnight'));
   // Sunset's tussocks along the sea's edge and over its hill (plan Task 16e, s33)
-  const tussocks = scatterTussocks(surface);
+  // and Dusk's over the plateau to the right of its gaze (s36, Task 18d)
+  const sunsetTussocks = scatterTussocks(surface);
+  const duskTussocks = typeof location !== 'undefined' && new URLSearchParams(location.search).get('dt') === '0'
+    ? new Float32Array(0)
+    : scatterTussocks(surface, 'dusk');
+  const tussocks = new Float32Array(sunsetTussocks.length + duskTussocks.length);
+  tussocks.set(sunsetTussocks);
+  tussocks.set(duskTussocks, sunsetTussocks.length);
   const plants = new Float32Array(cove.data.length + ridgePlants.length + tussocks.length);
   plants.set(cove.data);
   plants.set(ridgePlants, cove.data.length);
