@@ -113,4 +113,6 @@ export interface HourPreset {
   ripple: number;
   /** 0..1: the high sky deepened to violet with the sun under the horizon (s36, Task 18; the Dusk render). Dusk only (hours.ts HIGH_SKY). */
   highSky: number;
+  /** 0..1: Blue hour's rock as near-black silhouettes with a rim of last light (s36, Task 19d). Blue hour only (hours.ts SILHOUETTE). */
+  silhouette: number;
 }

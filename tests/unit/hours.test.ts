@@ -25,6 +25,12 @@ describe('hour presets from coast.py (spec §9.1)', () => {
     expect(Math.abs(length(mid.key.dir) - 1)).toBeLessThan(1e-6);
   });
 
+  it('give only Blue hour its rock silhouettes, fading through its rides (Task 19d)', () => {
+    for (const id of STOP_IDS) expect(HOURS[id].silhouette).toBe(id === 'bluehour' ? 1 : 0);
+    expect(blendHours(HOURS.dusk, HOURS.bluehour, 0.25).silhouette).toBeCloseTo(0.25, 9);
+    expect(blendHours(HOURS.bluehour, HOURS.night, 0.75).silhouette).toBeCloseTo(0.25, 9);
+  });
+
   it('give Night and Midnight an aurora, and only Midnight a cloud deck', () => {
     expect(HOURS.night.aurora).toBe(1);
     expect(HOURS.midnight.aurora).toBe(1);

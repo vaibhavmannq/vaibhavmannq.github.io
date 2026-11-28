@@ -22,6 +22,7 @@ import {
 } from 'three/tsl';
 import { BufferAttribute, BufferGeometry, Mesh, MeshStandardNodeMaterial, type Node } from 'three/webgpu';
 import type { ArchMeta } from '../assets/manifest';
+import { BLUE_SILHOUETTE } from '../journey/hours';
 import type { FrameState } from '../journey/timeline';
 import { STOP_IDS } from '../journey/types';
 import { ARCH_SEEN_FROM, ARCH_SEEN_ON } from './headland';
@@ -31,6 +32,7 @@ import { type FreshWater, seaWetNode, tideBands } from './rock';
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
 type V3 = Node<'vec3'>;
+type V4 = Node<'vec4'>;
 
 export interface ArchParts {
   /** Coast axes (x east, y north, z up), metres, around the arch's origin (meta x, y) at sea level. */
@@ -92,7 +94,73 @@ export interface RimKey {
   keyStrength: Node<'float'>;
   moonStrength: Node<'float'>;
   baked: { shadowCheap: Node<'float'> };
+  /** 0..1: Blue hour's silhouettes (light.ts; hours.ts SILHOUETTE); absent, the rock never darkens for it */
+  silhouette?: Node<'float'>;
 }
+
+/**
+ * Blue hour's silhouettes (s36, Task 19d; hours.ts SILHOUETTE, `?bh=`): at weight 1 the rock keeps this share of its
+ * albedo (so of the sky's fill and the bounce light on it), and this share of the distance fog on rock nearer than
+ * `SIL_FOG_NEAR` m (all of it again by `SIL_FOG_FAR`, so far things still fade). The arch stands 162-198 m out, the stacks
+ * 187-347 m (stacks.bin, from the Blue hour camera).
+ */
+const SIL_ALBEDO = 0.25;
+const SIL_FOG = 0.3;
+const SIL_FOG_NEAR = 400;
+const SIL_FOG_FAR = 700;
+/**
+ * The rim of last light (the Blue hour render: a faint warm edge on the arch's and stacks' sides toward the glow, the
+ * sun 3-6° under the horizon at azimuth -69°, which the key light's direction points at while its strength is 0):
+ * view-grazing faces (Fresnel-like, pow 4) × turned toward the glow's azimuth × the rock seen toward the glow. Rose,
+ * emissive, linear, before the exposure.
+ */
+const SIL_RIM: [number, number, number] = [1.0, 0.56, 0.5];
+const SIL_RIM_GAIN = 0.3;
+
+/** In a uniform branch: the rock's colour at Blue hour (other hours pay one compare). */
+const silhouetteAlbedo = Fn(([c, w, k]: [V3, F, F]) => {
+  const o = vec3(c).toVar();
+  If(w.greaterThan(0.001), () => {
+    o.mulAssign(float(1).sub(w.mul(k).mul(1 - SIL_ALBEDO)));
+  });
+  return o;
+});
+
+/** In a uniform branch: the rim of last light on rock toward the glow (keyDir: toward the set sun). */
+const silhouetteRim = Fn(([w, keyDir, gain]: [F, V3, F]) => {
+  const o = vec3(0).toVar();
+  If(w.greaterThan(0.001), () => {
+    const toPoint = normalize(positionWorld.sub(cameraPosition));
+    const sun = normalize(vec3(keyDir.x, 0.12, keyDir.z));
+    const behind = pow(
+      saturate(dot(normalize(vec3(toPoint.x, 0, toPoint.z)), normalize(vec3(keyDir.x, 0, keyDir.z)))),
+      2.0,
+    );
+    const edge = pow(float(1).sub(dot(normalWorld, toPoint.negate()).abs()), 4.0);
+    const facing = smoothstep(-0.25, 0.3, dot(normalWorld, sun));
+    o.assign(vec3(...SIL_RIM).mul(edge.mul(facing).mul(behind).mul(w).mul(gain)));
+  });
+  return o;
+});
+
+/** In a uniform branch: hands back part of the scene fog on near rock at Blue hour (mix is linear: f × (1 − t)). */
+const silhouetteFog = Fn(([fogged, lit, w, k]: [V4, V4, F, F]) => {
+  const o = vec4(fogged).toVar();
+  If(w.greaterThan(0.001), () => {
+    const near = float(1).sub(smoothstep(SIL_FOG_NEAR, SIL_FOG_FAR, positionWorld.sub(cameraPosition).length()));
+    o.assign(
+      mix(
+        fogged,
+        lit,
+        w
+          .mul(k)
+          .mul(near)
+          .mul(1 - SIL_FOG),
+      ),
+    );
+  });
+  return o;
+});
 /** How bright the rim is against the albedo it lights (by eye at Golden and Sunrise, s30). */
 const RIM_GAIN = 1.6;
 /** The darkest a vertex gets from its baked sky share: rock in the deepest corner still shows (spec §9.6). */
@@ -227,7 +295,11 @@ export function createRockMaterial(
   const material = new MeshStandardNodeMaterial();
   if (ao) material.aoNode = ao;
   // tide bands at the waterline (rock.ts, ruling R2: the arch and the stacks too); moss is never banded
-  material.colorNode = base.mul(mix(float(1), light, wall)).mul(tideBands(z, up, dry.mul(seaWetNode(wxy, fresh))));
+  const color = base.mul(mix(float(1), light, wall)).mul(tideBands(z, up, dry.mul(seaWetNode(wxy, fresh))));
+  const sil = key?.silhouette;
+  const silDark = float(BLUE_SILHOUETTE.dark);
+  // Blue hour's silhouettes (s36, Task 19d): darker rock, in its own uniform branch
+  material.colorNode = sil && BLUE_SILHOUETTE.dark > 0 ? silhouetteAlbedo(color, sil, silDark) : color;
   // Under an aurora the rock takes its green (plan M5 Task 3; book §5 "it lights the land"; owner aurora 1, 6): mostly
   // the moss and the wet rock low down and in the spray, in proportion to the sky the face sees; none in hours
   // without an aurora (the uniform is 0 there).
@@ -256,8 +328,21 @@ export function createRockMaterial(
         .mul(base)
         .mul(RIM_GAIN),
     ) as V3;
+    // Blue hour's rim of last light toward the glow (s36, Task 19d): no sun to draw the rim above, so its own term
+    if (sil && BLUE_SILHOUETTE.rim > 0)
+      glow = glow.add(silhouetteRim(sil, key.keyDir, float(SIL_RIM_GAIN * BLUE_SILHOUETTE.rim))) as V3;
   }
   if (aurora || key) material.emissiveNode = glow;
+  // Blue hour's silhouettes: less of the scene's distance fog on near rock (the fog is the scene's, boot.ts; the
+  // material's own hook hands part of it back, so every other part's fog is untouched)
+  if (sil && BLUE_SILHOUETTE.dark > 0) {
+    const sceneFog = material.setupFog.bind(material);
+    material.setupFog = (builder, outputNode) => {
+      const fogged = sceneFog(builder, outputNode);
+      if (fogged === outputNode) return fogged;
+      return silhouetteFog(fogged as V4, outputNode as V4, sil, silDark);
+    };
+  }
   material.roughnessNode = float(0.9);
   material.metalnessNode = float(0);
   return material;

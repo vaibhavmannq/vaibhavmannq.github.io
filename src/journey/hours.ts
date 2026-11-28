@@ -99,6 +99,31 @@ export const HIGH_SKY: Partial<Record<StopId, number>> = { dusk: 1 };
   if (Number.isFinite(t)) FOG_TRIM.dusk = t as number;
 }
 
+/**
+ * Blue hour's silhouettes (s36, Task 19d; the Blue hour render: arch and stacks near-black against the bright low sky,
+ * a faint rose rim of last light on the edges toward the glow; ours read as grey-violet slabs, R228). A per-hour weight
+ * on the shared rock material (arch.ts): the rock's albedo darker, less of the distance fog on rock nearer than ~400 m,
+ * and the rim. Blue hour only, through its rides; the sky and the water's shader are untouched (D48, D59).
+ * Measured on the s36 still: the slabs are sRGB ~(26, 27, 48) and the grade's Blue hour floor alone gives (18, 23, 43),
+ * so most of their value is the floor (`?blacks=today`, the owner's choice); the rock's own light and fog are the rest
+ * (the fog is only 1.4 % at the arch's 175 m, 5 % at the farthest stack's 350 m, but of a bright horizon).
+ * `?bh=dark,rim,floor` for the owner's A/B: `?bh=0` the look before; `dark` 0..1 the albedo and fog trim (default 1);
+ * `rim` × the rim (default = dark); `floor` × Blue hour's shadow floor (sRGB; default 1, unchanged: the floor lifts every
+ * dark pixel of the frame, the rock's reflection and the darkest water too, not only the rock).
+ */
+export const SILHOUETTE: Partial<Record<StopId, number>> = { bluehour: 1 };
+export const BLUE_SILHOUETTE = (() => {
+  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('bh') ?? '');
+  const [d, r, f] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
+  const dark = Number.isFinite(d) ? Math.min(1, Math.max(0, d as number)) : 1;
+  const rim = Number.isFinite(r) ? Math.max(0, r as number) : dark;
+  const floor = Number.isFinite(f) ? Math.max(0, f as number) : 1;
+  return { dark, rim, floor };
+})();
+if (BLUE_SILHOUETTE.dark === 0 && BLUE_SILHOUETTE.rim === 0) SILHOUETTE.bluehour = 0;
+if (BLUE_SILHOUETTE.floor !== 1)
+  SHADOW_FLOOR.bluehour = SHADOW_FLOOR.bluehour.map((c) => c * BLUE_SILHOUETTE.floor) as RGB;
+
 export const MIST: Record<StopId, number> = {
   golden: 0,
   sunset: 0,
@@ -156,6 +181,7 @@ function preset(id: StopId): HourPreset {
     grade: id === 'golden' ? 1 : 0,
     ripple: RIPPLE[id] ?? 0,
     highSky: HIGH_SKY[id] ?? 0,
+    silhouette: SILHOUETTE[id] ?? 0,
   };
 }
 
@@ -279,5 +305,6 @@ export function blendHours(a: HourPreset, b: HourPreset, w: number): HourPreset 
     grade: lerp(a.grade, b.grade, w),
     ripple: lerp(a.ripple, b.ripple, w),
     highSky: lerp(a.highSky, b.highSky, w),
+    silhouette: lerp(a.silhouette, b.silhouette, w),
   };
 }
