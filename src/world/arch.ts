@@ -14,6 +14,7 @@ import {
   positionWorld,
   pow,
   saturate,
+  sin,
   smoothstep,
   varying,
   vec2,
@@ -22,7 +23,7 @@ import {
 } from 'three/tsl';
 import { BufferAttribute, BufferGeometry, Mesh, MeshStandardNodeMaterial, type Node } from 'three/webgpu';
 import type { ArchMeta } from '../assets/manifest';
-import { BLUE_SILHOUETTE } from '../journey/hours';
+import { BLUE_SILHOUETTE, NIGHT_WALL_LOOK } from '../journey/hours';
 import type { FrameState } from '../journey/timeline';
 import { STOP_IDS } from '../journey/types';
 import { ARCH_SEEN_FROM, ARCH_SEEN_ON } from './headland';
@@ -96,6 +97,8 @@ export interface RimKey {
   baked: { shadowCheap: Node<'float'> };
   /** 0..1: Blue hour's silhouettes (light.ts; hours.ts SILHOUETTE); absent, the rock never darkens for it */
   silhouette?: Node<'float'>;
+  /** 0..1: Night's walls as dark rock (light.ts; hours.ts NIGHT_WALLS); absent, the rock keeps today's look */
+  nightWalls?: Node<'float'>;
 }
 
 /**
@@ -158,6 +161,82 @@ const silhouetteFog = Fn(([fogged, lit, w, k]: [V4, V4, F, F]) => {
           .mul(1 - SIL_FOG),
       ),
     );
+  });
+  return o;
+});
+/**
+ * Night's walls (s37, Task 20b; hours.ts NIGHT_WALLS, `?nw=`). The render's wall is sRGB ~(30, 25, 21): this brown at
+ * luminance 1 (linear), which dry rock's lit colour takes at its own brightness x `dark`; NW_TINT of it, so dry faces
+ * keep a little of the aurora's green. Moss keeps its green only on the tops (the tier line, the rim) and in the line
+ * low at the water (z metres over the lagoon), where the aurora's light on it is olive (the render's (47, 57, 39)).
+ */
+const NW_BROWN: [number, number, number] = [1.27, 0.95, 0.73];
+const NW_TINT = 0.85;
+/** the moss line: full from NW_LINE[0] to NW_LINE[1] m over the water, gone by NW_LINE[2] */
+const NW_LINE = [-0.3, 0.6, 2.6, 4.6] as const;
+/** how much of the line keeps its own colour (the rest is re-toned as dry rock) */
+const NW_LINE_KEEP = 0.9;
+/** the aurora's light on the moss line, linear, before the exposure (x the aurora and `?nw=,,,moss`) */
+const NW_LINE_GLOW: [number, number, number] = [0.01, 0.015, 0.005];
+/** soft horizontal bands: two periods (m), and a slow wander round the bowl so they never read as ruled lines */
+const NW_BAND = [5.5, 2.3] as const;
+/**
+ * Fewer verticals at distance: the prisms' own tones and joints (one cell per prism on the bowl, so a barcode at
+ * range) fade toward an even wall from NW_FADE[0] to NW_FADE[1] m, or where a column is under ~4 px (fwidth), by
+ * NW_FADE_K; the drums' horizontal cuts stay.
+ */
+const NW_FADE = [18, 60] as const;
+const NW_FADE_K = 0.75;
+
+/** The moss line low at the water (Night's walls). */
+const nightLine = (z: F): F =>
+  smoothstep(NW_LINE[0], NW_LINE[1], z).mul(float(1).sub(smoothstep(NW_LINE[2], NW_LINE[3], z))) as F;
+
+/** In a uniform branch: the prisms' tones and joints faded toward an even wall at range (Night only). */
+const nightVerticals = Fn(([v, px, w]: [F, F, F]) => {
+  const o = float(v).toVar();
+  If(w.greaterThan(0.001), () => {
+    const range = positionWorld.sub(cameraPosition).length();
+    const far = smoothstep(NW_FADE[0], NW_FADE[1], range).max(smoothstep(0.08, 0.3, px));
+    o.assign(mix(v, float(1), far.mul(w).mul(NW_FADE_K)));
+  });
+  return o;
+});
+
+/** In a uniform branch: the aurora's olive light on the moss line low at the water (Night only). */
+const nightLineGlow = Fn(([w, aurora, dry, gain]: [F, F, F, F]) => {
+  const o = vec3(0).toVar();
+  If(w.greaterThan(0.001), () => {
+    const line = nightLine(positionWorld.y);
+    // more where the moss grows, a little on the bare wet rock between
+    const mossy = float(1).sub(dry).mul(0.6).add(0.4);
+    o.assign(vec3(...NW_LINE_GLOW).mul(line.mul(mossy).mul(aurora).mul(w).mul(gain)));
+  });
+  return o;
+});
+
+/**
+ * In a uniform branch, on the lit colour before the fog (Night only): dry rock re-toned to the render's dark brown at
+ * its own brightness x `dark`, in soft horizontal bands; moss on the tops and the line at the water keep their colour.
+ */
+const nightTone = Fn(([lit, dry, w, dark, band]: [V4, F, F, F, F]) => {
+  const o = vec4(lit).toVar();
+  If(w.greaterThan(0.001), () => {
+    const z = positionWorld.y;
+    const top = smoothstep(0.55, 0.8, normalWorld.y);
+    const keep = float(1).sub(dry).mul(top).max(nightLine(z).mul(NW_LINE_KEEP));
+    const share = float(1).sub(keep).mul(NW_TINT).mul(w);
+    const wander = sin(positionWorld.x.mul(0.06).add(0.4))
+      .mul(1.2)
+      .add(sin(positionWorld.z.mul(0.045).add(1.1)).mul(0.9));
+    const bands = sin(z.mul((2 * Math.PI) / NW_BAND[0]).add(wander))
+      .mul(0.65)
+      .add(sin(z.mul((2 * Math.PI) / NW_BAND[1]).add(wander.mul(1.3).add(1.7))).mul(0.35))
+      .mul(band)
+      .add(1);
+    const l = dot(lit.rgb, vec3(0.2126, 0.7152, 0.0722));
+    const toned = vec3(...NW_BROWN).mul(l.mul(dark).mul(bands));
+    o.assign(vec4(mix(lit.rgb, toned, share), lit.a));
   });
   return o;
 });
@@ -295,11 +374,14 @@ export function createRockMaterial(
     .sub(smoothstep(zpx, zpx.add(0.07), toCut))
     .mul(open)
     .mul(smoothstep(0.4, 0.15, zpx)); // fades where a cut would be under a pixel (no shimmer far away)
-  const light = float(1)
+  const nw = key?.nightWalls;
+  const night = nw && NIGHT_WALL_LOOK.strength > 0 ? nw : undefined;
+  const vertical = float(1)
     .add(columnShade)
     .add(facetShade)
-    .mul(float(1).sub(joint.mul(JOINT_DARK)))
-    .mul(float(1).sub(drum.mul(DRUM_DARK)));
+    .mul(float(1).sub(joint.mul(JOINT_DARK)));
+  // Night's walls (s37, Task 20b): the prisms' tones and joints fade at range, in their own uniform branch
+  const light = (night ? nightVerticals(vertical, px, night) : vertical).mul(float(1).sub(drum.mul(DRUM_DARK)));
   const material = new MeshStandardNodeMaterial();
   if (ao) material.aoNode = ao;
   // tide bands at the waterline (rock.ts, ruling R2: the arch and the stacks too); moss is never banded
@@ -322,6 +404,8 @@ export function createRockMaterial(
       .mul(aurora)
       .mul(catchGreen)
       .mul(attribute('light', 'float')) as V3;
+    // Night's walls (s37, Task 20b): the aurora's olive light on the moss line low at the water
+    if (night) glow = glow.add(nightLineGlow(night, aurora, dry, float(NIGHT_WALL_LOOK.moss))) as V3;
   }
   // The rim (plan world-to-100 Task 11b, C5): a rock seen against a low sun shows a thin bright edge where its faces
   // turn side-on to the eye and the light grazes them (reference book §8 backlight; the Golden and Sunrise renders'
@@ -345,13 +429,18 @@ export function createRockMaterial(
   }
   if (aurora || key) material.emissiveNode = glow;
   // Blue hour's silhouettes: less of the scene's distance fog on near rock (the fog is the scene's, boot.ts; the
-  // material's own hook hands part of it back, so every other part's fog is untouched)
-  if (sil && BLUE_SILHOUETTE.dark > 0) {
+  // material's own hook hands part of it back, so every other part's fog is untouched). Night's walls (s37, Task 20b):
+  // the lit colour re-toned before the fog, in the same hook (the lights are the scene's, so the tone is set after them)
+  const silOn = sil !== undefined && BLUE_SILHOUETTE.dark > 0;
+  if (silOn || night) {
     const sceneFog = material.setupFog.bind(material);
+    const dark = float(NIGHT_WALL_LOOK.dark);
+    const band = float(NIGHT_WALL_LOOK.band);
     material.setupFog = (builder, outputNode) => {
-      const fogged = sceneFog(builder, outputNode);
-      if (fogged === outputNode) return fogged;
-      return silhouetteFog(fogged as V4, outputNode as V4, sil, silDark);
+      const lit = night ? (nightTone(outputNode as V4, dry, night, dark, band) as unknown as Node) : outputNode;
+      const fogged = sceneFog(builder, lit);
+      if (!silOn || !sil || fogged === lit) return fogged;
+      return silhouetteFog(fogged as V4, lit as V4, sil, silDark);
     };
   }
   material.roughnessNode = float(0.9).sub(sheen.mul(0.9 - WET_SHEEN.rough));

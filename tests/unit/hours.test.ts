@@ -31,6 +31,21 @@ describe('hour presets from coast.py (spec §9.1)', () => {
     expect(blendHours(HOURS.bluehour, HOURS.night, 0.75).silhouette).toBeCloseTo(0.25, 9);
   });
 
+  it('give only Night its dark walls, fading through its rides (Task 20b)', () => {
+    for (const id of STOP_IDS) expect(HOURS[id].nightWalls).toBe(id === 'night' ? 1 : 0);
+    expect(blendHours(HOURS.bluehour, HOURS.night, 0.25).nightWalls).toBeCloseTo(0.25, 9);
+    expect(blendHours(HOURS.night, HOURS.midnight, 0.75).nightWalls).toBeCloseTo(0.25, 9);
+  });
+
+  it("lower Night's shadow floor by half by default, Midnight keeping its own (Task 20c, `?nb=`)", () => {
+    const mid = HOURS.midnight.shadowFloor;
+    const half = blendHours(HOURS.night, HOURS.midnight, 0.5).shadowFloor;
+    for (let i = 0; i < 3; i++) {
+      expect(HOURS.night.shadowFloor[i]).toBeCloseTo((mid[i] as number) * 0.5, 9);
+      expect(half[i]).toBeCloseTo((mid[i] as number) * 0.75, 9);
+    }
+  });
+
   it('give Night and Midnight an aurora, and only Midnight a cloud deck', () => {
     expect(HOURS.night.aurora).toBe(1);
     expect(HOURS.midnight.aurora).toBe(1);
