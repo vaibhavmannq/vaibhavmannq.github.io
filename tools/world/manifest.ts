@@ -15,6 +15,8 @@ const world = fileURLToPath(new URL('../../public/world/', import.meta.url));
 const INLINED = new Set(['manifest.json', 'base/base.json', 'sky/sky.json']);
 /** What the first view needs (spec §12): the Golden sky and still, and the poster behind the name. */
 const STAGE_A = new Set(['sky/golden.jpg', 'stills/golden.webp', 'stills/poster.webp']);
+/** export_parts.py `_keep_old_stacks` (STACKS_KEEP_OLD=1): the A/B copy, described by base.json's `stacksOld`. */
+const STACKS_OLD = `${HEADLAND_PACK}stacks-old.bin`;
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -50,6 +52,8 @@ const files: FileEntry[] = walk(world)
   .filter((path) => !INLINED.has(path))
   // sound loads only after the visitor turns it on (plan M8 Task 9), outside the speed bar and the place budgets
   .filter((path) => !path.startsWith('sound/'))
+  // the stacks before Task 19e's reshape load only on the owner's `?stacks=old` A/B: outside the place budget
+  .filter((path) => path !== STACKS_OLD)
   .sort()
   .map((path) => {
     const bytes = readFileSync(join(world, path));
@@ -74,6 +78,7 @@ const manifest: Manifest = {
     cave: base.cave,
     arch: base.arch,
     stacks: base.stacks,
+    stacksOld: base.stacksOld,
     cliffs: base.cliffs,
     grove: base.grove,
     patches: base.patches,

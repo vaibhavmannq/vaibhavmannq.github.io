@@ -47,12 +47,17 @@ line_rocks = [r for pc in H for r in pc["rocks"]]
 assert not [r for r in c.ROCKS if s_of(*r[:2]) < 0 and abs(o_of(*r[:2])) < 60 and r[3] > 5.0 and r not in line_rocks], "a tall stray rock landward of the arch"
 assert not [r for r in c.ROCKS if s_of(*r[:2]) > 0 and abs(o_of(*r[:2])) < 80 and r[3] > 2.5 and r not in line_rocks], "rubble taller than the stumps"
 
-# seaward the pieces run out from the arch: stacks, then stumps, then a reef
+# seaward the pieces run out from the arch: stacks, then stumps, then a reef. Task 19e (s37): one broad lump low in the
+# water stands among the stacks (owner §6, "never in an even row"), not after them
 assert S[0]["s"] > c.ARCH_LEG
 kinds = [pc["kind"] for pc in S]
 assert kinds[-1] == "reef" and kinds.count("reef") == 1, kinds
-n_st = sum(k in ("stack", "split") for k in kinds)
-assert all(k in ("stack", "split") for k in kinds[:n_st]) and all(k == "stump" for k in kinds[n_st:-1]) and n_st < len(kinds) - 2, kinds
+assert kinds.count("lump") == 1, kinds
+n_st = sum(k in ("stack", "split", "lump") for k in kinds)
+assert all(k in ("stack", "split", "lump") for k in kinds[:n_st]) and all(k == "stump" for k in kinds[n_st:-1]) and n_st < len(kinds) - 2, kinds
+assert kinds[0] != "lump" and kinds[n_st - 1] != "lump", kinds      # stacks on both sides of it
+lump = next(pc for pc in S if pc["kind"] == "lump")["rocks"][0]
+assert lump[3] <= 8.0 and lump[2] >= 8.0, lump                       # low (all foot, as a stump) and broad
 
 # the line wanders on a gentle curve, up to +-40 m across, not in a ruled row and not by jitter
 first = [pc["rocks"][0] for pc in S]
@@ -60,25 +65,31 @@ assert all(abs(o_of(*r[:2]) - c.line_curve(s_of(*r[:2]))) <= 6.5 for r in first)
 os_ = [o_of(*r[:2]) for pc in S for r in pc["rocks"]]
 assert max(abs(o) for o in os_) <= 40.0 and max(os_) - min(os_) >= 40.0, os_
 
-# "stacks fall in height seaward": each <= 0.8x the one landward of it, +-15 % (the arch's top is the first)
+# Until s37: "stacks fall in height seaward", each 0.8x the one landward of it +-15 %. From Blue hour that read as an
+# even row of shrinking spires (Task 19e; owner §6). Now: lower seaward overall but not step by step. Every stack under
+# the arch's top, the first the tallest, the seaward half lower than the landward half, and at least one stack taller
+# than the one landward of it; no two steps alike (ratios at least 0.1 apart).
 hs = [r[3] for pc in S if pc["kind"] in ("stack", "split") for r in sorted(pc["rocks"], key=lambda r: s_of(*r[:2]))]
-prev = c.ARCH_TOP
-for h in hs:
-    assert 0.8 * 0.85 <= h / prev <= 0.8 * 1.15, (h, prev, h / prev)
-    prev = h
+assert max(hs) < c.ARCH_TOP and hs[0] == max(hs), hs
+assert np.mean(hs[len(hs) // 2:]) < 0.75 * np.mean(hs[:len(hs) // 2]), hs
+steps = [b / a for a, b in zip(hs, hs[1:])]
+assert any(q > 1.0 for q in steps), steps
+assert min(abs(a - b) for i, a in enumerate(steps) for b in steps[i + 1:]) >= 0.1, steps
 stumps = [pc["rocks"][0][3] for pc in S if pc["kind"] == "stump"]
 assert all(h <= 4.0 for h in stumps) and stumps == sorted(stumps, reverse=True) and stumps[0] < 0.5 * hs[-1], stumps
 
-# "no two gaps alike": the open water between neighbouring pieces, no two within 20 % of each other
+# "no two gaps alike": the open water between neighbouring pieces, no two within 20 % of each other. Task 19e: one pair
+# stands close (2-5 m of water between them), the rest more than 5 m apart
 gaps = [edge(S[i], S[i + 1]) for i in range(len(S) - 1)]
-assert min(gaps) > 5.0, gaps
+assert sum(2.0 <= g <= 5.0 for g in gaps) == 1 and sorted(gaps)[1] > 5.0, gaps
 for i in range(len(gaps)):
     for j in range(i + 1, len(gaps)):
         assert max(gaps[i], gaps[j]) / min(gaps[i], gaps[j]) >= 1.2, (i, j, gaps)
 
-# two leaning (<= 0.12), the rest near upright; one stack split in two on one shelf, a narrow gap between the halves
+# one leaning (<= 0.12; Task 19e: until s37 two), the rest near upright; one stack split in two on one shelf, a narrow
+# gap between the halves
 leans = [abs(r[4]) for pc in H for r in pc["rocks"]]
-assert sum(0.05 <= l <= 0.12 for l in leans) == 2 and sum(l > 0.03 for l in leans) == 2, leans
+assert sum(0.05 <= l <= 0.12 for l in leans) == 1 and sum(l > 0.03 for l in leans) == 1, leans
 split = [pc for pc in H if len(pc["rocks"]) > 1]
 assert len(split) == 1 and split[0]["kind"] == "split" and len(split[0]["rocks"]) == 2, kinds
 a_, b_ = split[0]["rocks"]
@@ -99,7 +110,7 @@ for pc in H:
         zz = zs[zs <= h]
         depth = np.array([r * c.rock_prof(z, h, (z - base) / (h - base)) - c.rock_radius(z, r, h, base) for z in zz])
         assert 0.6 <= depth.max() <= 1.5 and -0.3 <= zz[depth.argmax()] <= 1.2, (pc["kind"], r, h, depth.max(), zz[depth.argmax()])
-        if h > 3.5:
+        if h > 3.5 and pc["kind"] != "lump":    # (Task 19e: the low lump, 5.5 m, is all foot like the stumps)
             assert c.rock_radius(0.4, r, h, base) < c.rock_radius(3.0, r, h, base) - 0.5, (r, h)
         rings = np.array(c.rock_rings(base, h))
         band = rings[(rings >= -0.6) & (rings <= min(h, 1.5))]
@@ -132,7 +143,11 @@ assert sum(len(sh["discs"]) for sh in c.SHELVES) == len(H) and any(len(sh["discs
 rk = c.stack_rocks()
 assert [(k["x"], k["y"], k["r"], k["h"], k["lean"]) for k in rk] == [r for r in line_rocks]   # every rock, with its lean
 forms = [k["form"] for k in rk]
-assert forms.count("spire") >= 2 and forms.count("wedge") >= 1 and forms.count("block") == 1, forms
+# Task 19e (s37): until s37 three spires and two wedges (sawtooth sails from Blue hour); now one slender spire, no
+# wedge, the parent's block, and blunt stacks (rounded shoulders, tops tilted and broken), each its own
+assert forms.count("spire") == 1 and forms.count("wedge") == 0 and forms.count("block") == 1 and forms.count("blunt") >= 3, forms
+bl = [k for k in rk if k["form"] == "blunt"]
+assert len({(k["tilt"], k["step"], k["e"]) for k in bl}) == len(bl), "two blunt stacks alike"
 assert len({(k["form"], k["r"], k["h"]) for k in rk}) == len(rk), "two pieces alike"
 spires = [k for k in rk if k["form"] == "spire"]
 assert [k["h"] for k in spires] == sorted((k["h"] for k in spires), reverse=True), "spires get smaller out to sea"
@@ -165,6 +180,14 @@ for k in rk:
         sheer = math.degrees(math.atan(1 / max(abs(np.polyfit(zs, lo, 1)[0]), 1e-9)))
         assert 50.0 <= slope <= 65.0 and sheer >= 80.0, (k["h"], slope, sheer)
         measured.append(round(slope))
+    if k["form"] == "blunt":                                         # rounded shoulders: the top narrows, not a cut edge
+        shoulder = req(k, 0.97 * k["h"]) / req(k, 0.6 * k["h"])
+        assert 0.5 <= shoulder <= 0.85, (k["h"], shoulder)
+        assert req(k, 0.8 * k["h"]) / req(k, 0.6 * k["h"]) >= 0.85, k["h"]          # the shoulder only near the top
+        f = math.radians(k["face"]); P = c.stack_section(k, k["h"] * 0.9, 200)     # the top tilted and broken
+        tops = c.stack_top(k, P[:, 0], P[:, 1])
+        assert np.ptp(tops) >= 0.06 * k["h"], (k["h"], np.ptp(tops))
+        assert c.stack_top(k, k["x"] + k["lean"] * k["h"], k["y"]) >= 0.85 * k["h"], k["h"]
     if k["form"] == "block":                                         # a broad flat top, broken by a step
         f = math.radians(k["face"]); P = c.stack_section(k, k["h"] * 0.97, 400)
         cx, cy = P.mean(0); g = np.mgrid[-1:1:41j, -1:1:41j].reshape(2, -1).T * np.abs(P - [cx, cy]).max()

@@ -682,15 +682,20 @@ LINE_BEND_S0 = ARCH_LEG + 4.0   # the bend starts just past the arch's seaward f
 def line_curve(s): return LINE_BEND * math.sin(math.pi * (s - LINE_BEND_S0) / LINE_BEND_L)
 
 # Seaward of the arch: (kind, open water before it (m, edge to edge; no two alike), offset off the curve, rocks: (r, h, lean)...)
-# Heights 66 (arch) > 50 > 39 > 28 | 25 > 19 > 13.5 > 11: each 0.71-0.89 of the one before. The split's halves stand
-# 2.5 m apart on one shelf. Then two stumps and a reef 0.5 m above the sea.
-_PIECES = (("stack", 19.0, -3.0, ((14.0, 50.0, 0.02),)),
-           ("stack", 6.0, 2.0, ((11.0, 39.0, -0.03),)),            # close behind the first: they overlap from Blue hour
-           ("split", 12.5, 2.0, ((8.0, 28.0, 0.0), (6.5, 25.0, 0.01))),
-           ("stack", 29.0, 3.0, ((7.0, 19.0, 0.09),)),           # leaning
-           ("stack", 10.0, -2.0, ((6.0, 13.5, -0.02),)),
-           ("stack", 44.0, 0.0, ((5.5, 11.0, -0.11),)),          # leaning
-           ("stump", 15.5, 2.0, ((6.0, 3.2, 0.0),)),
+# Task 19e (s37; owner §6 "never in an even row"; the Blue hour render's blunt, massive stacks, each different): until
+# s37 the heights fell 50 > 39 > 28 | 25 > 19 > 13.5 > 11, each 0.71-0.89 of the one before, which from Blue hour read
+# as an even row of shrinking spires. Now the line still runs lower seaward overall (stumps and a reef at its end) but
+# not step by step: a massive blunt stack, a lower broken one close beside it (the pair), the split (the one slender
+# spire and its broken half), a broad lump low in the water, a taller broken stack leaning ~6 deg behind it, a low
+# blunt block; widths varied (r 5.5-13 m). The split's halves stand 2.5 m apart on one shelf. Then two stumps and a
+# reef 0.5 m above the sea.
+_PIECES = (("stack", 19.0, -3.0, ((13.0, 50.0, 0.02),)),
+           ("stack", 3.5, 2.0, ((8.5, 32.0, -0.02),)),            # the pair: close beside the first, overlapping from Blue hour
+           ("split", 13.0, 2.0, ((8.0, 34.0, 0.0), (5.5, 14.0, 0.01))),
+           ("lump", 7.0, 4.0, ((9.0, 5.5, 0.0),)),                # a broad lump low in the water
+           ("stack", 30.0, -1.0, ((6.5, 21.0, 0.10),)),           # the one leaning: 0.1 x h at its top, ~6 deg
+           ("stack", 10.0, 0.0, ((8.0, 11.0, -0.01),)),
+           ("stump", 41.0, 2.0, ((6.0, 3.2, 0.0),)),
            ("stump", 23.5, -3.0, ((4.5, 1.6, 0.0),)),
            ("reef", 54.0, 4.0, ((8.0, 0.5, 0.0),)))
 SPLIT_GAP, SPLIT_TURN = 2.5, math.radians(35.0)                       # the split runs 35 deg off the line
@@ -807,14 +812,19 @@ def rock_rings(base, h):
 # per rock: its form and the azimuth its form faces (degrees from +x): a wedge's slope, a spire's shoulder, a block's
 # broken step, the fall of a broken top. 35 deg is screen-right from Golden, Sunset and Dusk (they look north-west at
 # the line) and close to it from Blue hour, so a wedge facing it shows its slope against the sky.
+# Task 19e (s37): seaward of the arch the three spires and two wedges read from Blue hour as sawtooth sails in an even
+# row (live s36 shots; the render's stacks are blunt, rounded, massive, each different). Now one slender spire is
+# left (the split's taller half); the rest are blunt stacks: a rounded mass with rounded shoulders, its top tilted and
+# broken by a step, each with its own tilt, step and width (a blunt form's extra values: top tilt (deg), step (share
+# of h), elongation along its facing).
 _FORMS = ((("broken", 120.0),),                     # the small remnant beside the parent mass
           (("block", 75.0),),                       # the parent mass: a broad block, its flat top broken by a step
-          (("spire", 35.0),),                       # the first stack: the tallest spire, its tip off-centre
-          (("wedge", 35.0),),                       # a wedge, its slope across the views
-          (("spire", 200.0), ("broken", 300.0)),    # the split pair: a spire and its broken half
-          (("spire", 250.0),),                      # the leaning spire, its blade turned the other way from the first
-          (("wedge", 215.0),),                      # a small wedge sloping the other way
-          (("broken", 160.0),),                     # the last stack, leaning, its top fallen in
+          (("blunt", 35.0, 6.0, 0.05, 1.3),),       # the first stack: massive, broad across the views, its top a gentle tilt
+          (("blunt", 250.0, 11.0, 0.09, 1.05),),    # the pair's lower one: rounder, its top falling the other way
+          (("spire", 200.0), ("broken", 300.0)),    # the split: the one slender spire and its broken half
+          (("stump", 60.0),),                       # the lump low in the water
+          (("blunt", 160.0, 8.0, 0.1, 1.15),),      # the leaning one, its top fallen in toward its lean
+          (("blunt", 100.0, 14.0, 0.12, 1.4),),     # a low broad block, its top steeply tilted and broken
           (("stump", 0.0),), (("stump", 90.0),), (("reef", 30.0),))
 assert len(_FORMS) == len(HEADLAND) and all(len(f) == len(pc["rocks"]) for f, pc in zip(_FORMS, HEADLAND))
 for _pc, _f in zip(HEADLAND, _FORMS): _pc["forms"] = list(_f)
@@ -832,11 +842,21 @@ SPIRE_UPPER = 0.5
 SPIRE_END = 1.3
 SPIRE_BREAK = 50.0
 WEDGE_SLOPE = (56.0, 59.0)   # the slope of a large / a small wedge's sloping side, degrees (brief: 50-65)
+# A blunt stack (Task 19e): its body rounds in from BLUNT_SHOULDER of its height to BLUNT_TOP of its width at the top
+# (a quarter-round shoulder, not a cut edge), and Blender smooths its upper part (BLUNT_SMOOTH: iterations, and the
+# share of its height above which it smooths) so the shoulders stay round after the voxel remesh.
+BLUNT_SHOULDER, BLUNT_TOP = 0.72, 0.62
+BLUNT_SMOOTH = (12, 0.55)
 # per form: the section's superellipse exponent (2 round, higher boxier), its elongation along the facing, and how
 # much it tapers to the top (a share of its radius)
 STACK_SECTIONS = dict(spire=(2.4, 1.5, 0.2), wedge=(2.8, 1.1, 0.15), block=(3.6, 1.3, 0.08), broken=(2.6, 1.25, 0.2),
-                      stump=(2.2, 1.2, 0.0), reef=(2.0, 1.5, 0.0), shelf=(2.0, 1.0, 0.0))
-CUT_TOP = ("block", "broken", "wedge", "reef", "shelf", "spire")   # forms whose top is a cut surface (the solid runs on higher)
+                      blunt=(2.4, 1.2, 0.1), stump=(2.2, 1.2, 0.0), reef=(2.0, 1.5, 0.0), shelf=(2.0, 1.0, 0.0))
+CUT_TOP = ("block", "broken", "wedge", "reef", "shelf", "spire", "blunt")   # forms whose top is a cut surface (the solid runs on higher)
+
+def _sec(k):
+    """A rock's section values (exponent, elongation, taper): its form's, with a blunt rock's own elongation."""
+    p, e, tp = STACK_SECTIONS[k["form"]]
+    return p, k.get("e", e), tp
 
 def _superellipse(n, p):
     """n points round a superellipse of exponent p (2 a circle, higher boxier): angles, unit half-widths."""
@@ -850,12 +870,15 @@ def stack_body(form, t):
         needle = np.clip((SPIRE_END - t) / (SPIRE_END - SPIRE_SHOULDER[1]), 0, 1) ** 2.1
         return (1.0 - taper * np.minimum(t, 1.0)) * (1 - (1 - SPIRE_UPPER) * sm(*SPIRE_SHOULDER, t)) * needle
     if form == "stump": return (1.0 - 0.35 * t * t) * np.sqrt(np.clip(1 - t ** 6, 0, 1))   # low and rounded
+    if form == "blunt":                     # a column whose shoulders round in over its top quarter
+        u = np.clip((t - BLUNT_SHOULDER) / (1 - BLUNT_SHOULDER), 0, 1)
+        return (1.0 - taper * t) * (1 - (1 - BLUNT_TOP) * (1 - np.sqrt(np.clip(1 - u * u, 0, 1))))
     return 1.0 - taper * t
 
 def _section_raw(k, z, n):
     """A rock's outline at height z without its foot or notch: points in its facing frame, and the frame's centre."""
     r, h, form, seed = k["re"], k["h"], k["form"], k["seed"]
-    t = max(z, 0.0) / max(h, 0.5); b = float(stack_body(form, t if form == "spire" else min(t, 1.0))); p, e, _ = STACK_SECTIONS[form]
+    t = max(z, 0.0) / max(h, 0.5); b = float(stack_body(form, t if form == "spire" else min(t, 1.0))); p, e, _ = _sec(k)
     a, ux, uy = _superellipse(n, p)
     hx, hy, xc = r * e * b, r / e * b, 0.0
     if form == "wedge":                     # the sheer side stays at -W; the slope side comes in from +W at the slope,
@@ -900,8 +923,11 @@ def stack_top(k, X, Y):
     if form not in CUT_TOP: return np.full(X.shape, np.inf)
     f = math.radians(k["face"]); dx, dy = X - k["x"] - k["lean"] * h, Y - k["y"]
     xl, yl = dx * math.cos(f) + dy * math.sin(f), -dx * math.sin(f) + dy * math.cos(f)
-    p, e, _ = STACK_SECTIONS[form]; rx, ry = r * e, r / e
+    p, e, _ = _sec(k); rx, ry = r * e, r / e
     jag = 0.12 * rx * (vnoise(yl / max(0.3 * r, 1.0) + seed, seed * 0.7) - 0.5) * 2      # a broken edge, not a ruled one
+    if form == "blunt":                     # a top tilted toward its facing from the back of its shoulder, broken by a step down
+        fall = math.tan(math.radians(k["tilt"])) * np.clip(xl + BLUNT_TOP * rx, 0, None)
+        return h - fall - k["step"] * h * sm(0.2 * rx - 0.6, 0.2 * rx + 0.6, xl + jag)
     if form == "block":
         step = 0.14 * h * sm(0.3 * rx - 0.6, 0.3 * rx + 0.6, xl + jag)
         return h - step - 0.02 * h * np.clip((yl / ry + 1) / 2, 0, 1)
@@ -913,11 +939,13 @@ def stack_top(k, X, Y):
         return h - math.tan(math.radians(SPIRE_BREAK)) * np.clip(k["tip"] - xl, 0, None) - 0.15 * np.abs(jag)
     return h + 0.12 * (vnoise(X * 0.4 + seed, Y * 0.4) - 0.5) * 2               # the reef and the shelves: rough flats
 
-def _stack_rock(x, y, r, h, lean, form, face, seed, disc=None):
+def _stack_rock(x, y, r, h, lean, form, face, seed, disc=None, extra=()):
     """One rock's form as data: its place, size, lean, form, facing and seed, the solid's top H, the size its section
-    is drawn at (re), its radius at mid-height (M) and at FOOT_TOP (R3)."""
+    is drawn at (re), its radius at mid-height (M) and at FOOT_TOP (R3); a blunt rock's top tilt, step and elongation
+    (`extra`, from _FORMS)."""
     k = dict(x=float(x), y=float(y), r=float(r), h=float(h), lean=float(lean), form=form, face=float(face), seed=int(seed),
              slope=WEDGE_SLOPE[0] if r > 8.0 else WEDGE_SLOPE[1])
+    if form == "blunt": k.update(tilt=float(extra[0]), step=float(extra[1]), e=float(extra[2]))
     k["H"] = h * (SPIRE_END if form == "spire" else 1.08) if form in CUT_TOP else h
     k["foot"] = SPIRE_FOOT if form == "spire" else STACK_FOOT
     if form == "shelf": k["H"] = h + 0.6
@@ -942,8 +970,8 @@ def stack_rocks():
     """Every rock of the headland line with its form (HEADLAND order, seeds as _rock_list's)."""
     out, i = [], 0
     for pc in HEADLAND:
-        for (x, y, r, h, lean), (form, face) in zip(pc["rocks"], pc["forms"]):
-            out.append(_stack_rock(x, y, r, h, lean, form, face, 1000 + i, pc["disc"])); i += 1
+        for (x, y, r, h, lean), (form, face, *extra) in zip(pc["rocks"], pc["forms"]):
+            out.append(_stack_rock(x, y, r, h, lean, form, face, 1000 + i, pc["disc"], extra)); i += 1
     return out
 
 def stack_shelves():
@@ -983,19 +1011,30 @@ def stack_talus(k, disc):
 # low angular rocks 0.3-2 m above the sea and 2-6 m across, some with a smaller piece beside them, scattered among
 # the pieces seaward of the arch at uneven distances from the line, never on a shelf. Each: x, y, dims, yaw, tilt, top
 # z, seed (block_hull), the first of each group its main rock.
-SKERRY_COUNT = 9
+# Task 19e (s37): 9 groups kept 18 m apart (a Poisson-disc spacing) read from Blue hour as evenly spaced specks along
+# the horizon. Now 6, and clumped: after the first, each group lands beside an earlier one (SKERRY_CLUMP m from it) as
+# often as not, else anywhere on the line; groups only 11 m apart at the least, so the gaps between them are uneven.
+SKERRY_COUNT = 6
+SKERRY_CLUMP = (12.0, 22.0)
 
-def _skerries():
-    rng = np.random.default_rng(41); out = []; mains = []
+def _skerries(seed=75):
+    rng = np.random.default_rng(seed); out = []; mains = []
     s_end = max(pc["s"] for pc in HEADLAND)
     discs = [pc["disc"] for pc in HEADLAND]
     for _ in range(4000):
         if len(mains) == SKERRY_COUNT: break
-        s = rng.uniform(ARCH_LEG + 15.0, s_end + 25.0)
-        off = rng.choice((-1.0, 1.0)) * (10.0 + 70.0 * rng.random() ** 1.3)
-        x, y = line_xy(s, line_curve(s) + off); size = rng.uniform(2.0, 6.0)
+        if mains and rng.random() < 0.5:                                  # beside an earlier group: a clump
+            m = mains[int(rng.integers(len(mains)))]; a = rng.uniform(0, 2 * math.pi); d = rng.uniform(*SKERRY_CLUMP)
+            x, y = m[0] + d * math.cos(a), m[1] + d * math.sin(a)
+            s, o_ = line_so(x, y); off = o_ - line_curve(s)
+            if not (ARCH_LEG + 15.0 < s < s_end + 25.0 and abs(off) >= 10.0): continue
+        else:
+            s = rng.uniform(ARCH_LEG + 15.0, s_end + 25.0)
+            off = rng.choice((-1.0, 1.0)) * (10.0 + 70.0 * rng.random() ** 1.3)
+            x, y = line_xy(s, line_curve(s) + off)
+        size = rng.uniform(2.0, 6.0)
         if any(math.hypot(x - d[0], y - d[1]) < d[2] + size + 3.0 for d in discs): continue
-        if any(math.hypot(x - m[0], y - m[1]) < 18.0 for m in mains): continue
+        if any(math.hypot(x - m[0], y - m[1]) < 11.0 for m in mains): continue
         if float(ground_base(x, y)) > -0.2: continue                     # at sea, not on the flats' edge
         mains.append((x, y, size))
         group = [(x, y, size, rng.uniform(0.3, 2.0))]
@@ -2009,13 +2048,21 @@ def build_stacks(max_tris=96_000):
         lump -= (np.bincount(band, lump) / np.maximum(np.bincount(band), 1))[band]  # but keep its area: the foot's flare holds
         P = P + N * (lump * (1 - 0.6 * np.clip(N[:, 2], 0, 1)) * sm(-2.0, 2.0, P[:, 2]) * (0.4 + 0.6 * sm(3.0, 8.0, P[:, 2])))[:, None]
         _set_co(o, P)
-        # column ends step the tops; a spire's flanks are stepped by them too (owner photo 12), a wedge's slope only
-        # at its near-level ledges (no terraces down its face)
-        up = {"spire": (0.35, 0.65), "wedge": (0.6, 0.85)}.get(k["form"], (0.2, 0.5))
+        if k["form"] == "blunt":                # Task 19e: the shoulders and the cut top's edge rounded (a smooth over
+            vg = o.vertex_groups.new(name="upper")   # the upper part only: the foot and the notch keep their cut)
+            vg.add([int(i) for i in np.flatnonzero(P[:, 2] > BLUNT_SMOOTH[1] * k["h"])], 1.0, "REPLACE")
+            md = o.modifiers.new("round", "SMOOTH"); md.factor = 0.6; md.iterations = BLUNT_SMOOTH[0]; md.vertex_group = "upper"
+            _apply_modifiers(o)
+        # column ends step the tops; a wedge's slope only at its near-level ledges (no terraces down its face). Task
+        # 19e (s37): the spire's flanks and the blunt tops are no longer terraced by them (the stair-stepped edges the
+        # live shots showed from Blue hour); a blunt top keeps its tilt and step, rounded, as the render's stacks
+        up = {"spire": (0.6, 0.85), "wedge": (0.6, 0.85)}.get(k["form"], (0.2, 0.5))
         P, N = _mesh_arrays(o)                                                       # (not where the rock is a thin blade:
-        P[:, 2] += (arch_crowns(P, N, up) - P[:, 2]) * np.clip(np.interp(P[:, 2], zr, rz) / 3.0 - 0.3, 0, 1); _set_co(o, P)   # it would swell it)
+        if k["form"] != "blunt":                                                     # it would swell it)
+            P[:, 2] += (arch_crowns(P, N, up) - P[:, 2]) * np.clip(np.interp(P[:, 2], zr, rz) / 3.0 - 0.3, 0, 1); _set_co(o, P)
         P, N = _mesh_arrays(o)
-        P = P + N * (arch_columns(P, N, entablature=False) * np.clip(np.interp(P[:, 2], zr, rz) / 6.0, 0.3, 1.0))[:, None]
+        relief = 0.6 if k["form"] == "blunt" else 1.0                               # softer columns on the blunt walls
+        P = P + N * (relief * arch_columns(P, N, entablature=False) * np.clip(np.interp(P[:, 2], zr, rz) / 6.0, 0.3, 1.0))[:, None]
         _set_co(o, P)
         objs.append(o)
     for si in range(len(SHELVES)):                                       # one solid per shelf: its discs united

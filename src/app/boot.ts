@@ -106,7 +106,7 @@ import { createSky, type Sky } from '../world/sky';
 import { skyMode } from '../world/skyClouds';
 import { createSkylight, openRoof, roofAbove, SKYLIGHT } from '../world/skylight';
 import { createSpotGlints } from '../world/spotGlints';
-import { createStacks, decodeStacks } from '../world/stacks';
+import { createStacks, decodeStacks, stacksMetaFor } from '../world/stacks';
 import { STIR_SPACING, stir, waterHit } from '../world/stir';
 import { baseGeometrySteps, createTerrain } from '../world/terrain';
 import { scatterTussocks } from '../world/tussocks';
@@ -291,7 +291,8 @@ async function loadBase(
   const auroraMeta = app.manifest.base.aurora;
   const caveMeta = app.manifest.base.cave;
   const archMeta = app.manifest.base.arch;
-  const stacksMeta = app.manifest.base.stacks;
+  // `?stacks=old`: the stacks before Task 19e's reshape, for the owner's A/B (when the build carries them)
+  const stacksMeta = stacksMetaFor(location.search, app.manifest.base);
   const cliffsMeta = app.manifest.base.cliffs;
   const groveMeta = app.manifest.base.grove;
   // Opening on a cove stop, the cove pack (its cliffs and grove, 0.75 MB) is fetched with the base, not after it: on
