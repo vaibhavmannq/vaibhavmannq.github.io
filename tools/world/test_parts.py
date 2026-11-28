@@ -207,15 +207,20 @@ def test_arch():
     # the baked light: some rock in deep shade (inside the opening's corners, under the span), some open to the sky
     assert light.min() < 90 and light.max() > 230, (light.min(), light.max())
     # fix round 1 (controller look check, owner cliffs-and-columns 1)
-    # L4: a heap of 10-20 angular fallen blocks, 1-7.5 m across, each its own piece, under the opening and at the
-    # heavy block's foot; some half under water
+    # L4: a heap of 10-20 fallen blocks, 1-7.5 m across, each its own piece, under the opening and at the heavy
+    # block's foot; some half under water
     comps = components(T, P)
     blocks = [c_ for c_ in comps if Z[c_].max() < 8.0]
     assert 10 <= len(blocks) <= 20, len(blocks)
     sizes = [max(np.ptp(S[c_]), np.ptp(Q[c_])) for c_ in blocks]
     assert min(sizes) >= 1.0 and max(sizes) <= 7.5, sizes
     at_open = sum(abs(S[c_].mean() - s0) < 14 for c_ in blocks); at_foot = sum(S[c_].mean() < c.ARCH_LAND["s"] + 14 for c_ in blocks)
-    assert at_open >= 5 and at_foot >= 5, (at_open, at_foot)
+    # s36 (Task 19, R273): under the opening 3-4 placed boulders (ARCH_OPEN_ROCKS), not the ten random blocks that
+    # read from Blue hour as a row of boxes (was at_open >= 5); the foot keeps its nine
+    assert 3 <= at_open <= 4 and at_foot >= 5, (at_open, at_foot)
+    # and every block is a rounded boulder, shaded smooth: its corners are shared, where the old angular hulls gave
+    # each flat face its own (coast.py boulder; test_coastlib checks their shapes and what Blue hour sees)
+    assert all(len(np.unique(np.round(P[c_] * 100).astype(np.int64), axis=0)) == len(c_) for c_ in blocks)
     assert sum(Z[c_].min() < -0.3 and Z[c_].max() < 1.5 * np.ptp(Z[c_]) for c_ in blocks) >= 3   # half under water
     # L3: moss is a cap on each crown spilling 3-6 m down the upper faces, never in the spray
     assert moss[Z < 8.0].max() == 0, moss[Z < 8.0].max()

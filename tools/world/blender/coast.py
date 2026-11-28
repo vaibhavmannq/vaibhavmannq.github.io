@@ -612,7 +612,7 @@ ARCH_SKIRT = -4.0                # the rock runs on below the flats (ankle-deep 
 ARCH_TOP = ARCH_LAND["top"]      # the highest rock: the headland line's first height step is measured from it
 ARCH_LEG = ARCH_SEA["s"] + ARCH_SEA["rs"] * ARCH_FOOT   # the seaward leg's foot reaches this far along the line at the waterline
 # The fallen blocks (owner cliffs-and-columns 1: a jumble of boulders beneath the hole; reference-landforms §2: a
-# cliff foot is a heap of fallen column pieces): angular blocks 1-7 m across, mostly small, a few large, some half
+# cliff foot is a heap of fallen column pieces): blocks 1-7 m across (built as boulders since s36, see ARCH_OPEN_ROCKS), mostly small, a few large, some half
 # under water; one heap beneath the opening, another round the heavy block's foot (never on its opening side, which
 # the first heap covers). Each: s, q, its size along its own three axes, turn and tilt (radians), top z, seed.
 ARCH_HEAPS = ((10, (-12.0, 13.0), (-13.0, 11.0), (1.0, 4.5), 4.5),     # count, s range, q range, sizes, highest top
@@ -655,7 +655,61 @@ def arch_leg_centre(z, leg):
     """Where a leg's centre is along the spine at height z (it leans)."""
     return leg["s"] + leg["lean"] * max(0.0, z) / leg["top"]
 
-ARCH_BLOCKS = _arch_blocks()
+# s36 (Task 19, R273): under the opening the ten random blocks of ARCH_HEAPS' first heap read, from Blue hour's camera,
+# as about five boxes in a near-even row at the waterline; the render has one low rounded rock there. So the opening
+# gets four placed boulders instead: one large, low and rounded, a little right of the hole axis (where the render's
+# rock sits), a small one half sunk against its near side, one awash past it, and one alone by the heavy leg's foot;
+# different sizes and depths, not a row. Same fields as a block (s, q, dims, turn, tilt, top z, seed), then the
+# boulder's squareness and its sphere's subdivision level (boulder).
+ARCH_OPEN_ROCKS = ((5.5, 1.0, (7.0, 5.0, 3.6), 0.15, 0.08, 1.7, 901, 2.3, 3),     # the large low rock, ~1.9 m sunk
+                   (0.8, -2.0, (2.3, 1.8, 1.7), 1.1, -0.3, 0.8, 902, 2.6, 2),     # half sunk on its near side
+                   (10.8, 5.5, (1.7, 1.3, 1.3), 2.0, 0.25, 0.4, 903, 2.6, 2),      # awash past it
+                   (-9.5, 6.5, (2.8, 2.1, 2.2), 0.6, 0.2, 1.0, 904, 2.8, 2))      # alone by the heavy leg's foot
+# The heap round the heavy foot keeps its count and its seeds (the first heap is still drawn, then dropped, so the
+# random stream reaches the foot heap unchanged), but its blocks are boulders too: squarer, more chipped, lower detail.
+ARCH_BLOCKS = list(ARCH_OPEN_ROCKS) + [b + (3.2, 2) for b in _arch_blocks()[ARCH_HEAPS[0][0]:]]
+
+def _icosphere(level):
+    """A unit icosphere: vertices (n, 3) and triangles (m, 3); level 2 has 320 triangles, level 3 has 1280."""
+    t = (1 + 5 ** 0.5) / 2
+    V = [(-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t), (0, 1, t), (0, -1, -t), (0, 1, -t),
+         (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1)]
+    V = [np.array(v, float) / np.linalg.norm(v) for v in V]
+    F = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6),
+         (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+    for _ in range(level):
+        mid = {}
+        def m(a, b):
+            k = (min(a, b), max(a, b))
+            if k not in mid:
+                p = V[a] + V[b]; V.append(p / np.linalg.norm(p)); mid[k] = len(V) - 1
+            return mid[k]
+        F = [f for a, b, c_ in F for f in ((a, m(a, b), m(a, c_)), (b, m(b, c_), m(a, b)), (c_, m(a, c_), m(b, c_)), (m(a, b), m(b, c_), m(a, c_)))]
+    return np.array(V), np.array(F)
+
+def boulder(bs, bq, dims, yaw, tilt, top, seed, square=2.6, level=2):
+    """A fallen basalt boulder (owner cliffs-and-columns 1: tumbled and rounded by the sea, not boxes): an icosphere
+    pushed out to a superellipsoid (`square` 2 is an egg, higher is a squarer block with rounded edges) of size `dims`,
+    two to four chips cut off it as flat facets (fracture faces), its surface lumped by a few smooth waves, turned and
+    tilted, its highest point at `top`, centred on (bs, bq). The vertices are shared (smooth shaded). Pure numpy:
+    verts, faces as lists."""
+    rng = np.random.default_rng(seed)
+    U, F = _icosphere(level)
+    r = (np.abs(U) ** square).sum(1) ** (-1.0 / square)
+    P = U * r[:, None] * (np.array(dims) / 2)
+    for _ in range(int(rng.integers(2, 5))):                       # chips: the points beyond a plane drawn onto it
+        mdir = rng.normal(size=3); mdir[2] = abs(mdir[2]) * 0.6 - 0.1 * abs(mdir[0]); mdir /= np.linalg.norm(mdir)
+        d_ = P @ mdir; cut = d_.max() * rng.uniform(0.72, 0.88)
+        P -= (0.9 * np.maximum(d_ - cut, 0.0))[:, None] * mdir
+    k_ = rng.normal(size=(4, 3)) * (2.2 / max(dims)); ph = rng.uniform(0, 2 * math.pi, 4)
+    lump = np.sin(P @ k_.T + ph).sum(1) / 4 * 0.06 * min(dims)    # +-6 % of its smallest size, metres
+    P += U * lump[:, None]
+    ct, st = math.cos(tilt), math.sin(tilt)
+    P = P @ np.array([[1, 0, 0], [0, ct, -st], [0, st, ct]]).T                      # tilt about its long axis
+    cy_, sy_ = math.cos(yaw), math.sin(yaw)
+    P = P @ np.array([[cy_, -sy_, 0], [sy_, cy_, 0], [0, 0, 1]]).T
+    P[:, 2] += top - P[:, 2].max(); P[:, 0] += bs; P[:, 1] += bq
+    return [tuple(float(x) for x in v) for v in P], [tuple(int(i) for i in f) for f in F]
 
 # ---------------- the old headland line: sea stacks, stumps, a reef (pure data; Blender builds it in build_rocks) ----------------
 # The arch is the last arch of an old headland; land lies landward along its spine (-s), open sea seaward (+s).
@@ -1866,13 +1920,14 @@ def block_hull(bs, bq, dims, yaw, tilt, top, seed, shared=False):
     return verts, faces
 
 def arch_block_meshes():
-    """The arch's fallen blocks (block_hull), in arch axes: verts, faces."""
-    return [block_hull(*b) for b in ARCH_BLOCKS]
+    """The arch's fallen blocks as rounded boulders (boulder; s36, R273: the angular hulls read as boxes from Blue
+    hour), in arch axes: verts, faces."""
+    return [boulder(*b) for b in ARCH_BLOCKS]
 
 def build_arch(voxel=0.5, max_tris=120_000):
     """The sea arch from the pure data above the render setup (ARCH_LAND, ARCH_SEA, ARCH_SPAN, ARCH_BLOCKS): the
     legs and span united in a voxel remesh, weathered into lumps, the crowns stepped into column ends, the walls cut
-    into basalt columns, decimated to at most `max_tris` triangles; then the fallen blocks joined as angular hulls.
+    into basalt columns, decimated to at most `max_tris` triangles; then the fallen blocks joined as boulders.
     Built in world coordinates; the export reads it back around ARCH["pos"]."""
     from mathutils import noise as mnoise
     from mathutils import Vector
@@ -1913,13 +1968,14 @@ def build_arch(voxel=0.5, max_tris=120_000):
     if ntri > max_tris:
         dm = o.modifiers.new("dec", "DECIMATE"); dm.ratio = max_tris / ntri * 0.98; bake()
     for p_ in o.data.polygons: p_.use_smooth = True
-    # the fallen blocks, angular, joined as their own islands (flat shaded)
+    # the fallen blocks, rounded boulders, joined as their own islands (shared corners: smooth shaded)
     bv, bf = [], []
     for pv, pf in arch_block_meshes():
         o_ = len(bv); bv += pv; bf += [tuple(i + o_ for i in f) for f in pf]
     B = np.array(bv) * k_
     BW = np.stack([ax + B[:, 0] * u[0] + B[:, 1] * n[0], ay + B[:, 0] * u[1] + B[:, 1] * n[1], B[:, 2]], -1)
     bme = bpy.data.meshes.new("arch_blocks"); bme.from_pydata([tuple(v) for v in BW], [], bf); bme.update()
+    for p_ in bme.polygons: p_.use_smooth = True
     bo = bpy.data.objects.new("arch_blocks", bme); scn.collection.objects.link(bo)
     bpy.ops.object.select_all(action="DESELECT"); bo.select_set(True); o.select_set(True)
     bpy.context.view_layer.objects.active = o; bpy.ops.object.join()
