@@ -91,6 +91,13 @@ export const RIPPLE: Partial<Record<StopId, number>> = { dusk: 1 };
  * Sunset's violet (sky.ts) needs a sun on the horizon; Dusk's is under it. Dusk only, through its rides.
  */
 export const HIGH_SKY: Partial<Record<StopId, number>> = { dusk: 1 };
+
+/**
+ * The glow in the arch (s37, Task 19b; the Blue hour render: a white-to-rose glow low at the set sun's azimuth, seen
+ * through and around the arch, fading up into violet, its column in the mirror). Sunset's gold lobe needs a sun above
+ * the horizon; Blue hour's is 3° under it. Blue hour only, through its rides (sky.ts, `?bglow=0` off).
+ */
+export const ARCH_GLOW: Partial<Record<StopId, number>> = { bluehour: 1 };
 // s35b Task 18 tuning (temporary): ?df=skyFill,fogTrim for Dusk
 {
   const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('df') ?? '');
@@ -156,6 +163,7 @@ function preset(id: StopId): HourPreset {
     grade: id === 'golden' ? 1 : 0,
     ripple: RIPPLE[id] ?? 0,
     highSky: HIGH_SKY[id] ?? 0,
+    archGlow: ARCH_GLOW[id] ?? 0,
   };
 }
 
@@ -279,5 +287,6 @@ export function blendHours(a: HourPreset, b: HourPreset, w: number): HourPreset 
     grade: lerp(a.grade, b.grade, w),
     ripple: lerp(a.ripple, b.ripple, w),
     highSky: lerp(a.highSky, b.highSky, w),
+    archGlow: lerp(a.archGlow, b.archGlow, w),
   };
 }

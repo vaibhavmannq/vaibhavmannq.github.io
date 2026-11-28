@@ -84,6 +84,25 @@ const DUSK_VIOLET: number[] = [0.8, 0.62, 0.04, 0.5, 0];
     if (Number.isFinite(n) && i < DUSK_VIOLET.length) DUSK_VIOLET[i] = n;
   });
 }
+/**
+ * Blue hour's glow in the arch (s37, Task 19b; the Blue hour render): strength (the core's brightness × the sky's own;
+ * 0 turns it off, nothing built), width (the core's half-width in degrees along the compass; the rose skirt is 2.5×
+ * wider), height (dir.y where it has faded into the sky: 0.26 ≈ 15°), how much of it the sea's mirror shows (the render
+ * has its column in the water; kept modest, D48), and how much of it the haze (fog) takes (0: the arch and stacks stay
+ * dark against it, 19d). `?bglow=a,b,c,d,e`.
+ */
+const BGLOW: number[] = [2.5, 12, 0.26, 0.6, 0];
+{
+  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('bglow') ?? '');
+  q.split(',').forEach((v, i) => {
+    const n = Number.parseFloat(v);
+    if (Number.isFinite(n) && i < BGLOW.length) BGLOW[i] = n;
+  });
+}
+/** The glow's white-rose core and its rose skirt, at unit brightness (linear light). */
+const BGLOW_CORE = vec3(1.0, 0.85, 0.9).div(0.2126 * 1.0 + 0.7152 * 0.85 + 0.0722 * 0.9);
+const BGLOW_ROSE = vec3(1.0, 0.6, 0.78).div(0.2126 * 1.0 + 0.7152 * 0.6 + 0.0722 * 0.78);
+
 /** Violet at unit brightness, linear light (the render's overhead: ~#6a4a9a). */
 const VIOLET_HUE = vec3(0.141, 0.069, 0.325).div(0.2126 * 0.141 + 0.7152 * 0.069 + 0.0722 * 0.325);
 
@@ -187,6 +206,44 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
     });
     return out;
   });
+  // s37 (Task 19b; the Blue hour render): with the sun 3° under the horizon the sky low at its azimuth glows white to
+  // rose, ~25° wide, fading up into the violet by ~15°; seen through the arch from the stop. Sunset's gold lobe (glowFn)
+  // needs a sun above the horizon, so this is its own weight (Blue hour and its rides) behind its own uniform branch:
+  // every other hour pays nothing. The key's direction at Blue hour is the set sun's (no moon; sun_az −69°).
+  const archGlowFn = Fn(([c, dir, share]: [V3, V3, F]) => {
+    const out = vec3(0).toVar();
+    out.assign(c);
+    If(u.archGlow.greaterThan(0.001), () => {
+      // the mirror's eye stands under the sea plane: there only BGLOW[3] of it
+      const seen = mix(float(BGLOW[3]), float(1), step(0, cameraPosition.y));
+      const flat = normalize(vec3(dir.x, 0, dir.z).add(vec3(0.0001, 0, 0)));
+      // 1 − cos ≈ angle² / 2: a Gaussian across the compass of BGLOW[1] degrees, and a skirt 2.5× as wide
+      const across = float(1).sub(dot(flat, sunFlat)).mul(2);
+      const w = (BGLOW[1] * Math.PI) / 180;
+      const core = across
+        .div(w * w)
+        .negate()
+        .exp();
+      const skirt = across
+        .div(6.25 * w * w)
+        .negate()
+        .exp();
+      const vert = float(1)
+        .sub(smoothstep(0.02, BGLOW[2], dir.y))
+        .pow(2);
+      const k = u.archGlow.mul(seen).mul(share);
+      const coreW = core.mul(vert.pow(3)).mul(k);
+      const skirtW = skirt.mul(vert).mul(k);
+      const lc = dot(out, vec3(0.2126, 0.7152, 0.0722));
+      // rose first, over the wide skirt, a little brighter; then the white-rose core, BGLOW[0] × the sky's brightness
+      out.assign(mix(out, BGLOW_ROSE.mul(lc), skirtW.mul(0.8).min(1)).mul(skirtW.mul((BGLOW[0] - 1) * 0.3).add(1)));
+      const lr = dot(out, vec3(0.2126, 0.7152, 0.0722));
+      out.assign(mix(out, BGLOW_CORE.mul(lr), coreW.min(1)).mul(coreW.mul(BGLOW[0] - 1).add(1)));
+    });
+    return out;
+  });
+  const archGlow = (c: V3, dir: V3, share: number): V3 =>
+    BGLOW[0] > 0 && share > 0 ? (archGlowFn(c, dir, float(share)) as unknown as V3) : c;
   const horizonGlow = (c: V3, dir: V3): V3 => glowFn(c, dir) as unknown as V3;
   // s36 (Task 18e, "the sky's vertical streaks"): the photos are 8-bit JPEGs, and along the compass the clear sky
   // changes so slowly that it climbs one level per ~8 texels, a staircase whose steps the decode's curve sharpens into
@@ -197,7 +254,8 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
     if (!smooth || SKY_SMOOTH <= 0) return tex.sample(st).level(float(0)).rgb as unknown as V3;
     const du = SKY_SMOOTH / 4 / 2048;
     let acc = tex.sample(st.add(vec2(-1.5 * du, 0))).level(float(0)).rgb as unknown as V3;
-    for (const k of [-0.5, 0.5, 1.5]) acc = acc.add(tex.sample(st.add(vec2(k * du, 0))).level(float(0)).rgb) as unknown as V3;
+    for (const k of [-0.5, 0.5, 1.5])
+      acc = acc.add(tex.sample(st.add(vec2(k * du, 0))).level(float(0)).rgb) as unknown as V3;
     return acc.mul(0.25) as unknown as V3;
   };
   // `smooth` only for the dome's own pixels: the clouds read the sky five times a pixel (s36 sweep: +0.1–0.8 ms with
@@ -211,8 +269,10 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
         .mul(u.skyTint),
       dir,
     );
-    // the horizon row (the haze) is never violet: skip it there
-    return row === undefined ? (violetFn(glowed, dir) as unknown as V3) : glowed;
+    // the horizon row (the haze) is never violet: skip it there; it takes BGLOW[4] of Blue hour's glow (0: none)
+    return row === undefined
+      ? archGlow(violetFn(glowed, dir) as unknown as V3, dir, 1)
+      : archGlow(glowed, dir, BGLOW[4]);
   };
 
   // Far things fade into the sky's soft horizon colour in their compass direction (horizonAt, used as the scene's fog),

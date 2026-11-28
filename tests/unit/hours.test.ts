@@ -110,3 +110,17 @@ describe('hour presets from coast.py (spec §9.1)', () => {
     expect(Math.hypot(...windVector({ ...HOURS.golden.world, beaufort: 0.5 }))).toBeCloseTo(0.5, 9);
   });
 });
+
+describe("Blue hour's glow in the arch (s37, Task 19b)", () => {
+  it('is on at Blue hour only and fades through its rides', () => {
+    for (const id of STOP_IDS) expect(HOURS[id].archGlow).toBe(id === 'bluehour' ? 1 : 0);
+    expect(blendHours(HOURS.dusk, HOURS.bluehour, 0.5).archGlow).toBeCloseTo(0.5, 9);
+    expect(blendHours(HOURS.bluehour, HOURS.night, 0.25).archGlow).toBeCloseTo(0.75, 9);
+  });
+
+  it('looks toward the set sun: the key at Blue hour is the sun under the horizon, not a moon', () => {
+    expect(HOURS.bluehour.moon).toBeNull();
+    expect(HOURS.bluehour.key.dir[2]).toBeLessThan(0);
+    expect(HOURS.bluehour.key.dir[2]).toBeGreaterThan(-0.12);
+  });
+});
