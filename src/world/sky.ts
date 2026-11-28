@@ -25,6 +25,7 @@ import {
 } from 'three/tsl';
 import { BackSide, Mesh, MeshBasicNodeMaterial, type Node, SphereGeometry, type Texture } from 'three/webgpu';
 import type { SkyStore } from '../assets/skies';
+import { SHOTS } from '../journey/shots';
 import { type LightUniforms, MIN_MOON_RADIUS } from './light';
 import type { WorldPart } from './part';
 import { slotTexture } from './slotTexture';
@@ -85,13 +86,16 @@ const DUSK_VIOLET: number[] = [0.8, 0.62, 0.04, 0.5, 0];
   });
 }
 /**
- * Blue hour's glow in the arch (s37, Task 19b; the Blue hour render): strength (the core's brightness × the sky's own;
- * 0 turns it off, nothing built), width (the core's half-width in degrees along the compass; the rose skirt is 2.5×
- * wider), height (dir.y where it has faded into the sky: 0.26 ≈ 15°), how much of it the sea's mirror shows (the render
- * has its column in the water; kept modest, D48), and how much of it the haze (fog) takes (0: the arch and stacks stay
- * dark against it, 19d). `?bglow=a,b,c,d,e`.
+ * Blue hour's glow in the arch (s37, Task 19b; the Blue hour render): strength (the core's brightness × the haze's own
+ * at its aim, the same across the compass; 0 turns it off, nothing built), width (the core's Gaussian e-fold in degrees
+ * along the compass: 7 is ~12° at half height, the opening's width from the stop, which spans az −75.5 … −63.1; the rose
+ * skirt is 2.5× wider), height (dir.y where the skirt has faded into the sky: 0.22 ≈ 13°; the core's own fall is 0.35×
+ * that), how much of it the sea's mirror shows (the render has its column in the water; kept modest, D48), how much of
+ * it the haze (fog) takes (0: the arch and stacks stay dark against it, 19d), and where it aims (0: the set sun's
+ * azimuth, 1: the arch's opening from the Blue hour camera). `?bglow=a,b,c,d,e,f`.
+ * Round 1 scaled the sky's own colour; the photo is brighter to the right of the arch, so a wide lobe peaked there.
  */
-const BGLOW: number[] = [2.5, 12, 0.26, 0.6, 0];
+const BGLOW: number[] = [7, 7, 0.22, 0.7, 0, 1];
 {
   const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('bglow') ?? '');
   q.split(',').forEach((v, i) => {
@@ -99,6 +103,16 @@ const BGLOW: number[] = [2.5, 12, 0.26, 0.6, 0];
     if (Number.isFinite(n) && i < BGLOW.length) BGLOW[i] = n;
   });
 }
+/**
+ * The arch's opening seen from the Blue hour camera, flat, three.js axes: the arch's origin (coast.py ARCH pos, the
+ * manifest's base.arch x, y), az −69.0° from the camera; the opening measured from arch.bin spans −75.5 … −63.1 at
+ * 1–12° up (centre −69.3°). The set sun's azimuth is −69° too: both aims agree to 0.3°.
+ */
+const ARCH_FLAT = (() => {
+  const cam = SHOTS.bluehour.cam;
+  const a = Math.atan2(-1171.4 - cam[0], 1218.9 - cam[1]) + (-0.3 * Math.PI) / 180;
+  return vec3(Math.sin(a), 0, -Math.cos(a));
+})();
 /** The glow's white-rose core and its rose skirt, at unit brightness (linear light). */
 const BGLOW_CORE = vec3(1.0, 0.85, 0.9).div(0.2126 * 1.0 + 0.7152 * 0.85 + 0.0722 * 0.9);
 const BGLOW_ROSE = vec3(1.0, 0.6, 0.78).div(0.2126 * 1.0 + 0.7152 * 0.6 + 0.0722 * 0.78);
@@ -217,8 +231,20 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
       // the mirror's eye stands under the sea plane: there only BGLOW[3] of it
       const seen = mix(float(BGLOW[3]), float(1), step(0, cameraPosition.y));
       const flat = normalize(vec3(dir.x, 0, dir.z).add(vec3(0.0001, 0, 0)));
+      const aim = normalize(mix(sunFlat, ARCH_FLAT, BGLOW[5]).add(vec3(0.0001, 0, 0)));
+      // the haze's brightness at the aim: one level for the whole glow, so it peaks where it aims, not where the photo
+      // is brightest (two taps, Blue hour only)
+      const st = vec2(equirectUV(aim).x, HORIZON_V);
+      const haze = mix(
+        decode(texA.sample(st).level(float(0)).rgb as unknown as V3),
+        decode(texB.sample(st).level(float(0)).rgb as unknown as V3),
+        u.skyWeight,
+      )
+        .mul(u.skyGain)
+        .mul(u.skyTint);
+      const ref = dot(haze, vec3(0.2126, 0.7152, 0.0722));
       // 1 − cos ≈ angle² / 2: a Gaussian across the compass of BGLOW[1] degrees, and a skirt 2.5× as wide
-      const across = float(1).sub(dot(flat, sunFlat)).mul(2);
+      const across = float(1).sub(dot(flat, aim)).mul(2);
       const w = (BGLOW[1] * Math.PI) / 180;
       const core = across
         .div(w * w)
@@ -228,17 +254,25 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
         .div(6.25 * w * w)
         .negate()
         .exp();
-      const vert = float(1)
-        .sub(smoothstep(0.02, BGLOW[2], dir.y))
-        .pow(2);
+      // the core hugs the horizon (full to 0.9° up, half by ~4°: the opening's low half); the skirt fades by BGLOW[2]
+      const coreV = dir.y
+        .sub(0.015)
+        .max(0)
+        .div(BGLOW[2] * 0.35)
+        .negate()
+        .exp();
+      const skirtV = float(1)
+        .sub(smoothstep(0, BGLOW[2], dir.y))
+        .pow(1.5);
       const k = u.archGlow.mul(seen).mul(share);
-      const coreW = core.mul(vert.pow(3)).mul(k);
-      const skirtW = skirt.mul(vert).mul(k);
+      const coreW = core.mul(coreV).mul(k).min(1);
+      const skirtW = skirt.mul(skirtV).mul(k).min(1);
       const lc = dot(out, vec3(0.2126, 0.7152, 0.0722));
-      // rose first, over the wide skirt, a little brighter; then the white-rose core, BGLOW[0] × the sky's brightness
-      out.assign(mix(out, BGLOW_ROSE.mul(lc), skirtW.mul(0.8).min(1)).mul(skirtW.mul((BGLOW[0] - 1) * 0.3).add(1)));
+      // rose first over the wide skirt, a little over the haze's level (never darker than the sky there); then the
+      // white-rose core at BGLOW[0] × the haze's level
+      out.assign(mix(out, BGLOW_ROSE.mul(lc.max(ref.mul(1 + (BGLOW[0] - 1) * 0.15))), skirtW.mul(0.85)));
       const lr = dot(out, vec3(0.2126, 0.7152, 0.0722));
-      out.assign(mix(out, BGLOW_CORE.mul(lr), coreW.min(1)).mul(coreW.mul(BGLOW[0] - 1).add(1)));
+      out.assign(mix(out, BGLOW_CORE.mul(lr.max(ref.mul(BGLOW[0]))), coreW));
     });
     return out;
   });
