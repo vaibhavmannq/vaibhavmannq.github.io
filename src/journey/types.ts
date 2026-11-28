@@ -115,4 +115,6 @@ export interface HourPreset {
   highSky: number;
   /** 0..1: Blue hour's rock as near-black silhouettes with a rim of last light (s36, Task 19d). Blue hour only (hours.ts SILHOUETTE). */
   silhouette: number;
+  /** 0..1: the white-to-rose glow low at the set sun's azimuth (s37, Task 19b; the Blue hour render). Blue hour only (hours.ts ARCH_GLOW). */
+  archGlow: number;
 }

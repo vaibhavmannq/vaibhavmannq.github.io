@@ -166,6 +166,8 @@ export interface LightValues {
   highSky: number;
   /** 0..1: Blue hour's rock silhouettes (HourPreset.silhouette) */
   silhouette: number;
+  /** 0..1: Blue hour's glow in the arch (HourPreset.archGlow) */
+  archGlow: number;
 }
 
 const mix3 = (a: RGB, b: RGB, w: number): RGB =>
@@ -213,6 +215,7 @@ export function lightValues(
     ripple: hour.ripple,
     highSky: hour.highSky,
     silhouette: hour.silhouette,
+    archGlow: hour.archGlow,
   };
 }
 
@@ -251,6 +254,8 @@ export function createLightUniforms() {
     highSky: uniform(0),
     /** 0..1: Blue hour's rock silhouettes and their rim (HourPreset.silhouette; s36, Task 19d) */
     silhouette: uniform(0),
+    /** 0..1: Blue hour's glow in the arch (HourPreset.archGlow; s37, Task 19b) */
+    archGlow: uniform(0),
   };
   const key = new DirectionalLight(0xffffff, 2);
   // The key's light at a point is its colour × the baked shadow there (plan world-to-100 Task 11): one hook, so every
@@ -295,6 +300,7 @@ export function createLightUniforms() {
       u.ripple.value = v.ripple;
       u.highSky.value = v.highSky;
       u.silhouette.value = v.silhouette;
+      u.archGlow.value = v.archGlow;
       u.aurora.value = v.aurora;
       u.cloud.value = v.cloud;
       u.shadowFloor.value.setRGB(...v.shadowFloor);

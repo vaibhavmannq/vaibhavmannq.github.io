@@ -37,10 +37,21 @@ export function createSpotGlints(spots: readonly SpotPath[]): SpotGlints {
   // Sunset (s36): 2 m from the eye, the cream glint bloomed into a white starburst on the tree's trunk (left and down
   // views); there it takes the motes' warm gold, a little dimmer, one more mote in the low sun
   const sunsetMaterial = glow([1.0, 0.76, 0.42], 1.0);
+  // Blue hour (s37, Task 19b): the cream glint on the water under the arch was the brightest thing in the frame, a
+  // stray white orb; there it takes a pale cyan-white, dimmer, kin to the plankton's sparks and under the arch's glow
+  const bluehourMaterial = glow([0.8, 0.95, 1.0], 0.7);
   const group = new Group();
   const at = spots.map((spot) => {
     const p = toThree(glintAt(spot));
-    const sprite = new Sprite(spot.stop === 'dusk' ? duskMaterial : spot.stop === 'sunset' ? sunsetMaterial : material);
+    const sprite = new Sprite(
+      spot.stop === 'dusk'
+        ? duskMaterial
+        : spot.stop === 'sunset'
+          ? sunsetMaterial
+          : spot.stop === 'bluehour'
+            ? bluehourMaterial
+            : material,
+    );
     sprite.position.set(...p);
     // Golden's two keep the size the owner has seen; elsewhere a glint is as big on screen as one 6 m off at Golden
     // (Sunset's is 2 m from the eye, First light's 18 m)
@@ -71,6 +82,7 @@ export function createSpotGlints(spots: readonly SpotPath[]): SpotGlints {
       material.dispose();
       duskMaterial.dispose();
       sunsetMaterial.dispose();
+      bluehourMaterial.dispose();
     },
   };
 }
