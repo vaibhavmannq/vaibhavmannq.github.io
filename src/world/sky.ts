@@ -200,9 +200,11 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
     for (const k of [-0.5, 0.5, 1.5]) acc = acc.add(tex.sample(st.add(vec2(k * du, 0))).level(float(0)).rgb) as unknown as V3;
     return acc.mul(0.25) as unknown as V3;
   };
-  const colorAt = (dir: V3, row?: number): V3 => {
+  // `smooth` only for the dome's own pixels: the clouds read the sky five times a pixel (s36 sweep: +0.1–0.8 ms with
+  // the taps everywhere), and their colour differs by under a level.
+  const colorAt = (dir: V3, row?: number, smooth = false): V3 => {
     const st = row === undefined ? equirectUV(dir) : vec2(equirectUV(dir).x, row);
-    const dome = row === undefined;
+    const dome = row === undefined && smooth;
     const glowed = horizonGlow(
       mix(decode(sampleSky(texA, st, dome)), decode(sampleSky(texB, st, dome)), u.skyWeight)
         .mul(u.skyGain)
@@ -218,7 +220,7 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
   // hour (M0 look note). The soft colours are painted into each photo's bottom rows when it is decoded (skyHorizon.ts).
   const horizonAt = (d: V3): V3 => colorAt(normalize(vec3(d.x, 0, d.z)), HORIZON_V);
   const dir = normalize(positionWorld.sub(cameraPosition));
-  let col = mix(colorAt(dir), horizonAt(dir), smoothstep(0.0, -0.025, dir.y));
+  let col = mix(colorAt(dir, undefined, true), horizonAt(dir), smoothstep(0.0, -0.025, dir.y));
 
   // The sun's disc, only while the key light is the sun (at night the key is the moon, drawn below), and not while the
   // key swings from one light to another (M8.5 #3b: a false sun crossed Blue hour → Night's sky, mirrored as a blob).

@@ -34,10 +34,13 @@ export function createSpotGlints(spots: readonly SpotPath[]): SpotGlints {
   // Dusk (s35b, Task 18e): on its dark slope the cream glint read as a stray white orb; there it takes the lanterns'
   // warm candle colour, dimmer, so it reads as one more small light of the evening
   const duskMaterial = glow([1.0, 0.62, 0.32], 0.8);
+  // Sunset (s36): 2 m from the eye, the cream glint bloomed into a white starburst on the tree's trunk (left and down
+  // views); there it takes the motes' warm gold, a little dimmer, one more mote in the low sun
+  const sunsetMaterial = glow([1.0, 0.76, 0.42], 1.0);
   const group = new Group();
   const at = spots.map((spot) => {
     const p = toThree(glintAt(spot));
-    const sprite = new Sprite(spot.stop === 'dusk' ? duskMaterial : material);
+    const sprite = new Sprite(spot.stop === 'dusk' ? duskMaterial : spot.stop === 'sunset' ? sunsetMaterial : material);
     sprite.position.set(...p);
     // Golden's two keep the size the owner has seen; elsewhere a glint is as big on screen as one 6 m off at Golden
     // (Sunset's is 2 m from the eye, First light's 18 m)
@@ -67,6 +70,7 @@ export function createSpotGlints(spots: readonly SpotPath[]): SpotGlints {
     dispose() {
       material.dispose();
       duskMaterial.dispose();
+      sunsetMaterial.dispose();
     },
   };
 }

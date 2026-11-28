@@ -1,6 +1,7 @@
 import {
   attribute,
   cameraPosition,
+  cross,
   float,
   instanceIndex,
   mix,
@@ -55,6 +56,9 @@ export const DUSK_LANTERNS = {
   float: 0.06,
 };
 
+/** s36: the near string at Dusk (see createDuskLanterns): how many, from where (coast axes), how wide (m). */
+export const DUSK_NEAR = { n: 7, start: [7, 43] as const, w: 1.5 };
+
 /** Where the visitor's lantern rests at First light (VIII) and Sunrise (IX): 0.5 m of water, 22 m ahead of First
  * light's lens, just inside Sunrise's left edge (s14 scan of the height grid). Coast axes; z is the sea's surface. */
 export const SHALLOWS_AT: Vec3 = [-47.4, 4.0, 0.0];
@@ -81,10 +85,10 @@ export interface FieldLantern {
  */
 export function lanternField(
   seed = 61,
-  o: Partial<Pick<typeof DUSK_LANTERNS, 'n' | 'bunch' | 'w0' | 'w1'>> = {},
+  o: Partial<Pick<typeof DUSK_LANTERNS, 'n' | 'bunch' | 'w0' | 'w1'>> & { start?: readonly [number, number]; end?: readonly [number, number] } = {},
 ): FieldLantern[] {
   const { path, n, bunch, w0, w1 } = { ...DUSK_LANTERNS, ...o };
-  const [[x0, y0], [x1, y1]] = path;
+  const [[x0, y0], [x1, y1]] = [o.start ?? path[0], o.end ?? path[1]];
   const dx = x1 - x0;
   const dy = y1 - y0;
   const len = Math.hypot(dx, dy);
@@ -209,13 +213,32 @@ export function createDuskLanterns(reducedMotion = false): DuskLanterns {
       .map((v) => (v === '' ? Number.NaN : Number(v)));
   const lf = q('lf');
   const lpq = q('lp');
+  // s36 tuning (temporary): ?ls=x,y moves the path's start (coast axes)
+  const ls = q('ls');
   const pick = (a: number[], i: number, d: number) => (Number.isFinite(a[i]) ? (a[i] as number) : d);
-  const field = lanternField(61, {
+  const field: FieldLantern[] = lanternField(61, {
     n: pick(lf, 0, DUSK_LANTERNS.n),
     bunch: pick(lf, 1, DUSK_LANTERNS.bunch),
     w0: pick(lf, 2, DUSK_LANTERNS.w0),
     w1: pick(lf, 3, DUSK_LANTERNS.w1),
+    ...(Number.isFinite(ls[0]) && Number.isFinite(ls[1]) ? { start: [ls[0] as number, ls[1] as number] as const } : {}),
   });
+  // s36 (the Dusk render: the stream reaches the bottom of the frame, its nearest lights big and close): a short string
+  // of its own under the right cliff, drifting out to the field's start; the field itself unchanged. `?ln=0` none,
+  // `?ln=n,x0,y0` while tuning.
+  const lnq = q('ln');
+  const nearN = pick(lnq, 0, DUSK_NEAR.n);
+  if (nearN > 0) {
+    const near = lanternField(62, {
+      n: nearN,
+      bunch: 1,
+      w0: DUSK_NEAR.w,
+      w1: 0,
+      start: [pick(lnq, 1, DUSK_NEAR.start[0]), pick(lnq, 2, DUSK_NEAR.start[1])],
+      end: DUSK_LANTERNS.path[0],
+    }).filter((a) => field.every((b) => Math.hypot(a.x - b.x, a.y - b.y) >= 0.8));
+    field.unshift(...near);
+  }
   const n = field.length;
   const g = lanternShape() as InstancedBufferGeometry;
   const i0 = new Float32Array(n * 4);
@@ -334,6 +357,34 @@ export function createDuskLanterns(reducedMotion = false): DuskLanterns {
     .mul(lit.mul(shiver).mul(isMine.mul(0.35).add(1)))
     .mul(streakLight.add(pool))
     .mul(DUSK_GLOW * 0.9); // near the paper's own brightness: at this angle the water mirrors most of it
+  // s36 (the Dusk render: each lantern sits in a soft warm halo about twice its size; ours had a sharp edge): a quad
+  // per lantern facing the eye, its light falling off from the paper's centre. `?lh=size m,gain` (0 gain: none).
+  const lhq = q('lh');
+  const HALO = { r: pick(lhq, 0, 0.9), gain: pick(lhq, 1, 0.22) };
+  const hg = new InstancedBufferGeometry();
+  hg.setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+  hg.setAttribute('inst0', g.getAttribute('inst0'));
+  hg.setAttribute('inst1', g.getAttribute('inst1'));
+  hg.instanceCount = HALO.gain > 0 ? n : 0;
+  const centre = vec3(a0.x.add(drift.x), bob.add(fh + paper.h * 0.55), a0.y.add(drift.y));
+  const eye = cameraPosition.sub(centre).normalize();
+  const hRight = cross(vec3(0, 1, 0), eye).normalize();
+  const hUp = cross(eye, hRight);
+  const haloMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
+  haloMat.name = 'lanterns.haloMat';
+  haloMat.positionNode = centre
+    .add(hRight.mul(positionGeometry.x.mul(HALO.r).mul(scale)))
+    .add(hUp.mul(positionGeometry.y.mul(HALO.r).mul(scale)))
+    .add(eye.mul(0.3)); // a little toward the eye, so the paper does not cut it in half
+  const fall = float(1).sub(positionGeometry.xy.length()).max(0).pow(2.2);
+  haloMat.colorNode = vec3(1.0, 0.62, 0.32)
+    .mul(lit.mul(shiver).mul(isMine.mul(0.35).add(1)))
+    .mul(fall)
+    .mul(HALO.gain * DUSK_GLOW);
+  const halo = new Mesh(hg, haloMat);
+  halo.frustumCulled = false;
+  halo.renderOrder = 3;
+  halo.layers.set(EYE_ONLY_LAYER);
   const streak = new Mesh(sg, streakMat);
   streak.frustumCulled = false;
   streak.renderOrder = 2; // after the sea (renderOrder 1, transparent): it would cover a streak that writes no depth
@@ -342,7 +393,7 @@ export function createDuskLanterns(reducedMotion = false): DuskLanterns {
   body.layers.set(EYE_ONLY_LAYER);
   streak.layers.set(EYE_ONLY_LAYER);
   const mesh = new Group();
-  mesh.add(body, streak);
+  mesh.add(body, streak, halo);
   mesh.visible = false;
 
   let started: number | null = null;
