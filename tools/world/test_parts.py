@@ -345,9 +345,13 @@ def test_stacks():
             row["level"] = round(float(ar[level].sum() / ar[top_].sum()), 2)
             row["step"] = round(float(np.percentile(cz[level], 95) - np.percentile(cz[level], 5)), 1)
             assert row["level"] >= 0.5 and row["step"] >= 0.08 * k["h"], row
+        if k["form"] == "blunt":                                               # Task 19e: rounded shoulders, not a cut edge
+            row["shoulder"] = round(eq(Ts, 0.9 * k["h"]) / mid, 2)
+            assert row["shoulder"] <= 0.95, row
         report.append(row)
     forms = [k["form"] for k in rk]
-    assert forms.count("spire") >= 2 and forms.count("wedge") >= 1 and forms.count("block") == 1, forms
+    # Task 19e (s37): until s37 three spires and two wedges; now one slender spire, no wedge, blunt stacks
+    assert forms.count("spire") == 1 and forms.count("wedge") == 0 and forms.count("block") == 1 and forms.count("blunt") >= 3, forms
     # moss only on top (one mask in the shared material): none in the spray, some on every tall piece's top
     assert moss[W[:, 2] < 8.0].max() == 0, moss[W[:, 2] < 8.0].max()
     for k in rk:

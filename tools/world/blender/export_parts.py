@@ -17,7 +17,7 @@ exported depends on the hour:
 Each adds its key to <folder>/base.json. The file layouts are read by src/world/aurora.ts, src/world/cave.ts and
 src/world/arch.ts (and src/world/stacks.ts) and checked without Blender by tools/world/test_parts.py.
 """
-import json, math, os, sys
+import json, math, os, shutil, sys
 import numpy as np
 
 AURORA_SAMPLES = 130          # quads along a curtain on the site (the render uses 260)
@@ -259,9 +259,24 @@ def export_arch(g, folder):
     g["log"]("arch", counts["verts"], "verts", counts["tris"], "tris; light", round(float(light.min()), 2), "..", round(float(light.max()), 2), ";", len(blob), "bytes")
 
 
+def _keep_old_stacks(folder):
+    """Task 19e's A/B (`?stacks=old`, src/world/stacks.ts stacksMetaFor): with STACKS_KEEP_OLD=1 in the environment,
+    the stacks.bin there now is kept as stacks-old.bin beside it and its meta as base.json's `stacksOld`, before the new
+    one is written. Without it nothing is kept (an old copy already kept stays as it is). manifest.ts leaves
+    stacks-old.bin out of the files and the place budget: it loads only on the switch."""
+    if os.environ.get("STACKS_KEEP_OLD") != "1": return
+    path = os.path.join(folder, "base.json")
+    old = json.load(open(path, encoding="utf-8")).get("stacks") if os.path.exists(path) else None
+    src = os.path.normpath(os.path.join(folder, HEADLAND, "stacks.bin"))
+    if not old or not os.path.exists(src): raise SystemExit("STACKS_KEEP_OLD=1: no stacks.bin and meta to keep")
+    shutil.copyfile(src, os.path.join(os.path.dirname(src), "stacks-old.bin"))
+    _meta(folder, stacksOld=dict(old, file="stops/headland/stacks-old.bin"))
+
+
 def export_stacks(g, folder):
     """stacks.bin, in the headland's place pack (_rock_bin around the middle of the line): the headland's stacks,
     remnants, stumps and reef, their wave-cut shelves and fallen blocks, one mesh (coast.py build_stacks)."""
+    _keep_old_stacks(folder)
     o = g["build_stacks"](max_tris=STACKS_TRIS)
     V = np.array([tuple(v.co) for v in o.data.vertices])
     ox, oy = (round(float(V[:, 0].min() + V[:, 0].max()) / 2, 1), round(float(V[:, 1].min() + V[:, 1].max()) / 2, 1))
