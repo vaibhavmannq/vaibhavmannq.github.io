@@ -98,6 +98,26 @@ export const HIGH_SKY: Partial<Record<StopId, number>> = { dusk: 1 };
  * the horizon; Blue hour's is 3° under it. Blue hour only, through its rides (sky.ts, `?bglow=0` off).
  */
 export const ARCH_GLOW: Partial<Record<StopId, number>> = { bluehour: 1 };
+
+/**
+ * Blue hour's clouds by the hour (s37, Task 19c; the Blue hour render: streaked, denser violet cloud to the left and
+ * overhead, away from the glow; thinning and lit rose toward it in the arch; stars between them up high). Ours were even
+ * grey-lilac cards everywhere. A per-hour weight on the cards' shader (cloudCards.ts, behind its own uniform branch) and
+ * the cover's lean away from the glow (skyClouds.ts CloudWeather.lean). Blue hour only, through its rides.
+ * `?bcl=strength,away,toward` for the owner's A/B: `?bcl=0` the look before (nothing built); `strength` × all of it
+ * (default 1); `away` how much darker the cards away from the glow are (default 0.22; their violet 2.5× that, at most 1);
+ * `toward` how far the cards toward the glow turn rose and lift on the side they turn to it (default 0.6).
+ */
+export const BLUE_CLOUDS: Partial<Record<StopId, number>> = { bluehour: 1 };
+export const BLUE_CLOUD_LOOK = (() => {
+  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('bcl') ?? '');
+  const [s, a, t] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
+  const strength = Number.isFinite(s) ? Math.max(0, s as number) : 1;
+  const away = Number.isFinite(a) ? Math.min(0.9, Math.max(0, a as number)) : 0.22;
+  const toward = Number.isFinite(t) ? Math.max(0, t as number) : 0.6;
+  return { strength, away, toward };
+})();
+if (BLUE_CLOUD_LOOK.strength === 0) BLUE_CLOUDS.bluehour = 0;
 // s35b Task 18 tuning (temporary): ?df=skyFill,fogTrim for Dusk
 {
   const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('df') ?? '');
@@ -192,6 +212,7 @@ function preset(id: StopId): HourPreset {
     highSky: HIGH_SKY[id] ?? 0,
     silhouette: SILHOUETTE[id] ?? 0,
     archGlow: ARCH_GLOW[id] ?? 0,
+    blueClouds: BLUE_CLOUDS[id] ?? 0,
   };
 }
 
@@ -317,5 +338,6 @@ export function blendHours(a: HourPreset, b: HourPreset, w: number): HourPreset 
     highSky: lerp(a.highSky, b.highSky, w),
     silhouette: lerp(a.silhouette, b.silhouette, w),
     archGlow: lerp(a.archGlow, b.archGlow, w),
+    blueClouds: lerp(a.blueClouds, b.blueClouds, w),
   };
 }

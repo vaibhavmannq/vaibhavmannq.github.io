@@ -3,7 +3,9 @@ import {
   attribute,
   cameraPosition,
   dot,
+  Fn,
   float,
+  If,
   max,
   mix,
   normalize,
@@ -33,12 +35,13 @@ import {
   RGBAFormat,
   UnsignedByteType,
 } from 'three/webgpu';
-import { windVector } from '../journey/hours';
+import { BLUE_CLOUD_LOOK, windVector } from '../journey/hours';
 import { STOP_IDS } from '../journey/types';
 import { mulberry32 } from '../shared/random';
 import type { LightUniforms } from './light';
 import type { WorldPart } from './part';
-import { blendWeather, CLOUD_WEATHER } from './skyClouds';
+import { blueGlowAim, blueGlowAimXZ } from './sky';
+import { blendWeather, CLOUD_WEATHER, leanShare, SHARE_CAP, TOWARD_GLOW, towardGlow } from './skyClouds';
 
 type V3 = Node<'vec3'>;
 type F = Node<'float'>;
@@ -131,6 +134,10 @@ const VB = (() => {
   );
   return Number.isFinite(v) ? v : 1;
 })();
+
+/** Violet and rose at unit brightness, linear light (sky.ts VIOLET_HUE, BGLOW_ROSE): Blue hour's clouds (19c). */
+const VIOLET_UNIT = vec3(0.141, 0.069, 0.325).div(0.2126 * 0.141 + 0.7152 * 0.069 + 0.0722 * 0.325);
+const ROSE_UNIT = vec3(1.0, 0.6, 0.78).div(0.2126 * 1.0 + 0.7152 * 0.6 + 0.0722 * 0.78);
 
 /** An empty atlas, filled later from cards.png (no shader rebuild when the pixels arrive). */
 export function cardAtlasTexture(): DataTexture {
@@ -425,16 +432,68 @@ export function createCloudCards(
   // Golden's sun bank (±2 in info.x): the render's bank is dark violet against the gold, not the bright sky's shade
   const isSunBank = step(1.5, abs(info.x));
   const shadeSun = mix(shadeBanked, violetShade, isSunBank);
-  const col = mix(
-    mix(shadeSun, litNear, light)
-      .add(litNear.mul(silver.mul(float(1).add(nearSun.mul(CG * 2))).mul(sunSide)))
-      .add(through.mul(float(1).sub(isSunBank.mul(0.6))))
-      .add(under),
-    sky,
-    info.z,
-  );
+  const body = mix(shadeSun, litNear, light)
+    .add(litNear.mul(silver.mul(float(1).add(nearSun.mul(CG * 2))).mul(sunSide)))
+    .add(through.mul(float(1).sub(isSunBank.mul(0.6))))
+    .add(under);
+  // Blue hour's clouds by the hour (s37, Task 19c; the Blue hour render: deeper violet and denser away from the glow,
+  // thinning and rose toward it). The look as a ratio on the card's own light and shade, never a flat colour (s35b's
+  // Dusk try, a flat violet with a pink alpha-edge rim, read as stickers), and the rose only on the side a card's normal
+  // turns to the glow and on its thin base (R265's lesson: never round the alpha edge). Behind its own uniform branch
+  // (Blue hour and its rides); no texture reads inside; values passed in, not read through a closure (s32 lesson).
+  const BCL = BLUE_CLOUD_LOOK;
+  const bclOn = BCL.strength > 0;
+  const towardAt = (d: V3): F => smoothstep(TOWARD_GLOW[0], TOWARD_GLOW[1], dot(d, blueGlowAim(key))) as unknown as F;
+  const blueBodyFn = Fn(([c, d, wr, base]: [V3, V3, F, F]) => {
+    const out = vec3(0).toVar();
+    out.assign(c);
+    If(u.blueClouds.greaterThan(0.001), () => {
+      const toward = towardAt(d);
+      const k = u.blueClouds.mul(BCL.strength);
+      const kA = k.mul(float(1).sub(toward));
+      const kT = k.mul(toward).mul(BCL.toward);
+      // away: toward violet at the card's own brightness, and a little darker
+      out.assign(
+        mix(out, VIOLET_UNIT.mul(lum(out)), kA.mul(Math.min(1, BCL.away * 2.5)).min(1)).mul(
+          float(1).sub(kA.mul(BCL.away)),
+        ),
+      );
+      // toward: rose, lifted where the card turns to the glow (its normal-lit side) and on its thin base
+      const side = smoothstep(0.3, 0.75, wr).max(base.mul(0.7));
+      out.assign(
+        mix(out, ROSE_UNIT.mul(lum(out)), kT.mul(side.mul(0.55).add(0.45)).min(1)).mul(
+          float(1).add(kT.mul(side.mul(0.5).add(0.15))),
+        ),
+      );
+    });
+    return out;
+  });
+  // denser away (the part-thin cloud thickens; alpha under ~0.03, the crop's margin, stays as it is so no straight edge
+  // shows), thinner toward (the thin parts go first); a cloud's core stays either way
+  const blueAlphaFn = Fn(([al, d]: [F, V3]) => {
+    const out = float(0).toVar();
+    out.assign(al);
+    If(u.blueClouds.greaterThan(0.001), () => {
+      const toward = towardAt(d);
+      const k = u.blueClouds.mul(BCL.strength);
+      const part = out.mul(float(1).sub(out));
+      const thicken = k
+        .mul(float(1).sub(toward))
+        .mul(BCL.away * 1.5)
+        .mul(smoothstep(0.02, 0.12, out));
+      const thin = k
+        .mul(toward)
+        .mul(BCL.toward * 0.6)
+        .min(0.9);
+      out.assign(out.add(part.mul(thicken)).sub(part.mul(thin)).clamp(0, 1));
+    });
+    return out;
+  });
+  const col = mix(bclOn ? (blueBodyFn(body, dir, wrap, cloudBase) as unknown as V3) : body, sky, info.z);
   material.colorNode = col;
-  material.opacityNode = a.mul(info.y).mul(smoothstep(0.0, 0.02, dir.y));
+  material.opacityNode = (bclOn ? (blueAlphaFn(a, dir) as unknown as F) : a)
+    .mul(info.y)
+    .mul(smoothstep(0.0, 0.02, dir.y));
 
   const mesh = new Mesh(geo, material);
   mesh.frustumCulled = false;
@@ -466,7 +525,10 @@ export function createCloudCards(
       );
       // the share of the cards out: Night and Midnight a few, the overcast hours nearly all
       // capped: past 0.85 the cards stack deep and cost (First light, s32) without looking denser
-      const share = Math.min(0.85, w.cover * 1.8);
+      const share = Math.min(SHARE_CAP, w.cover * 1.8);
+      // Blue hour's cover leans away from the glow (19c): more out away from it, fewer toward it, none added past the cap
+      const lean = w.lean * BLUE_CLOUD_LOOK.strength;
+      const [ax, az] = lean > 0 ? blueGlowAimXZ(u.keyDir.value.x, u.keyDir.value.z) : [0, 0];
       const grow = 0.9 + w.cover * 0.9;
       let [vx, vy] = windVector(f.hour.world).map((v) => v * 3) as [number, number];
       const sp = Math.hypot(vx, vy);
@@ -500,6 +562,8 @@ export function createCloudCards(
         const dz = z - cz;
         const flat = Math.hypot(dx, dz);
         const elev = Math.atan2(y - cy, flat);
+        const shareHere =
+          lean > 0 ? leanShare(share, lean, towardGlow((dx * ax + dz * az) / (Math.hypot(flat, y - cy) || 1))) : share;
         const fade = b.sunBank
           ? SUN_BANK_ON
             ? f.hour.grade
@@ -507,7 +571,7 @@ export function createCloudCards(
           : (b.bank ? 1 : smooth(2500, 4500, flat) * smooth(BOX / 2, BOX / 2 - 5000, flat)) *
             smooth(0.75, 0.5, elev) *
             smooth(minElev, minElev + 0.03, elev) *
-            smooth(b.rank - 0.08, b.rank, share);
+            smooth(b.rank - 0.08, b.rank, shareHere);
         pos[i * 3] = x;
         pos[i * 3 + 1] = y;
         pos[i * 3 + 2] = z;

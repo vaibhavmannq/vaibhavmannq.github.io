@@ -109,11 +109,30 @@ const BGLOW: number[] = [8, 7, 0.18, 0.6, 0, 1];
  * manifest's base.arch x, y), az −69.0° from the camera; the opening measured from arch.bin spans −75.5 … −63.1 at
  * 1–12° up (centre −69.3°). The set sun's azimuth is −69° too: both aims agree to 0.3°.
  */
-const ARCH_FLAT = (() => {
+const ARCH_XZ = (() => {
   const cam = SHOTS.bluehour.cam;
   const a = Math.atan2(-1171.4 - cam[0], 1218.9 - cam[1]) + (-0.3 * Math.PI) / 180;
-  return vec3(Math.sin(a), 0, -Math.cos(a));
+  return [Math.sin(a), -Math.cos(a)] as const;
 })();
+const ARCH_FLAT = vec3(ARCH_XZ[0], 0, ARCH_XZ[1]);
+
+/**
+ * Where Blue hour's glow aims, flat (three.js x, z; unit): the set sun's azimuth mixed toward the arch's opening by
+ * BGLOW[5]. The glow (archGlowFn) and the clouds' shade by bearing (cloudCards.ts, Task 19c) read this one aim.
+ */
+export function blueGlowAimXZ(keyX: number, keyZ: number): [number, number] {
+  const k = Math.hypot(keyX, keyZ) || 1;
+  const w = BGLOW[5] as number;
+  const x = (keyX / k) * (1 - w) + ARCH_XZ[0] * w;
+  const z = (keyZ / k) * (1 - w) + ARCH_XZ[1] * w;
+  const n = Math.hypot(x, z) || 1;
+  return [x / n, z / n];
+}
+/** The same aim in a shader, from the key light's direction (the set sun's at Blue hour). */
+export function blueGlowAim(keyDir: V3): V3 {
+  const sunFlat = normalize(vec3(keyDir.x, 0, keyDir.z).add(vec3(0.0001, 0, 0)));
+  return normalize(mix(sunFlat, ARCH_FLAT, BGLOW[5] as number).add(vec3(0.0001, 0, 0)));
+}
 /** The glow's white-rose core and its rose skirt, at unit brightness (linear light). */
 const BGLOW_CORE = vec3(1.0, 0.85, 0.9).div(0.2126 * 1.0 + 0.7152 * 0.85 + 0.0722 * 0.9);
 const BGLOW_ROSE = vec3(1.0, 0.6, 0.78).div(0.2126 * 1.0 + 0.7152 * 0.6 + 0.0722 * 0.78);
@@ -232,7 +251,7 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
       // the mirror's eye stands under the sea plane: there only BGLOW[3] of it
       const seen = mix(float(BGLOW[3]), float(1), step(0, cameraPosition.y));
       const flat = normalize(vec3(dir.x, 0, dir.z).add(vec3(0.0001, 0, 0)));
-      const aim = normalize(mix(sunFlat, ARCH_FLAT, BGLOW[5]).add(vec3(0.0001, 0, 0)));
+      const aim = blueGlowAim(u.keyDir as unknown as V3);
       // the haze's brightness at the aim: one level for the whole glow, so it peaks where it aims, not where the photo
       // is brightest (two taps, Blue hour only)
       const st = vec2(equirectUV(aim).x, HORIZON_V);

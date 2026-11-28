@@ -117,4 +117,6 @@ export interface HourPreset {
   silhouette: number;
   /** 0..1: the white-to-rose glow low at the set sun's azimuth (s37, Task 19b; the Blue hour render). Blue hour only (hours.ts ARCH_GLOW). */
   archGlow: number;
+  /** 0..1: Blue hour's clouds by the hour: violet away from the glow, rose toward it (s37, Task 19c). Blue hour only (hours.ts BLUE_CLOUDS). */
+  blueClouds: number;
 }
