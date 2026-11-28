@@ -81,6 +81,8 @@ export const planktonStirs: Stirs = createStirs();
 export const FEET_MAX = 2400;
 export const FLATS = 1600;
 export const STIR_SPARKS = 40;
+/** A near rock's ring spark (createPlankton's `ring`): breath level and swing, the crest's flare, size in pixels. */
+export const RING = { base: 0.52, swing: 0.22, flare: 1.1, px: [4, 8] as const };
 /** The flats' sparks repeat on a tile this wide (metres) round the eye, so they stay put in the world as it moves. */
 const TILE = 40;
 
@@ -103,7 +105,9 @@ export const LONG_RIPPLE = { dx: 0.9, dz: 0.42, k: 0.6, w: Math.sqrt(9.8 * 0.6) 
  * the ones that are dark this frame to nothing. Under reduced motion nothing flashes on its own: only the water the
  * visitor stirs lights, without the flicker.
  * `ring`: waterline sparks laid by the caller (coast x, y pairs, already spread over the wash), all kept, never thinned
- * (Blue hour's near rocks, nearRocks.ts); they flare with the long ripple like the far rocks' feet.
+ * (Blue hour's near rocks, nearRocks.ts). Seen from a few metres, the far feet's brief flares never showed (and the
+ * high tier's TAAU averages a half-second flash on a 3 px point into the dark water), so a ring spark breathes: a slow
+ * glow, each on its own 3–6 s clock, never dark, flaring brighter as the long ripple's crest passes; larger and cyan.
  */
 export function createPlankton(
   feet: Float32Array,
@@ -132,7 +136,7 @@ export function createPlankton(
     );
   }
   for (let i = nFar; i < nFeet; i++)
-    spark.set([ring[(i - nFar) * 2] as number, -(ring[(i - nFar) * 2 + 1] as number), i + 1, 0], i * 4);
+    spark.set([ring[(i - nFar) * 2] as number, -(ring[(i - nFar) * 2 + 1] as number), i + 1, -1], i * 4);
   for (let i = 0; i < FLATS; i++) spark.set([0, 0, nFeet + i + 1, 1], (nFeet + i) * 4);
   for (let s = 0; s < STIR_N; s++)
     for (let k = 0; k < STIR_SPARKS; k++) {
@@ -166,6 +170,7 @@ export function createPlankton(
   const h4 = hash(4);
   const h5 = hash(5);
   const isFeet = kindRaw.lessThan(0.5);
+  const isRing = kindRaw.lessThan(-0.5);
   const isFlats = kindRaw.greaterThan(0.5).and(kindRaw.lessThan(1.5));
   const cam = vec2(cameraPosition.x, cameraPosition.z);
 
@@ -201,6 +206,18 @@ export function createPlankton(
     .mul(fires)
     .mul(h4.mul(0.5).add(0.5))
     .mul(smoothstep(450, 220, dist));
+  // a near rock's ring: a slow breath (0.3–0.75), never dark, the crest's flare on top
+  const breathe = reduced
+    ? float(RING.base)
+    : sin(
+        time
+          .mul(2 * Math.PI)
+          .div(h5.mul(3).add(3))
+          .add(h1.mul(6.283)),
+      )
+        .mul(RING.swing)
+        .add(RING.base);
+  const ringB = breathe.add(feetB.mul(RING.flare * (reduced ? 0 : 1)));
   // a rare spark on the flats, each on its own 6–20 s clock, gone in a quarter second
   const period = h3.mul(14).add(6);
   const tt = fract(time.div(period).add(h4)).mul(period);
@@ -220,19 +237,29 @@ export function createPlankton(
         .add(0.8),
     );
   const ownLight = reduced ? 0 : 1;
-  const b = select(isFeet, feetB.mul(ownLight), select(isFlats, flatsB.mul(ownLight), stirB)).mul(strength) as F;
+  const b = select(
+    isRing,
+    ringB,
+    select(isFeet, feetB.mul(ownLight), select(isFlats, flatsB.mul(ownLight), stirB)),
+  ).mul(strength) as F;
 
   const m = new SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
   m.name = 'plankton.material';
   // lifted with distance so far sparks never sink into the sea's depth (s16: coplanar things sink past ~100 m)
   m.positionNode = vec3(at.x, dist.mul(0.001).add(0.03), at.y);
   // a few pixels whatever the distance, a little larger very near; nothing at all when dark
-  const px = mix(float(2.6), float(6), saturate(b)).add(smoothstep(5, 0.8, dist).mul(6));
+  const px = select(
+    isRing,
+    mix(float(RING.px[0]), float(RING.px[1]), saturate(b)),
+    mix(float(2.6), float(6), saturate(b)),
+  ).add(smoothstep(5, 0.8, dist).mul(6));
   m.scaleNode = vec2(px.mul(dist).mul(pxAngle).mul(step(0.004, b)));
   const q = uv().sub(0.5).mul(2);
   const core = exp(dot(q, q).mul(-9));
   // electric blue (≈475 nm), the brightest going cyan-white (owner `plankton` 3, 6)
-  const col = mix(vec3(0.05, 0.36, 1.0), vec3(0.62, 0.93, 1.0), saturate(b.mul(b)).mul(core));
+  // a ring spark leans cyan (the render's near sparks, owner kevin-wolf's wash)
+  const deep = select(isRing, vec3(0.1, 0.72, 1.0), vec3(0.05, 0.36, 1.0));
+  const col = mix(deep, vec3(0.62, 0.93, 1.0), saturate(b.mul(b)).mul(core));
   m.colorNode = col.mul(core).mul(b).mul(3.0);
   m.opacityNode = float(1);
 

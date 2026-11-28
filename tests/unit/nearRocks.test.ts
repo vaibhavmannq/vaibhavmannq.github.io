@@ -16,7 +16,9 @@ describe("Blue hour's near rocks (Task 19g)", () => {
   const s = SHOTS.bluehour;
   const [cx, cy] = s.cam;
   const yaw = (s.look[0] * Math.PI) / 180;
-  const nv = built.position.length / 3 / field.length;
+  const nAll = built.position.length / 3;
+  /** each rock's vertex range */
+  const span = (i: number) => [built.starts[i] as number, (built.starts[i + 1] as number | undefined) ?? nAll] as const;
 
   it('lays 3–7 rocks, 4–25 m out, standing in the water on the flats', () => {
     expect(field.length).toBeGreaterThanOrEqual(3);
@@ -34,8 +36,9 @@ describe("Blue hour's near rocks (Task 19g)", () => {
   it('keeps the middle third of the straight frame clear, toward the arch', () => {
     const tanH = Math.tan((fovFor(s.lens, 16 / 9) * Math.PI) / 360) * (16 / 9);
     field.forEach((_, i) => {
-      for (let v = 0; v < nv; v++) {
-        const o = (i * nv + v) * 3;
+      const [a, b] = span(i);
+      for (let v = a; v < b; v++) {
+        const o = v * 3;
         const dx = (built.position[o] as number) - cx;
         const dy = (built.position[o + 1] as number) - cy;
         const fwd = dx * Math.sin(yaw) + dy * Math.cos(yaw);
@@ -50,8 +53,9 @@ describe("Blue hour's near rocks (Task 19g)", () => {
     field.forEach((r, i) => {
       let lo = Number.POSITIVE_INFINITY;
       let hi = Number.NEGATIVE_INFINITY;
-      for (let v = 0; v < nv; v++) {
-        const z = built.position[(i * nv + v) * 3 + 2] as number;
+      const [a, b] = span(i);
+      for (let v = a; v < b; v++) {
+        const z = built.position[v * 3 + 2] as number;
         lo = Math.min(lo, z);
         hi = Math.max(hi, z);
       }
@@ -59,6 +63,25 @@ describe("Blue hour's near rocks (Task 19g)", () => {
       expect(hi).toBeGreaterThan(0.05);
       expect(hi).toBeLessThanOrEqual(r.top + 1e-6);
       expect(hi).toBeLessThan(s.eyeZ - 0.1);
+    });
+  });
+
+  it('is broken basalt: flat facets facing many ways, tops tilted, not a smooth lump', () => {
+    field.forEach((_, i) => {
+      const [a, b] = span(i);
+      const facing = new Set<string>();
+      let tilted = 0;
+      for (let v = a; v < b; v += 3) {
+        const nx = built.normal[v * 3] as number;
+        const ny = built.normal[v * 3 + 1] as number;
+        const nz = built.normal[v * 3 + 2] as number;
+        // flat shading: a triangle's three normals are one
+        expect(built.normal[(v + 2) * 3 + 2]).toBeCloseTo(nz, 6);
+        facing.add(`${Math.round(nx * 3)},${Math.round(ny * 3)},${Math.round(nz * 3)}`);
+        if (nz > 0.6 && nz < 0.995) tilted++;
+      }
+      expect(facing.size).toBeGreaterThan(12);
+      expect(tilted).toBeGreaterThan(3);
     });
   });
 

@@ -98,6 +98,11 @@ const RIM_GAIN = 1.6;
 /** The darkest a vertex gets from its baked sky share: rock in the deepest corner still shows (spec §9.6). */
 const SHADE_FLOOR = 0.25;
 /**
+ * The wet sheen just over the waterline (Task 19g round 2), only on rock whose `moss` is below zero (Blue hour's near
+ * rocks): a thin band, darker and glossier. Every other rock's moss is 0..1, so its colour and roughness are unchanged.
+ */
+const WET_SHEEN = { from: -0.02, to: 0.14, dark: 0.35, rough: 0.28 } as const;
+/**
  * Column width, metres. Real basalt columns are 0.3-1 m across (reference-landforms §2) on arches a few tens of metres
  * high; this arch is about three times Gatklettur's size, so its columns are drawn at the photo's proportion.
  */
@@ -180,6 +185,9 @@ export function createRockMaterial(
     .mul(float(1).sub(up.abs()))
     .mul(0.75);
   const grow = attribute('moss', 'float');
+  const sheen = saturate(grow.negate())
+    .mul(smoothstep(WET_SHEEN.from - 0.03, WET_SHEEN.from, z))
+    .mul(smoothstep(WET_SHEEN.to, WET_SHEEN.to - 0.06, z));
   const moss = smoothstep(0.2, 0.45, grow.mul(patches.mul(1.6).add(up.max(0).mul(0.6))));
   const rock = mix(vec3(...BASALT).mul(mottle.mul(0.5).add(0.75)), vec3(...LICHEN), lichen);
   const shade = float(SHADE_FLOOR).add(float(1 - SHADE_FLOOR).mul(attribute('light', 'float')));
@@ -227,7 +235,10 @@ export function createRockMaterial(
   const material = new MeshStandardNodeMaterial();
   if (ao) material.aoNode = ao;
   // tide bands at the waterline (rock.ts, ruling R2: the arch and the stacks too); moss is never banded
-  material.colorNode = base.mul(mix(float(1), light, wall)).mul(tideBands(z, up, dry.mul(seaWetNode(wxy, fresh))));
+  material.colorNode = base
+    .mul(mix(float(1), light, wall))
+    .mul(tideBands(z, up, dry.mul(seaWetNode(wxy, fresh))))
+    .mul(float(1).sub(sheen.mul(WET_SHEEN.dark)));
   // Under an aurora the rock takes its green (plan M5 Task 3; book §5 "it lights the land"; owner aurora 1, 6): mostly
   // the moss and the wet rock low down and in the spray, in proportion to the sky the face sees; none in hours
   // without an aurora (the uniform is 0 there).
@@ -258,7 +269,7 @@ export function createRockMaterial(
     ) as V3;
   }
   if (aurora || key) material.emissiveNode = glow;
-  material.roughnessNode = float(0.9);
+  material.roughnessNode = float(0.9).sub(sheen.mul(0.9 - WET_SHEEN.rough));
   material.metalnessNode = float(0);
   return material;
 }

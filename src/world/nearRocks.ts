@@ -1,10 +1,4 @@
-import {
-  BufferAttribute,
-  BufferGeometry,
-  IcosahedronGeometry,
-  Mesh,
-  type MeshStandardNodeMaterial,
-} from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, Mesh, type MeshStandardNodeMaterial } from 'three/webgpu';
 import { SHOTS } from '../journey/shots';
 import type { FrameState } from '../journey/timeline';
 import { STOP_IDS } from '../journey/types';
@@ -18,9 +12,11 @@ import { waterline } from './plankton';
  * edge). Nothing stood near the lens on the ankle-deep flats: the lower half of the frame was an empty dark mirror. A
  * few dark low rocks, half in the water, 5–23 m out, off to either side so the middle third of the frame (the arch)
  * stays clear, every top below the eye (so below the horizon line). Each wears a thin ring of plankton sparks at its
- * waterline (fed to plankton.ts as an always-kept ring), flaring with the long ripple as the far rocks' feet do.
+ * waterline (fed to plankton.ts as an always-kept ring): a slow breathing glow that flares brighter with the long
+ * ripple (round 2: the far rocks' brief flares alone never showed from the stop). Each rock is a huddle of broken basalt
+ * column stubs, faceted (round 2: smooth lumps read as pebbles scaled up), with a wet sheen just over the waterline.
  * Made here (no download) as one merged mesh with the attributes the shared rock material reads, like Golden's pebbles:
- * no new material, no new shader. Drawn in the mirror too (a rock on a still mirror without its double reads pasted on).
+ * no new material. Drawn in the mirror too (a rock on a still mirror without its double reads pasted on).
  * `?bn=0` leaves it out (today's Blue hour).
  */
 export interface NearRock {
@@ -49,10 +45,8 @@ export const NEAR_ROCKS: readonly { a: number; d: number; w: number; top: number
   { a: 21.5, d: 23, w: 0.85, top: 0.18 },
 ];
 
-/** The rock material's baked sky share for them: darker than the pebbles' 1 (the render's near rocks are black). */
-const NEAR_LIGHT = 0.55;
-/** waterline points this far apart (m), two sparks each, spread up to `SPREAD` m out over the wash */
-const RING_STEP = 0.1;
+/** waterline points this far apart (m), three sparks each, spread up to `SPREAD` m out over the wash */
+const RING_STEP = 0.08;
 const SPREAD = 0.35;
 
 /** `?bn=0` leaves Blue hour's near rocks out (today's Blue hour). */
@@ -79,95 +73,178 @@ export function nearRocksInPlay(s: Pick<FrameState, 'a' | 'b' | 'kind' | 't'>): 
   return (s.a === at && (s.kind === 'stop' || s.t < 0.6)) || (s.kind === 'flight' && s.b === at && s.t > 0.6);
 }
 
-/** An indexed unit icosphere (three's is a triangle soup: its normals would come out faceted). */
-function unitSphere(): { pos: number[]; index: number[] } {
-  const proto = new IcosahedronGeometry(1, 2);
-  const p = proto.getAttribute('position').array as Float32Array;
-  const key = new Map<string, number>();
-  const pos: number[] = [];
-  const index: number[] = [];
-  for (let v = 0; v < p.length / 3; v++) {
-    const x = p[v * 3] as number;
-    const y = p[v * 3 + 1] as number;
-    const z = p[v * 3 + 2] as number;
-    const k = `${x.toFixed(4)},${y.toFixed(4)},${z.toFixed(4)}`;
-    let i = key.get(k);
-    if (i === undefined) {
-      i = pos.length / 3;
-      key.set(k, i);
-      pos.push(x, y, z);
-    }
-    index.push(i);
-  }
-  proto.dispose();
-  return { pos, index };
+/** One basalt column stub: a hexagon (corners jittered) standing on the sand, its top broken. Coast axes. */
+interface Stub {
+  x: number;
+  y: number;
+  /** corner angles (radians) and radii (m), six of each */
+  az: number[];
+  rad: number[];
+  /** each corner's top height (m, sea level 0), and the top's middle */
+  tops: number[];
+  mid: number;
+  /** where the foot is (m) */
+  foot: number;
+  /** the lean: the top ring's shift per metre of height (coast x, y) */
+  lx: number;
+  ly: number;
+  tone: number;
 }
 
 /**
- * Pure: the merged rocks (coast axes, z up, absolute) and their waterline sparks (coast x, y pairs). Each rock is a
- * lumpy ellipsoid, a little blunt on top, its top `top` above the water and its foot buried in the sand.
+ * Pure, seeded: each rock as a few broken basalt column stubs huddled together (owner cliffs-and-columns: the cove's
+ * own columns), not one smooth lump. Every top is a broken plane tilted its own way, often with two corners snapped
+ * lower (a step); the rock's tallest corner is at `top`, the other stubs stand lower; the two biggest rocks are split
+ * by a narrow crack. Sides near vertical (3–9° lean).
+ */
+export function nearRockStubs(field: readonly NearRock[]): Stub[][] {
+  const r = mulberry32(83);
+  return field.map((rock, ri) => {
+    const m = rock.w < 0.5 ? 2 : rock.w < 0.9 ? 3 : 4;
+    const rr = (rock.w / 2) * (m === 2 ? 0.55 : m === 3 ? 0.46 : 0.4);
+    const split = rock.w >= 1.1 ? 0.07 + 0.05 * r() : 0;
+    const stubs: Stub[] = [];
+    for (let k = 0; k < m; k++) {
+      // the first a little off the middle, the rest round it, touching (or across the split)
+      const a = rock.yaw + (k * 2 * Math.PI) / Math.max(1, m - 1) + (r() - 0.5) * 0.6;
+      const off = k === 0 ? rr * 0.3 * r() : rr * (1.5 + 0.2 * r()) + (k === 1 ? split : 0);
+      const x = rock.x + Math.cos(a) * off;
+      const y = rock.y + Math.sin(a) * off;
+      // the tallest stub reaches `top`; the others stand lower (a step down)
+      const high = k === 0 ? rock.top : rock.top * (0.45 + 0.45 * r());
+      const tilt = 0.18 + 0.35 * r(); // the broken top's slope (rise per metre)
+      const tiltAz = r() * 2 * Math.PI;
+      const snapAt = Math.floor(r() * 6);
+      const snap = r() < 0.55 ? 0.04 + 0.08 * r() : 0; // two corners broken off lower
+      const spin = r() * Math.PI;
+      const lean = (3 + 6 * r()) * (Math.PI / 180);
+      const leanAz = r() * 2 * Math.PI;
+      const az: number[] = [];
+      const rad: number[] = [];
+      for (let c = 0; c < 6; c++) {
+        az.push(spin + (c * Math.PI) / 3 + (r() - 0.5) * 0.35);
+        rad.push(rr * (0.8 + 0.35 * r()));
+      }
+      // heights on the tilted plane through the stub's middle, then lifted so the highest corner is `high`
+      const raw = az.map((q, c) => {
+        const along = Math.cos(q - tiltAz) * (rad[c] as number);
+        const broken = c === snapAt || c === (snapAt + 1) % 6 ? snap : 0;
+        return along * tilt - broken - 0.015 * r();
+      });
+      const lift = high - Math.max(...raw);
+      stubs.push({
+        x,
+        y,
+        az,
+        rad,
+        tops: raw.map((h) => h + lift),
+        mid: lift - 0.01 - 0.02 * r(),
+        foot: rock.ground - 0.12,
+        lx: Math.tan(lean) * Math.cos(leanAz),
+        ly: Math.tan(lean) * Math.sin(leanAz),
+        tone: (0.42 + 0.25 * r()) * (ri % 2 ? 0.9 : 1),
+      });
+    }
+    return stubs;
+  });
+}
+
+/**
+ * Pure: the merged rocks (coast axes, z up, absolute; flat triangles, so every face is its own facet), where each
+ * rock's vertices start, and their waterline sparks (coast x, y pairs).
  */
 export function nearRockMesh(field: readonly NearRock[]): {
   position: Float32Array;
-  index: Uint32Array;
+  normal: Float32Array;
+  light: Float32Array;
   column: Float32Array;
+  starts: number[];
   ring: Float32Array;
 } {
-  const { pos, index: one } = unitSphere();
-  const nv = pos.length / 3;
-  const position = new Float32Array(field.length * nv * 3);
-  const column = new Float32Array(field.length * nv * 2);
-  const index = new Uint32Array(field.length * one.length);
+  const pos: number[] = [];
+  const nrm: number[] = [];
+  const light: number[] = [];
+  const column: number[] = [];
+  const starts: number[] = [];
   const ring: number[] = [];
-  const r = mulberry32(83);
-  field.forEach((rock, i) => {
-    const c = Math.cos(rock.yaw);
-    const s = Math.sin(rock.yaw);
-    const ax = (rock.w / 2) * (1 + (r() - 0.5) * 0.3);
-    const ay = (rock.w / 2) * (1 + (r() - 0.5) * 0.3) * 0.8;
-    // the top `top` above the water, the foot 5 cm under the sand, widest near the waterline
-    const cz = Math.max(rock.top, (rock.top - rock.ground + 0.05) / 2);
-    const z0 = rock.top - cz;
-    const ph = [r(), r(), r()].map((v) => v * 6.283);
-    for (let v = 0; v < nv; v++) {
-      const ux = pos[v * 3] as number;
-      const uy = pos[v * 3 + 1] as number;
-      const uz = pos[v * 3 + 2] as number;
-      // lumps: a few slow waves over the sphere's directions, each rock its own
-      const lump =
-        1 +
-        0.12 * Math.sin(ux * 2.3 + (ph[0] as number)) * Math.sin(uy * 1.9 + (ph[1] as number)) +
-        0.08 * Math.sin(uz * 3.1 + ux * 1.7 + (ph[2] as number));
-      const lx = ux * ax * lump;
-      const ly = uy * ay * lump;
-      // above the middle the lumps only push in, so no top rises past `top` (the eye stays above every rock)
-      const lz = uz * cz * (uz > 0 ? Math.min(lump, 1) : lump);
-      const o = (i * nv + v) * 3;
-      position[o] = rock.x + lx * c - ly * s;
-      position[o + 1] = rock.y + lx * s + ly * c;
-      position[o + 2] = z0 + lz;
-      // one cell per rock: the material's column pattern gives it one shade, no joints across it
-      column[(i * nv + v) * 2] = rock.x;
-      column[(i * nv + v) * 2 + 1] = rock.y;
+  const r = mulberry32(97);
+  const tri = (a: number[], b: number[], c: number[], tone: number, cx: number, cy: number) => {
+    const ux = (b[0] as number) - (a[0] as number);
+    const uy = (b[1] as number) - (a[1] as number);
+    const uz = (b[2] as number) - (a[2] as number);
+    const vx = (c[0] as number) - (a[0] as number);
+    const vy = (c[1] as number) - (a[1] as number);
+    const vz = (c[2] as number) - (a[2] as number);
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    for (const q of [a, b, c]) {
+      pos.push(q[0] as number, q[1] as number, q[2] as number);
+      nrm.push(nx / nl, ny / nl, nz / nl);
+      // tops see the sky, the sides a little less
+      light.push(tone * (nz / nl > 0.6 ? 1 : 0.82));
+      // one cell per stub: the material's column pattern gives each stub its own shade, no joints across it
+      column.push(cx, cy);
     }
-    for (let k = 0; k < one.length; k++) index[i * one.length + k] = (one[k] as number) + i * nv;
-    // its waterline, two sparks per point, spread out over the wash (most close to the rock)
-    const local = position.subarray(i * nv * 3, (i + 1) * nv * 3);
-    const line = waterline(local, one, { x: 0, y: 0 }, RING_STEP);
+  };
+  nearRockStubs(field).forEach((stubs, i) => {
+    const rock = field[i] as NearRock;
+    const from = pos.length / 3;
+    starts.push(from);
+    for (const s of stubs) {
+      const corner = (c: number, z: number) => {
+        const k = c % 6;
+        const h = z - s.foot;
+        return [
+          s.x + Math.cos(s.az[k] as number) * (s.rad[k] as number) + s.lx * h,
+          s.y + Math.sin(s.az[k] as number) * (s.rad[k] as number) + s.ly * h,
+          z,
+        ];
+      };
+      for (let c = 0; c < 6; c++) {
+        const b0 = corner(c, s.foot);
+        const b1 = corner(c + 1, s.foot);
+        const t0 = corner(c, s.tops[c] as number);
+        const t1 = corner(c + 1, s.tops[(c + 1) % 6] as number);
+        tri(b0, b1, t1, s.tone, s.x, s.y);
+        tri(b0, t1, t0, s.tone, s.x, s.y);
+      }
+      const hm = s.mid - s.foot;
+      const m = [s.x + s.lx * hm, s.y + s.ly * hm, s.mid];
+      for (let c = 0; c < 6; c++)
+        tri(m, corner(c, s.tops[c] as number), corner(c + 1, s.tops[(c + 1) % 6] as number), s.tone, s.x, s.y);
+    }
+    // its waterline, three sparks per point, spread out over the wash (most close to the rock)
+    const n = pos.length / 3 - from;
+    const local = Float32Array.from(pos.slice(from * 3));
+    const line = waterline(
+      local,
+      Array.from({ length: n }, (_, k) => k),
+      { x: 0, y: 0 },
+      RING_STEP,
+    );
     for (let k = 0; k < line.length; k += 2) {
       const px = line[k] as number;
       const py = line[k + 1] as number;
       const dx = px - rock.x;
       const dy = py - rock.y;
       const dl = Math.hypot(dx, dy) || 1;
-      for (let j = 0; j < 2; j++) {
+      for (let j = 0; j < 3; j++) {
         const out = 0.02 + SPREAD * r() * r();
         const side = (r() - 0.5) * RING_STEP;
         ring.push(px + (dx / dl) * out - (dy / dl) * side, py + (dy / dl) * out + (dx / dl) * side);
       }
     }
   });
-  return { position, index, column, ring: Float32Array.from(ring) };
+  return {
+    position: Float32Array.from(pos),
+    normal: Float32Array.from(nrm),
+    light: Float32Array.from(light),
+    column: Float32Array.from(column),
+    starts,
+    ring: Float32Array.from(ring),
+  };
 }
 
 /** The part and its ring of sparks (for createPlankton's `ring`). */
@@ -178,21 +255,26 @@ export function createNearRocks(
   const built = nearRockMesh(nearRockField(groundAt));
   const n = built.position.length / 3;
   const position = new Float32Array(n * 3);
+  const normal = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
     // coast (x, y, z) -> three.js (x, z, -y)
     position[i * 3] = built.position[i * 3] as number;
     position[i * 3 + 1] = built.position[i * 3 + 2] as number;
     position[i * 3 + 2] = -(built.position[i * 3 + 1] as number);
+    normal[i * 3] = built.normal[i * 3] as number;
+    normal[i * 3 + 1] = built.normal[i * 3 + 2] as number;
+    normal[i * 3 + 2] = -(built.normal[i * 3 + 1] as number);
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(position, 3));
-  geometry.setAttribute('light', new BufferAttribute(new Float32Array(n).fill(NEAR_LIGHT), 1));
-  geometry.setAttribute('moss', new BufferAttribute(new Float32Array(n), 1));
+  geometry.setAttribute('normal', new BufferAttribute(normal, 3));
+  geometry.setAttribute('light', new BufferAttribute(built.light, 1));
+  // below zero: the rock material's wet sheen just above the waterline (arch.ts WET_SHEEN), and never moss
+  geometry.setAttribute('moss', new BufferAttribute(new Float32Array(n).fill(-1), 1));
   geometry.setAttribute('column', new BufferAttribute(built.column, 2));
-  geometry.setIndex(new BufferAttribute(built.index, 1));
-  geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
   const mesh = new Mesh(geometry, rock);
+  mesh.name = 'nearrocks';
   mesh.visible = false;
   return {
     part: {
