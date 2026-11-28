@@ -47,3 +47,8 @@ Dusk: straight 76, left 70, right 70, up 68, down 72 → **~71 %** (from ~68). W
 - Not yet done for b22c4ee: Blue hour five views low/high together, rides III→IV / IV→V, the whole-night sweep,
   `world:test` (one run on 4df1806 was still in test_reshape at the stop), the phone.
 - Next: finish 19g round 2, 19c, then 19a's audit on the merged build, sweep, phone, the owner's test.
+
+## After the limit lifted (R273)
+- The two stopped agents resumed: near rocks round 2 and clouds merged; a fifth agent reshaped the stacks (exported,
+  baked here). Blue hour ~76 %. Sweep level (the wet band measured free); cold rides 0 pipelines; world:test passed;
+  vitest 578/578. All pushed. Owed: the phone (all four places), the owner's test.

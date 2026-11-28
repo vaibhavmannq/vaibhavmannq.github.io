@@ -396,7 +396,11 @@ no borrowed set pieces (no towers, piano, etc.).
 - **s36 later:** Golden ~89, Sunset ~90, Dusk ~74 % closed on my side (R272; phone owed). Blue hour begun with agents in
   worktrees: glow in the arch (`?bglow=0`) and silhouettes (`?bh=0`) merged; near rocks and clouds stopped mid-way
   (see the s36 log's last section).
-- **Next:** finish Blue hour 19g/19c, its audit, sweep, phone; the owner's test of Dusk and Blue hour switches. Phase 3: Sunset and Golden done on looks (2 of 9 places), 0 of 17 formally closed.
+- **s36 end:** Blue hour ~76 % (R273): glow in the arch, silhouettes (floor 0.4), near rocks with sparks, clouds by the
+  hour, reshaped stacks; switches `?bglow=0 ?bh=0 ?bn=0 ?bcl=0 ?stacks=old`. Sweep level, cold rides 0 pipelines,
+  world:test and vitest pass. Golden ~89, Sunset ~90, Dusk ~74.
+- **Next:** the phone on the final build (all four places); the owner's test of Dusk's and Blue hour's switches; then
+  Blue hour's leftovers (the box blocks under the arch, the glint dot on the arch's leg) and V · Night. Phase 3: Sunset and Golden done on looks (2 of 9 places), 0 of 17 formally closed.
   - Still open from before: mid at Dusk/Sunrise and the mid rides on this laptop; the headland pack fetched at every
     start; `horizon.spec.ts` (pre-existing); the Firefox smoke timing.
   - First visits: measure with `QUIET_COLD=1` (`.superpowers/quiet-browser.mjs`; a second Chrome with no shader disk
