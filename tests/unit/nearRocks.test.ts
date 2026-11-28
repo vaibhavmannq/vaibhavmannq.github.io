@@ -33,7 +33,7 @@ describe("Blue hour's near rocks (Task 19g)", () => {
 
   it('keeps the middle third of the straight frame clear, toward the arch', () => {
     const tanH = Math.tan((fovFor(s.lens, 16 / 9) * Math.PI) / 360) * (16 / 9);
-    field.forEach((r, i) => {
+    field.forEach((_, i) => {
       for (let v = 0; v < nv; v++) {
         const o = (i * nv + v) * 3;
         const dx = (built.position[o] as number) - cx;
