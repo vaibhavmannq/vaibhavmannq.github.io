@@ -79,6 +79,7 @@ import { createLife, lifeWeight } from '../world/life';
 import { blacksMode, createLightUniforms, type LightUniforms, lightValues } from '../world/light';
 import { createMeadow, EYE_ONLY_LAYER, PLANT_STOPS } from '../world/meadow';
 import { createMist } from '../world/mist';
+import { createNearRocks, nearRocksOn } from '../world/nearRocks';
 import { createNightLife, nightLure, nightWeight } from '../world/nightlife';
 import type { WorldFrame, WorldPart } from '../world/part';
 import { joinedShare, openingParts, PART_STOPS, partOrder } from '../world/partOrder';
@@ -655,6 +656,10 @@ async function loadBase(
       console.warn('the cove pack failed to load', error);
     }
   })();
+  // Blue hour's near rocks (plan world-to-100 Task 19g; `?bn=0` leaves them out): made here, the rock material, so
+  // they join at once, not after the headland pack's download; their waterline sparks join the plankton below
+  const nearRocks = nearRocksOn(location.search) ? createNearRocks(drawn, rock) : undefined;
+  const nearJoined = nearRocks ? compileThenAdd(app, nearRocks.part, 'nearrocks') : Promise.resolve();
   const rockReady = (async () => {
     try {
       const [archBuf, stacksBuf] = await Promise.all([
@@ -681,7 +686,7 @@ async function loadBase(
       capsFound(new Float32Array(caps.flatMap((c) => Array.from(c))));
       const all = new Float32Array(feet.reduce((n, a) => n + a.length, 0));
       feet.reduce((o, a) => (all.set(a, o), o + a.length), 0);
-      joins.push(compileThenAdd(app, createPlankton(all, reducedMotion), 'plankton'));
+      joins.push(compileThenAdd(app, createPlankton(all, reducedMotion, nearRocks?.ring), 'plankton'));
       await Promise.all(joins);
     } catch (error) {
       console.warn('the headland rock failed to load', error);
@@ -712,7 +717,7 @@ async function loadBase(
   // second wave and missed the first view's 3 s cap at Before dawn)
   await setShown(app, stop, REVEAL_WAIT_MS);
   await staggered(order.filter((n) => !here.includes(n)));
-  await Promise.all([rockReady, coveReady]);
+  await Promise.all([rockReady, coveReady, nearJoined]);
 }
 
 /** Starts the site: the name is already on screen (index.html); the world fades in under it when ready. */
@@ -1463,7 +1468,10 @@ export async function boot(): Promise<App> {
     // The first view waits for what the opening stop shows (plan M8 Task 5): the poster stays up while the ground, the
     // sea and that stop's packs join, so a first visit no longer sees the lantern over a bare plane and then the land
     // snap in. Capped, so a slow connection still gets the world; the hairline under the name shows the progress.
-    const wanted = openingParts(STOP_IDS[start.a] ?? 'golden');
+    // `?bn=0` builds no near rocks at Blue hour: the reveal does not wait for them
+    const wanted = openingParts(STOP_IDS[start.a] ?? 'golden').filter(
+      (n) => n !== 'nearrocks' || nearRocksOn(location.search),
+    );
     const revealBy = performance.now() + REVEAL_WAIT_MS;
     showProgress(0.3);
 
