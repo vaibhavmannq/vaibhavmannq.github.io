@@ -52,12 +52,12 @@
  },
  "stacks": {
   "file": "stops/headland/stacks.bin",
-  "verts": 52274,
-  "tris": 94264,
+  "verts": 51788,
+  "tris": 94244,
   "indexBytes": 2,
   "scale": 100,
-  "x": -1124.9,
-  "y": 1311.3
+  "x": -1136.5,
+  "y": 1306.5
  },
  "cliffs": {
   "file": "stops/cove/cliffs.bin",
@@ -111,5 +111,14 @@
    "lo": -22.0,
    "hi": 66.0
   }
- ]
+ ],
+ "stacksOld": {
+  "file": "stops/headland/stacks-old.bin",
+  "verts": 52274,
+  "tris": 94264,
+  "indexBytes": 2,
+  "scale": 100,
+  "x": -1124.9,
+  "y": 1311.3
+ }
 }

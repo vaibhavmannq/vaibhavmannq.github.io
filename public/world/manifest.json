@@ -50,6 +50,15 @@
   },
   "stacks": {
    "file": "stops/headland/stacks.bin",
+   "verts": 51788,
+   "tris": 94244,
+   "indexBytes": 2,
+   "scale": 100,
+   "x": -1136.5,
+   "y": 1306.5
+  },
+  "stacksOld": {
+   "file": "stops/headland/stacks-old.bin",
    "verts": 52274,
    "tris": 94264,
    "indexBytes": 2,
@@ -298,50 +307,50 @@
   },
   {
    "path": "light/ao-coarse.webp",
-   "bytes": 167822,
-   "sha256": "2a337f97951cc6d87a5adf6514e4309030be49b9a6393c4d525e89fc41c71507",
+   "bytes": 167580,
+   "sha256": "f928f3486672045de7d0a2005f2df4361eac9f19909c6fb8332229517fa5390d",
    "stage": "B",
    "stops": "all"
   },
   {
    "path": "light/key-coarse-golden.webp",
-   "bytes": 376538,
-   "sha256": "e312f69a10c17bd6b35c7a8fecaaf80d10d5cd5988ee1d512c8e6d92049a0d68",
+   "bytes": 375716,
+   "sha256": "60519834829e1453ec53358aa5ad9a90fa6e80cc9063a02d665c50523e3ed03a",
    "stage": "B",
    "stops": "all"
   },
   {
    "path": "light/key-coarse-midnight.webp",
-   "bytes": 313220,
-   "sha256": "35c8519e88dd9296b35f08b0c6965c8cabfe28afdcbcd5501fe8a7654eb0fad6",
+   "bytes": 312918,
+   "sha256": "a3fe500a020d5df8caa3bf0c81d29537918f5e36464ddf351c1ebb3858e60d90",
    "stage": "B",
    "stops": "all"
   },
   {
    "path": "light/key-coarse-night.webp",
-   "bytes": 303194,
-   "sha256": "7d7f6a44e0b3c63c962190b749e8552b62a5af8901b39b97b944057c2bf8075c",
+   "bytes": 303214,
+   "sha256": "6e3e52a2bb015084be8e292dd70c05efa03ed85cfb992a3c8d7d2e1618b57823",
    "stage": "B",
    "stops": "all"
   },
   {
    "path": "light/key-coarse-sunrise.webp",
-   "bytes": 358418,
-   "sha256": "903d442456f2c319a508a9d4b02d9addc07d64e69cd25ff7bfe0401d142768a7",
+   "bytes": 358432,
+   "sha256": "74b905a728689fd506e50c2275f3ae87bfd5dc5b7dfa7bf93c54b24f4c9b9ce4",
    "stage": "B",
    "stops": "all"
   },
   {
    "path": "light/key-coarse-sunset.webp",
-   "bytes": 358602,
-   "sha256": "aae77d17a300a3c74bbcc7a70768674c505820dc01a6c84933bc491a47f4f322",
+   "bytes": 354464,
+   "sha256": "96243b0b296743566f72d34f765848fa4fdd486590feb2dfa71d42b500c1dda3",
    "stage": "B",
    "stops": "all"
   },
   {
    "path": "light/key-fine-golden.webp",
-   "bytes": 108100,
-   "sha256": "05782e218453f170b3aaf99eb66596d434c8b6428e63a49dc66ed38f29bf5c6a",
+   "bytes": 108020,
+   "sha256": "4bc3a0ca7665d6f6896232aeae1055d7f8b2bcc4dfb1a0d5270b21e928dbf8ee",
    "stage": "B",
    "stops": "all"
   },
@@ -368,8 +377,8 @@
   },
   {
    "path": "light/key-fine-sunset.webp",
-   "bytes": 155070,
-   "sha256": "31fba0593fd880652198b7f9bef15485543720adaaee36213b2b0c5ea93cd9e7",
+   "bytes": 138650,
+   "sha256": "f7d778ad9eb287b1ab3a3b1b1af6b5977f92d5b0289d479974297f7d58be2238",
    "stage": "B",
    "stops": "all"
   },
@@ -770,8 +779,8 @@
   },
   {
    "path": "stops/headland/stacks.bin",
-   "bytes": 1192872,
-   "sha256": "f46ece6332c16f4eb1118d33990f20ef30ce85f3f0d9d9fc3223651b86b8a379",
+   "bytes": 1186920,
+   "sha256": "a7d5a208ab5e916756d2bef453e58936e260504247a7a043054a5108401ebd8b",
    "stage": "B",
    "stops": [
     "golden",
