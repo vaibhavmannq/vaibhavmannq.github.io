@@ -43,8 +43,8 @@
  },
  "arch": {
   "file": "stops/headland/arch.bin",
-  "verts": 30602,
-  "tris": 59200,
+  "verts": 31988,
+  "tris": 63920,
   "indexBytes": 2,
   "scale": 100,
   "x": -1171.4,

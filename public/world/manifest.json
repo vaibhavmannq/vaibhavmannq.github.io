@@ -41,8 +41,8 @@
   },
   "arch": {
    "file": "stops/headland/arch.bin",
-   "verts": 30602,
-   "tris": 59200,
+   "verts": 31988,
+   "tris": 63920,
    "indexBytes": 2,
    "scale": 100,
    "x": -1171.4,
@@ -307,43 +307,43 @@
   },
   {
    "path": "light/ao-coarse.webp",
-   "bytes": 167580,
-   "sha256": "f928f3486672045de7d0a2005f2df4361eac9f19909c6fb8332229517fa5390d",
+   "bytes": 167612,
+   "sha256": "f41ffaf02d4742865fe8df6459ed466490345534281ed268e75f004f18501889",
    "stage": "B",
    "stops": "all"
   },
   {
    "path": "light/key-coarse-golden.webp",
-   "bytes": 375716,
-   "sha256": "60519834829e1453ec53358aa5ad9a90fa6e80cc9063a02d665c50523e3ed03a",
+   "bytes": 375714,
+   "sha256": "972bc6d54b3a43301d9c746f5956a8dd87a7f5d292d6f7eee691d1505f698000",
    "stage": "B",
    "stops": "all"
   },
   {
    "path": "light/key-coarse-midnight.webp",
-   "bytes": 312918,
-   "sha256": "a3fe500a020d5df8caa3bf0c81d29537918f5e36464ddf351c1ebb3858e60d90",
+   "bytes": 312928,
+   "sha256": "f395bacfe04aae822ebee1b0043e7477ae1fe6de5c972be7f3995174af7a2622",
    "stage": "B",
    "stops": "all"
   },
   {
    "path": "light/key-coarse-night.webp",
-   "bytes": 303214,
-   "sha256": "6e3e52a2bb015084be8e292dd70c05efa03ed85cfb992a3c8d7d2e1618b57823",
+   "bytes": 303328,
+   "sha256": "3d9cfa138e84bca7d328bcc6128db2c8e267cf010572d956c38ea91e09d3d236",
    "stage": "B",
    "stops": "all"
   },
   {
    "path": "light/key-coarse-sunrise.webp",
-   "bytes": 358432,
-   "sha256": "74b905a728689fd506e50c2275f3ae87bfd5dc5b7dfa7bf93c54b24f4c9b9ce4",
+   "bytes": 358442,
+   "sha256": "8189dff03e0cab38a76bb31aea66d8cbe6f12b620d6d251f59ba3e8ca9b6098c",
    "stage": "B",
    "stops": "all"
   },
   {
    "path": "light/key-coarse-sunset.webp",
-   "bytes": 354464,
-   "sha256": "96243b0b296743566f72d34f765848fa4fdd486590feb2dfa71d42b500c1dda3",
+   "bytes": 355672,
+   "sha256": "2f55a2799cb6dc3ecdf600452350a640b5687f5d67c5df09e491c7f5a320cfbb",
    "stage": "B",
    "stops": "all"
   },
@@ -766,8 +766,8 @@
   },
   {
    "path": "stops/headland/arch.bin",
-   "bytes": 722424,
-   "sha256": "b64b3c3d107714f551d9074eae17b50d951a75ba876c864ba5e46e57b6acd63e",
+   "bytes": 767376,
+   "sha256": "83df5f7c5f14e0f9e3536331803dfc0aaffe5b59f8a92a9e645dd2b46cce27c0",
    "stage": "B",
    "stops": [
     "golden",

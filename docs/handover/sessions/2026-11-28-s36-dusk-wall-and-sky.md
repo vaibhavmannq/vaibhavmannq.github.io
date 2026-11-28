@@ -52,3 +52,15 @@ Dusk: straight 76, left 70, right 70, up 68, down 72 → **~71 %** (from ~68). W
 - The two stopped agents resumed: near rocks round 2 and clouds merged; a fifth agent reshaped the stacks (exported,
   baked here). Blue hour ~76 %. Sweep level (the wet band measured free); cold rides 0 pipelines; world:test passed;
   vitest 578/578. All pushed. Owed: the phone (all four places), the owner's test.
+
+## Paused (owner: "stop now, continue when session resets") — exact state
+- Merged and exported: Blue hour's arch heap (74c5ed3: 4 rounded boulders in the opening, 9 chipped at the foot; arch
+  re-exported, light re-baked, test_parts passed). Shots taken, not yet judged: `s36/heap/{old,new}-0.png`.
+- **Night branches built, served and shot, NOT judged or merged** (each in `.claude/worktrees/agent-*`):
+  - `s37-night-pl` 6f26671 (project lanterns as paper, `?pl=old`; shots `s36/npl/`, served :4197)
+  - `s37-night-walls` d95c43a (walls `?nw=`, blacks `?nb=`; shots `s36/nw/{off,def,strong}-{0,R}.png`, :4198)
+  - `s37-night-near` b2764b6 (reeds clumps, rounded stones, fireflies `?nr=0 ?ff=0`; shots `s36/nn/`, :4199)
+  - `nf-falls` fdf82fd (falls 1.5× wide, skirt, rings, mist band `?nf=`; not built or shot yet)
+- Next: judge the shots, merge the good ones (expect conflicts in hours.ts/types.ts/light.ts/arch.ts: keep both sides),
+  build and shoot nf-falls, Night five views low/high, nine stops (the shared rock shader changed: D47), sweep, cold
+  rides IV → V → VI, world:test, vitest, the phone (cool, tab blank), ledger R274, push.
