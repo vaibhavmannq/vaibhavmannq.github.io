@@ -95,8 +95,8 @@ const DUSK_VIOLET: number[] = [0.8, 0.62, 0.04, 0.5, 0];
  * azimuth, 1: the arch's opening from the Blue hour camera). `?bglow=a,b,c,d,e,f`.
  * Round 1 scaled the sky's own colour; the photo is brighter to the right of the arch, so a wide lobe peaked there.
  */
-// s36 shots (`bg2-sheet.jpg`): 10,9,0.26 reads as the render's white core in the opening; 7,7,0.22 was the agent's first default
-const BGLOW: number[] = [10, 9, 0.26, 0.7, 0, 1];
+// s36 shots (`bg2-sheet.jpg`, `bg3-sheet.jpg`): 10,9,0.26 filled the opening as a white sheet; 8,7,0.18 keeps the core low, fading up as the render
+const BGLOW: number[] = [8, 7, 0.18, 0.6, 0, 1];
 {
   const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('bglow') ?? '');
   q.split(',').forEach((v, i) => {
