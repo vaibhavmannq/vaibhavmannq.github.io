@@ -102,9 +102,16 @@ export const LONG_RIPPLE = { dx: 0.9, dz: 0.42, k: 0.6, w: Math.sqrt(9.8 * 0.6) 
  * a few pixels whatever its distance, as the render's plankton did (coast.py `build_plankton`), and the shader drops
  * the ones that are dark this frame to nothing. Under reduced motion nothing flashes on its own: only the water the
  * visitor stirs lights, without the flicker.
+ * `ring`: waterline sparks laid by the caller (coast x, y pairs, already spread over the wash), all kept, never thinned
+ * (Blue hour's near rocks, nearRocks.ts); they flare with the long ripple like the far rocks' feet.
  */
-export function createPlankton(feet: Float32Array, reduced = false): WorldPart {
-  const nFeet = Math.min(FEET_MAX, feet.length / 2);
+export function createPlankton(
+  feet: Float32Array,
+  reduced = false,
+  ring: Float32Array = new Float32Array(0),
+): WorldPart {
+  const nFar = Math.min(FEET_MAX, feet.length / 2);
+  const nFeet = nFar + ring.length / 2;
   const n = nFeet + FLATS + STIR_N * STIR_SPARKS;
   const r = mulberry32(475);
   // spark: (x, z) for the waterline (three.js axes), a seed, the kind (0 waterline, 1 flats, 2 stir) / stir index
@@ -115,7 +122,7 @@ export function createPlankton(feet: Float32Array, reduced = false): WorldPart {
     const j = Math.floor(r() * (i + 1));
     [pick[i], pick[j]] = [pick[j] as number, pick[i] as number];
   }
-  for (let i = 0; i < nFeet; i++) {
+  for (let i = 0; i < nFar; i++) {
     const p = pick[i] as number;
     const a = r() * 2 * Math.PI;
     const d = 1.2 * r() * r();
@@ -124,6 +131,8 @@ export function createPlankton(feet: Float32Array, reduced = false): WorldPart {
       i * 4,
     );
   }
+  for (let i = nFar; i < nFeet; i++)
+    spark.set([ring[(i - nFar) * 2] as number, -(ring[(i - nFar) * 2 + 1] as number), i + 1, 0], i * 4);
   for (let i = 0; i < FLATS; i++) spark.set([0, 0, nFeet + i + 1, 1], (nFeet + i) * 4);
   for (let s = 0; s < STIR_N; s++)
     for (let k = 0; k < STIR_SPARKS; k++) {
