@@ -71,8 +71,8 @@ export function scatterFloor(
 }
 
 /**
- * The stones' mesh, every face its own vertices (flat-lit like the passage's columns): a rounded stone is a low,
- * squashed, lumpy dome of 6 x 3 faces; a stump a hexagonal prism with a flat top, 0.1 m sunk. Pure.
+ * The stones' mesh: a rounded stone is a smooth, squashed, lumpy dome (shared vertices, s39); a stump a hexagonal
+ * prism with a flat top, 0.1 m sunk, every face its own vertices (flat-lit like the passage's columns). Pure.
  */
 export function floorGeometry(stones: readonly Stone[], seed = 31): { position: Float32Array; index: Uint32Array } {
   const rnd = mulberry32(seed);
@@ -101,19 +101,43 @@ export function floorGeometry(stones: readonly Stone[], seed = 31): { position: 
       }
       continue;
     }
+    // s39 (finish plan §3 VII; the s39 audit: 6 x 3 flat faces read as paper polyhedra at 1920): a smooth lumpy dome,
+    // 12 around x 4 rings with shared vertices, so the mouth's light and the wet glint run over it as over a sea-rounded
+    // cobble. The lumps are smooth too (two waves round the stone, its own phase).
     const h = s.r * s.flat;
-    const lump = Array.from({ length: 6 }, () => 0.8 + rnd() * 0.4);
-    const top: number[] = [s.x, s.y, h];
-    for (let k = 0; k < 6; k++) {
-      const k1 = (k + 1) % 6;
-      const lo0 = ring(k, s.r * (lump[k] ?? 1), -0.04);
-      const lo1 = ring(k1, s.r * (lump[k1] ?? 1), -0.04);
-      const mid0 = ring(k + 0.5, s.r * 0.78 * (lump[k] ?? 1), h * 0.7);
-      const mid1 = ring(k1 + 0.5, s.r * 0.78 * (lump[k1] ?? 1), h * 0.7);
-      tri(lo0, lo1, mid0);
-      tri(lo1, mid1, mid0);
-      tri(mid0, mid1, top);
-    }
+    const SEG = 12;
+    const ph = rnd() * 6.283;
+    const ph2 = rnd() * 6.283;
+    const amp = 0.08 + rnd() * 0.1;
+    const lumpAt = (k: number) =>
+      1 + amp * Math.sin((k / SEG) * 6.283 * 2 + ph) + amp * 0.6 * Math.sin((k / SEG) * 6.283 * 3 + ph2);
+    const base = pos.length / 3;
+    // rings: (height share, radius share) of a squashed dome whose foot sinks into the floor
+    const RINGS: [number, number][] = [
+      [-0.06, 1.0],
+      [0.38, 0.93],
+      [0.72, 0.7],
+      [0.93, 0.38],
+    ];
+    for (const [zh, rr] of RINGS)
+      for (let k = 0; k < SEG; k++) {
+        const a = s.turn + (k / SEG) * Math.PI * 2;
+        const r = s.r * rr * lumpAt(k);
+        pos.push(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r, zh < 0 ? -0.04 : h * zh);
+      }
+    pos.push(s.x, s.y, h);
+    const top = base + RINGS.length * SEG;
+    for (let j = 0; j + 1 < RINGS.length; j++)
+      for (let k = 0; k < SEG; k++) {
+        const k1 = (k + 1) % SEG;
+        const a0 = base + j * SEG + k;
+        const a1 = base + j * SEG + k1;
+        const b0 = base + (j + 1) * SEG + k;
+        const b1 = base + (j + 1) * SEG + k1;
+        idx.push(a0, a1, b1, a0, b1, b0);
+      }
+    const last = base + (RINGS.length - 1) * SEG;
+    for (let k = 0; k < SEG; k++) idx.push(last + k, last + ((k + 1) % SEG), top);
   }
   return { position: new Float32Array(pos), index: new Uint32Array(idx) };
 }
@@ -153,6 +177,9 @@ export function caveFloorSite(o: {
     stumpOk: (x, y) => o.along(x, y) > -5,
   };
 }
+
+/** `?cv=old`: no clusters at the walls' feet (before s39). */
+const FUNGI_FEET = (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('cv')) !== 'old';
 
 /**
  * The fungi (plan M7 Task 5; book §6, m2-references §4: steady, faint, blue-green points in clusters on damp walls and
@@ -229,6 +256,16 @@ export function fungiClusters(o: {
     if (z > 0.08 && z < 1.5 && s > -13 && s < 2.5) shellC.push([x, y, z]);
   }
   cluster(shellC, 14, 0.6, 12, 36, 0.016, 0.06);
+  // s39 (the Before dawn render: bright caps in clusters where the walls meet the floor, both sides of the chamber)
+  if (FUNGI_FEET) {
+    const feetC: number[][] = [];
+    for (let i = 0; i < o.shell.length; i += 3) {
+      const z = o.shell[i + 2] ?? 0;
+      const s = o.along(o.shell[i] ?? 0, o.shell[i + 1] ?? 0);
+      if (z > 0.0 && z < 0.3 && s > -9 && s < 1.5) feetC.push([o.shell[i] ?? 0, o.shell[i + 1] ?? 0, z]);
+    }
+    cluster(feetC, 12, 0.5, 8, 20, 0.025, 0.07);
+  }
   const wallC: number[][] = [];
   const vaultC: number[][] = [];
   for (let i = 0; i < o.passage.floor.length; i++) {

@@ -27,6 +27,10 @@ export interface CloudWeather {
   lean: number;
 }
 
+function dawnOld(): boolean {
+  return typeof location !== 'undefined' && new URLSearchParams(location.search).get('dcl') === '0';
+}
+
 function midnightCards(): boolean {
   return typeof location !== 'undefined' && new URLSearchParams(location.search).get('mcl') === '1';
 }
@@ -43,7 +47,8 @@ export const CLOUD_WEATHER: Record<StopId, CloudWeather> = {
   // s38 (Task 21h): the render's midnight sky is clear; the few cards read as dark smudges over the aurora (`?mcl=1`)
   midnight: { cover: midnightCards() ? 0.06 : 0, opacity: 0.5, lean: 0 },
   // broken to overcast
-  beforedawn: { cover: 0.78, opacity: 0.95, lean: 0 },
+  // s39: broken (the render's bright gaps over the bank; 0.78 read as one lilac lid through the cave's mouth)
+  beforedawn: { cover: dawnOld() ? 0.78 : 0.6, opacity: 0.95, lean: 0 },
   firstlight: { cover: 0.72, opacity: 0.93, lean: 0 },
   sunrise: { cover: 0.4, opacity: 0.95, lean: 0 },
 };

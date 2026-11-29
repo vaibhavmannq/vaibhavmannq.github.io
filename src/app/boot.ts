@@ -43,7 +43,7 @@ import { type AuroraData, createAurora } from '../world/aurora';
 import { loadBakedMaps, nearTapsFor } from '../world/baked';
 import { BOWL, bowlPrisms, createBowl, fallsLayout, ledgePlants, rimTrees } from '../world/bowl';
 import { capInstances } from '../world/caps';
-import { caveLightSliced, caveLure, createCave, decodeCave, fungiLightSliced } from '../world/cave';
+import { CAVE_NEW, caveLightSliced, caveLure, createCave, decodeCave, fungiLightSliced } from '../world/cave';
 import { caveFloorSite, floorGeometry, fungiClusters, scatterFloor } from '../world/caveFloor';
 import { createCliffs, decodeCliffs } from '../world/cliffs';
 import { type CardMeta, cardAtlasTexture, cloudMapTexture, createCloudCards, fillCloudMap } from '../world/cloudCards';
@@ -52,6 +52,7 @@ import { coronaCurves, coronaShot } from '../world/corona';
 import { COVE_SEEN_FROM } from '../world/cove';
 import { cragPrisms, createCrags, edgeScrub } from '../world/crags';
 import { createDressing, decodeDressing } from '../world/dressing';
+import { createFarStacks, farStacksOn } from '../world/farStacks';
 import {
   bakeGroveSteps,
   createCaps,
@@ -436,6 +437,8 @@ async function loadBase(
       : DECK_OUTER
     : undefined;
   parts.push(['peaks', createPeaks({ x: ridgeSite.x, y: ridgeSite.y, z: mid.eyeZ }, ridgeSite.yaw, light, deckBox)]);
+  // First light's far stacks and reef on the left horizon (s39)
+  if (farStacksOn(location.search)) parts.push(['farStacks', createFarStacks()]);
   await yieldTask(); // the lantern room may draw between build steps (R216)
   // in slices: one block, it froze the lantern room ~0.3 s (s29 Task 7b)
   const cove = await runSliced(scatterCoveSteps(surface), SLICE_MS, yieldTask);
@@ -560,7 +563,7 @@ async function loadBase(
           halfW: 2.6,
           passageEnd: PASSAGE_END,
           walkDepth: WALK_DEPTH,
-          pool: { x: caveShot.pool.x - caveShot.x, y: caveShot.pool.y - caveShot.y, r: 3.2 },
+          pool: { x: caveShot.pool.x - caveShot.x, y: caveShot.pool.y - caveShot.y, r: CAVE_NEW ? 3.7 : 3.2 },
         }),
         [-9.5, -26, 9.5, 9.5],
       );

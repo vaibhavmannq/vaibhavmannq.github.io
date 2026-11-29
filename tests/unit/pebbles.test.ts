@@ -38,13 +38,14 @@ describe("Golden's pebbles (s16)", () => {
     expect(pebbleField(surface)).toEqual(field);
   });
 
-  it('shows only at Golden and First light, and near them on the flights', () => {
+  // s39: First light's pebbles only with `?fp=1` (the render's wet sand is bare); by default Golden alone
+  it('shows only at Golden, and near it on the flights', () => {
     expect(pebblesInPlay({ kind: 'stop', a: 0, b: 0, t: 0 })).toBe(true);
     expect(pebblesInPlay({ kind: 'flight', a: 0, b: 1, t: 0.5 })).toBe(true);
     expect(pebblesInPlay({ kind: 'flight', a: 0, b: 1, t: 0.7 })).toBe(false);
     expect(pebblesInPlay({ kind: 'stop', a: 1, b: 1, t: 0 })).toBe(false);
-    expect(pebblesInPlay({ kind: 'stop', a: 7, b: 7, t: 0 })).toBe(true);
-    expect(pebblesInPlay({ kind: 'flight', a: 6, b: 7, t: 0.8 })).toBe(true);
+    expect(pebblesInPlay({ kind: 'stop', a: 7, b: 7, t: 0 })).toBe(false);
+    expect(pebblesInPlay({ kind: 'flight', a: 6, b: 7, t: 0.8 })).toBe(false);
     expect(pebblesInPlay({ kind: 'flight', a: 6, b: 7, t: 0.3 })).toBe(false);
   });
 });

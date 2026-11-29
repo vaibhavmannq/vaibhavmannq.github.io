@@ -109,7 +109,18 @@ const RULES: Record<CoveStop, Rules> = {
     // the right slope and across the plateau, in patches with gaps (s35b shots `18d2`: denser read as a pink carpet)
     side: { candidates: 2500, from: 3, to: 45, a0: 10, a1: 75, patch: 0.5, tall: 2 },
   },
-  firstlight: { candidates: 16000, near: [[-44, 2.8, 0.25]], nearFlowers: 0, lensClear: 5, zmin: 0.8, dland: 7 },
+  // s39 (the First light render: tall grass blades at the lens's left edge): a clump at -32° too
+  firstlight: {
+    candidates: 16000,
+    near: [
+      [-44, 2.8, 0.25],
+      [-33, 1.7, 0.45],
+    ],
+    nearFlowers: 0,
+    lensClear: 5,
+    zmin: 0.8,
+    dland: 7,
+  },
   // M8.5 #14 (owner: "more flowers"): drifts down the rim's slope in the turn, more than Dusk's light scattering
   sunrise: {
     candidates: 22000,
@@ -353,7 +364,13 @@ export function* scatterCoveSteps(surface: HeightAt): Generator<void, Plants> {
       if (coastFbm(x * 0.12 + 3, y * 0.12 + 9, 3) <= S.patch) continue;
       const band = coastFbm(x * 0.09 + 13, y * 0.09 + 5, 3);
       const kind = band < 0.56 ? PLANT.pink : band < 0.66 ? PLANT.yellow : PLANT.white;
-      put(x, y, 0.3 * (0.9 + 0.5 * r()), speckle(kind, hsh(x * 7.1, y * 7.1), hsh(x * 3.3 + 5, y * 3.3), false), r() * 2 * Math.PI);
+      put(
+        x,
+        y,
+        0.3 * (0.9 + 0.5 * r()),
+        speckle(kind, hsh(x * 7.1, y * 7.1), hsh(x * 3.3 + 5, y * 3.3), false),
+        r() * 2 * Math.PI,
+      );
       if (S.tall > 0 && i % S.tall === 0 && d > R.lensClear) {
         const tx = x + (r() - 0.5) * 0.6;
         const ty = y + (r() - 0.5) * 0.6;

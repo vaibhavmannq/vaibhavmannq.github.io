@@ -118,6 +118,16 @@ export const BLUE_CLOUD_LOOK = (() => {
   return { strength, away, toward };
 })();
 if (BLUE_CLOUD_LOOK.strength === 0) BLUE_CLOUDS.bluehour = 0;
+
+/**
+ * Before dawn's and First light's clouds by the hour (s39, finish plan §3 VII/VIII; the renders). Before dawn: a dark
+ * blue-violet bank low across the horizon (the sea under it reads dark, as in the render), the clouds above it lit with
+ * more contrast, bright where they turn to the coming light. First light: the clouds on the sun's side rose, silver-white
+ * away from it. Each through its rides; `?dcl=0` the look before (nothing built).
+ */
+const DAWN_CLOUDS_ON = (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('dcl')) !== '0';
+export const DAWN_BANK: Partial<Record<StopId, number>> = DAWN_CLOUDS_ON ? { beforedawn: 1 } : {};
+export const DAWN_ROSE: Partial<Record<StopId, number>> = DAWN_CLOUDS_ON ? { firstlight: 1 } : {};
 // s35b Task 18 tuning (temporary): ?df=skyFill,fogTrim for Dusk
 {
   const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('df') ?? '');
@@ -194,6 +204,17 @@ export const NIGHT_BLACKS = (() => {
 })();
 if (NIGHT_BLACKS !== 0) SHADOW_FLOOR.night = SHADOW_FLOOR.night.map((c) => c * (1 - NIGHT_BLACKS)) as RGB;
 
+/**
+ * First light's mist (s39; the First light render: a thin blue-grey haze at the headland's foot, its reflection dark and
+ * crisp; at 1 the band glowed white and paled the mirror): 0.3. `?fm=1` the mist before (the owner's call: the s22 bolder
+ * mist came from his mist photos). Sunrise keeps the same share of it as before (0.35 of First light's).
+ */
+const FIRST_MIST = (() => {
+  const v = Number.parseFloat(
+    typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('fm') ?? ''),
+  );
+  return Number.isFinite(v) ? v : 0.3;
+})();
 export const MIST: Record<StopId, number> = {
   golden: 0,
   sunset: 0,
@@ -202,8 +223,8 @@ export const MIST: Record<StopId, number> = {
   night: 0,
   midnight: 0,
   beforedawn: 0,
-  firstlight: 1,
-  sunrise: 0.35,
+  firstlight: FIRST_MIST,
+  sunrise: 0.35 * FIRST_MIST,
 };
 
 /**
@@ -254,6 +275,8 @@ function preset(id: StopId): HourPreset {
     silhouette: SILHOUETTE[id] ?? 0,
     archGlow: ARCH_GLOW[id] ?? 0,
     blueClouds: BLUE_CLOUDS[id] ?? 0,
+    dawnBank: DAWN_BANK[id] ?? 0,
+    dawnRose: DAWN_ROSE[id] ?? 0,
     nightWalls: NIGHT_WALLS[id] ?? 0,
   };
 }
@@ -381,6 +404,8 @@ export function blendHours(a: HourPreset, b: HourPreset, w: number): HourPreset 
     silhouette: lerp(a.silhouette, b.silhouette, w),
     archGlow: lerp(a.archGlow, b.archGlow, w),
     blueClouds: lerp(a.blueClouds, b.blueClouds, w),
+    dawnBank: lerp(a.dawnBank, b.dawnBank, w),
+    dawnRose: lerp(a.dawnRose, b.dawnRose, w),
     nightWalls: lerp(a.nightWalls, b.nightWalls, w),
   };
 }

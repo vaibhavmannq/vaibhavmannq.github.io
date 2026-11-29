@@ -18,6 +18,7 @@ export const PART_STOPS: Record<string, ReadonlySet<StopId>> = {
   scrub: new Set(['sunset']),
   rimtrees: new Set(['night']),
   peaks: new Set(['midnight']),
+  farStacks: new Set(['firstlight']),
   life: new Set(['golden', 'sunset', 'dusk', 'firstlight', 'sunrise']),
   aurora: new Set(['night', 'midnight']),
   falls: new Set(['night']),

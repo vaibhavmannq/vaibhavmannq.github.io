@@ -349,7 +349,7 @@ export function createTerrain(
   sky: Sky,
   cut?: { x: number; y: number; rx: number; ry: number },
   fresh?: FreshWater,
-  light?: Pick<LightUniforms, 'keyDir' | 'keyColor' | 'keyStrength' | 'moonStrength' | 'baked'>,
+  light?: Pick<LightUniforms, 'keyDir' | 'keyColor' | 'keyStrength' | 'moonStrength' | 'baked' | 'dawnRose'>,
   /** the base grid already built (in slices, `baseGeometrySteps`); otherwise it is built here at once */
   baseGeo?: BufferGeometry,
   /** the ground's close-up detail (prep_ground.py: R rock, G grass, B sand); none: the colour map alone */
@@ -383,7 +383,19 @@ export function createTerrain(
   const ribFade = smoothstep(1.4, 0.45, fwidth(ribPhase))
     .mul(smoothstep(-0.03, -0.12, z))
     .mul(smoothstep(-1.2, -0.6, z));
-  const ribs = rib.mul(0.36).sub(0.09).mul(ribFade).add(1);
+  // s39 (finish plan §3 VIII; the First light render: the whole beach before the eye is wet, dark blue-grey sand in
+  // ripples with films of standing water that mirror the pink sky). First light and its rides (HourPreset.dawnRose),
+  // within ~1.3 m of the sea and near the eye; `?dcl=0` none.
+  const wetBeach = light
+    ? light.dawnRose
+        .mul(smoothstep(1.3, 0.55, z))
+        .mul(smoothstep(-0.4, 0.0, z))
+        .mul(smoothstep(60.0, 25.0, cameraPosition.sub(positionWorld).length()))
+    : float(0);
+  const beachRibs = smoothstep(1.4, 0.45, fwidth(ribPhase))
+    .mul(wetBeach)
+    .mul(smoothstep(-0.05, 0.1, z));
+  const ribs = rib.mul(0.36).sub(0.09).mul(ribFade).add(rib.mul(0.5).sub(0.14).mul(beachRibs)).add(1);
   // tide bands where the ground is a sea cliff (rock.ts; flat sand keeps its colour)
   const ground = texture(colour, uv())
     .rgb.mul(variation)
@@ -394,7 +406,7 @@ export function createTerrain(
   // hours the turf greys toward a cool blue, keeping a third of its own green (Midnight's hills read as daylight turf).
   const moonlit = light ? smoothstep(0.0, 4.0, light.moonStrength) : float(0);
   const greyGround = vec3(dot(ground, vec3(0.2126, 0.7152, 0.0722))).mul(vec3(0.8, 0.92, 1.25));
-  material.colorNode = mix(ground, greyGround, moonlit.mul(0.62));
+  material.colorNode = mix(mix(ground, greyGround, moonlit.mul(0.62)), ground.mul(vec3(0.42, 0.45, 0.56)), wetBeach);
   // Wet sand near the waterline mirrors the sky, only near the camera (s02: far sheen drew white lines on every shore).
   const wet = smoothstep(0.42, 0.31, z).mul(smoothstep(-0.4, 0.0, z));
   const v = normalize(cameraPosition.sub(positionWorld));
@@ -403,7 +415,19 @@ export function createTerrain(
   // only wet sand near the eye reads the sky (s34, Sunrise at low: the ground was 3.5 ms of 13, and every ground pixel
   // paid two sky reads and the glow's maths for a sheen that shows on a few); the sky's reads take an explicit level, so
   // they may sit in this per-pixel branch
-  const sheenW = wet.mul(0.35).mul(fresnel).mul(near);
+  // Wet sand shines where a film of water lies, in streaks along the swash, not as one smooth sheet (s34, Golden: a
+  // grazing sun stretched the smooth sheet's highlight into a straight white bar to the lens). Two slow sine products
+  // (no noise call): long streaks across the beach broken into patches.
+  const film = smoothstep(
+    -0.05,
+    0.35,
+    sines(wxy.mul(vec2(0.35, 1.6)).add(3.0)).add(sines(wxy.mul(1.1).add(11.0)).mul(0.6)),
+  );
+  const sheenW = wet
+    .mul(0.35)
+    .max(wetBeach.mul(mix(float(0.1), float(0.75), film)))
+    .mul(fresnel)
+    .mul(near);
   const sheen = Fn(() => {
     const out = vec3(0).toVar();
     If(sheenW.greaterThan(0.0005), () => {
@@ -444,14 +468,6 @@ export function createTerrain(
     : vec3(0);
   // a crescent behind the turf lights no glow through it (Midnight's hills glowed daylight green, plan M6 Task 4)
   material.emissiveNode = sheen.add(backlit.mul(float(1).sub(moonlit)));
-  // Wet sand shines where a film of water lies, in streaks along the swash, not as one smooth sheet (s34, Golden: a
-  // grazing sun stretched the smooth sheet's highlight into a straight white bar to the lens). Two slow sine products
-  // (no noise call): long streaks across the beach broken into patches.
-  const film = smoothstep(
-    -0.05,
-    0.35,
-    sines(wxy.mul(vec2(0.35, 1.6)).add(3.0)).add(sines(wxy.mul(1.1).add(11.0)).mul(0.6)),
-  );
   material.roughnessNode = mix(float(0.92), mix(float(0.62), float(0.22), film), wet);
   // No baked sky share on the ground (s30, R225): it barely read in any of the 90 views and cost the phone a tier's worth of
   // reads on every ground pixel at every hour. The plants keep theirs (one read gives both).

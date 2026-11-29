@@ -138,6 +138,13 @@ const VB = (() => {
 /** Violet and rose at unit brightness, linear light (sky.ts VIOLET_HUE, BGLOW_ROSE): Blue hour's clouds (19c). */
 const VIOLET_UNIT = vec3(0.141, 0.069, 0.325).div(0.2126 * 0.141 + 0.7152 * 0.069 + 0.0722 * 0.325);
 const ROSE_UNIT = vec3(1.0, 0.6, 0.78).div(0.2126 * 1.0 + 0.7152 * 0.6 + 0.0722 * 0.78);
+/** Before dawn's low bank (the render's ~#2c3170) and First light's rose (~#e09aa0) and silver (~#e6e8f4), unit
+ * brightness, linear light (s39). */
+const INDIGO_UNIT = vec3(0.04, 0.045, 0.14).div(0.2126 * 0.04 + 0.7152 * 0.045 + 0.0722 * 0.14);
+const DAWN_ROSE_UNIT = vec3(0.75, 0.33, 0.36).div(0.2126 * 0.75 + 0.7152 * 0.33 + 0.0722 * 0.36);
+const SILVER_UNIT = vec3(0.79, 0.81, 0.9).div(0.2126 * 0.79 + 0.7152 * 0.81 + 0.0722 * 0.9);
+/** `?dcl=0`: Before dawn's and First light's clouds as before (s39; no branch built). */
+const DAWN_ON = (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('dcl')) !== '0';
 
 /** An empty atlas, filled later from cards.png (no shader rebuild when the pixels arrive). */
 export function cardAtlasTexture(): DataTexture {
@@ -489,9 +496,64 @@ export function createCloudCards(
     });
     return out;
   });
-  const col = mix(bclOn ? (blueBodyFn(body, dir, wrap, cloudBase) as unknown as V3) : body, sky, info.z);
+  // Before dawn's and First light's clouds by the hour (s39; the renders). Ratios on the card's own light and shade
+  // (19c's rule), each behind its own uniform branch; the sun's flat bearing is the aim (the key is the sun under the
+  // horizon at both hours).
+  const sunFlat = normalize(vec3(key.x, 0, key.z).add(vec3(0.0001, 0, 0)));
+  const dawnBodyFn = Fn(([c, d, wr, base]: [V3, V3, F, F]) => {
+    const out = vec3(0).toVar();
+    out.assign(c);
+    If(u.dawnBank.greaterThan(0.001), () => {
+      // low across the horizon: a dark blue-violet bank (the render's band under the bright sky); above it, more
+      // contrast: the side turned to the coming light lifts toward a pale lilac-white, the cores darken
+      const low = smoothstep(0.22, 0.05, d.y);
+      const k = u.dawnBank;
+      const bank = INDIGO_UNIT.mul(lum(out).mul(0.3));
+      out.assign(mix(out, bank, k.mul(low).mul(0.9)));
+      const lit = smoothstep(0.35, 0.85, wr).max(base.mul(0.5));
+      const toward = smoothstep(0.2, 0.95, dot(normalize(vec3(d.x, 0, d.z)), sunFlat));
+      const lift = mix(float(0.85), float(1.6).add(toward.mul(0.3)), lit);
+      out.assign(mix(out, out.mul(lift), k.mul(float(1).sub(low))));
+    });
+    If(u.dawnRose.greaterThan(0.001), () => {
+      // the sun's side rose (the light under the horizon reddens the clouds it reaches first), silver away from it
+      const k = u.dawnRose;
+      const toward = smoothstep(0.5, 0.95, dot(normalize(vec3(d.x, 0, d.z)), sunFlat));
+      const side = smoothstep(0.25, 0.8, wr).max(base.mul(0.8));
+      out.assign(mix(out, DAWN_ROSE_UNIT.mul(lum(out).mul(side.mul(0.35).add(1.0))), k.mul(toward).mul(0.8)));
+      out.assign(
+        mix(out, SILVER_UNIT.mul(lum(out).mul(side.mul(0.3).add(1.05))), k.mul(float(1).sub(toward)).mul(0.6)),
+      );
+    });
+    return out;
+  });
+  // Before dawn's bank denser (the thin parts thicken) so the band reads unbroken
+  const dawnAlphaFn = Fn(([al, d]: [F, V3]) => {
+    const out = float(0).toVar();
+    out.assign(al);
+    If(u.dawnBank.greaterThan(0.001), () => {
+      const low = smoothstep(0.16, 0.05, d.y);
+      const part = out.mul(float(1).sub(out));
+      out.assign(
+        out
+          .add(
+            part.mul(
+              u.dawnBank
+                .mul(low)
+                .mul(1.4)
+                .mul(smoothstep(0.02, 0.12, out)),
+            ),
+          )
+          .clamp(0, 1),
+      );
+    });
+    return out;
+  });
+  const tinted = bclOn ? (blueBodyFn(body, dir, wrap, cloudBase) as unknown as V3) : body;
+  const col = mix(DAWN_ON ? (dawnBodyFn(tinted, dir, wrap, cloudBase) as unknown as V3) : tinted, sky, info.z);
   material.colorNode = col;
-  material.opacityNode = (bclOn ? (blueAlphaFn(a, dir) as unknown as F) : a)
+  const blueA = bclOn ? (blueAlphaFn(a, dir) as unknown as F) : a;
+  material.opacityNode = (DAWN_ON ? (dawnAlphaFn(blueA, dir) as unknown as F) : blueA)
     .mul(info.y)
     .mul(smoothstep(0.0, 0.02, dir.y));
 

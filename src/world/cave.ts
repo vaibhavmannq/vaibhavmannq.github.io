@@ -3,7 +3,9 @@ import {
   atan,
   attribute,
   cameraPosition,
+  Fn,
   float,
+  If,
   instancedBufferAttribute,
   mix,
   mx_noise_float,
@@ -49,6 +51,13 @@ type V3 = Node<'vec3'>;
 /** The pointer's ray at Before dawn (three.js, unit) and how lit the fungi near it are (0..1); boot.ts writes it. */
 export const caveLure: { dir: [number, number, number]; energy: number } = { dir: [0, 0, -1], energy: 0 };
 
+/**
+ * `?cv=old`: the cave's look before s39. s39 (finish plan §3 VII; the audit at 1920: the colonnade read as stage
+ * curtains, the roof as a soft smear, the pool a flat pale blob, the fungi a few specks): calmer columns under a rock
+ * grain read per pixel, a larger pool and a wetter floor toward the mouth, the fungi larger and brighter.
+ */
+export const CAVE_NEW =
+  (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('cv')) !== 'old';
 /** How far a fungus's light reaches over the rock, metres (reference book §6: faint, never a lamp). */
 export const FUNGI_REACH = 0.35;
 /** How strongly the sky through the mouth lights the rock it reaches (baked share x sky colour). */
@@ -58,7 +67,7 @@ const PASSAGE_BOUNCE = 0.004;
 /** The headland outside the mouth as the pool mirrors it: near-black navy (it is a silhouette against the dawn). */
 const HEADLAND: [number, number, number] = [0.012, 0.014, 0.024];
 /** The pool's size (plan M7 Task 4: the stop's one still water), metres; and its drips: offset, period s, phase. */
-const POOL_R = 2.3;
+const POOL_R = CAVE_NEW ? 2.8 : 2.3;
 const DRIPS: [number, number, number, number][] = [
   [0.6, 0.3, 5.3, 0],
   [-0.9, -0.2, 7.9, 3.1],
@@ -396,7 +405,9 @@ export function createCave(
   // plan M7 Task 3: the mouth's form factor (caveLight.ts) times the sky that way; a warm bounce off the lit floor near
   // the mouth (owner cave 2, 3, 5); shadows a coloured near-black, never 0 (Amendment §3)
   const light: V3 = skyThere
-    .mul(baked.pow(0.6).mul(MOUTH_GAIN))
+    // s39: a steeper falloff from the mouth (the render's light comes in at the mouth and dies inward; ours was even
+    // mauve wall to wall), the walls at the mouth as bright as before
+    .mul(CAVE_NEW ? baked.pow(0.85).mul(MOUTH_GAIN * 1.55) : baked.pow(0.6).mul(MOUTH_GAIN))
     .add(vec3(...BOUNCE).mul(baked.pow(0.8)))
     .add(vec3(...cave.fungiCol).mul(glow.mul(FUNGI_ON_ROCK)))
     .add(vec3(...SHADOW));
@@ -458,13 +469,19 @@ export function createCave(
   const mouthW = vec3(...toThree([cave.x + ap.c[0], cave.y + ap.c[1], cave.floor + ap.c[2]]));
   const toMouth = normalize(mouthW.sub(positionWorld));
   const side = step(0.5, f).mul(2).sub(1);
-  const facet = side.mul(tangent.dot(toMouth)).mul(0.5).add(1).clamp(0.7, 1.3);
+  const facet = CAVE_NEW
+    ? side.mul(tangent.dot(toMouth)).mul(0.28).add(1).clamp(0.84, 1.16)
+    : side.mul(tangent.dot(toMouth)).mul(0.5).add(1).clamp(0.7, 1.3);
   const hash = (n: F, k: number) => n.mul(k).sin().mul(43758.5453).fract();
-  const groove = smoothstep(0.0, 0.04, f.min(f.oneMinus())).mul(0.5).add(0.5);
+  const groove = smoothstep(0.0, 0.04, f.min(f.oneMinus()))
+    .mul(CAVE_NEW ? 0.25 : 0.5)
+    .add(CAVE_NEW ? 0.75 : 0.5);
   const jf = hz.add(hash(ci, 12.9898).mul(0.7)).div(hash(ci, 78.233).mul(0.6).add(0.5)).fract();
-  const joint = smoothstep(0.0, 0.03, jf.min(jf.oneMinus())).mul(0.2).add(0.8);
+  const joint = smoothstep(0.0, 0.03, jf.min(jf.oneMinus()))
+    .mul(CAVE_NEW ? 0.1 : 0.2)
+    .add(CAVE_NEW ? 0.9 : 0.8);
   // each column its own tone and its own broken top (2.4–4.4 m), the entablature above
-  const tone = hash(ci, 39.3467).mul(0.55).add(0.68);
+  const tone = CAVE_NEW ? hash(ci, 39.3467).mul(0.24).add(0.88) : hash(ci, 39.3467).mul(0.55).add(0.68);
   const topAt = hash(ci, 7.137).mul(2.0).add(2.4);
   const colonnade = smoothstep(topAt.add(0.15), topAt.sub(0.15), hz).mul(shellOnly).mul(camInside);
   const columns = mix(float(1), facet.mul(groove).mul(joint).mul(tone), colonnade);
@@ -515,13 +532,37 @@ export function createCave(
     .add(9.9);
   const headland = smoothstep(0.6, -0.6, rEl.sub(headTop)).mul(smoothstep(-10, -12, rAz));
   const skyR = mix(sky.colorAt(r as unknown as V3), vec3(...HEADLAND), headland);
-  const mirrored = skyR.mul(through).mul(0.75);
+  // s39: the sky's clouds in the pool (the cards are not in colorAt): soft blotches along the mirrored ray, darker
+  // undersides and pale gaps, so the pool shows a cloudy sky and not one flat colour
+  // its noise only on mid and up, and from nodes of its own (the If scoping rule above); low keeps the flat sky
+  const fine = uniform(1);
+  const cloudyFn = Fn(() => {
+    const out = float(1).toVar();
+    If(fine.greaterThan(0.5), () => {
+      const v = normalize(positionWorld.sub(cameraPosition));
+      const up = v.y.negate().max(0.05);
+      out.assign(
+        mx_noise_float(vec3(v.x.div(up).mul(1.6), v.z.div(up).mul(1.6), 0.7))
+          .mul(0.5)
+          .add(0.5)
+          .pow(1.4)
+          .mul(0.75)
+          .add(0.45),
+      );
+    });
+    return out;
+  });
+  const cloudy = CAVE_NEW ? (cloudyFn() as unknown as F) : float(1);
+  const mirrored = skyR
+    .mul(through)
+    .mul(cloudy)
+    .mul(CAVE_NEW ? 0.9 : 0.75);
   // plan M8 Task 7 (owner cave 2, 3, 5): wet stones read by their tops catching the mouth's sky, and by tone, stone to
   // stone; at the floor's faint sheen they were lost in it
   const stoneTop = smoothstep(0.25, 0.85, normalWorld.y).mul(isStone);
   const sheen = skyR
     .mul(throughSoft)
-    .mul(mix(float(0.1), float(0.38), stoneTop))
+    .mul(mix(float(CAVE_NEW ? 0.2 : 0.1), float(0.38), stoneTop))
     .mul(isFloor)
     .mul(float(1).sub(pool));
   // the sea reaches the mouth: tide bands on the shell's steep faces (rock.ts), per pixel (a few smoothsteps)
@@ -535,7 +576,31 @@ export function createCave(
       isStone,
     ) as F,
   );
+  // s39: the rock's grain per pixel (two noise reads): pitted, cracked stone in place of the per-vertex mottle's soft
+  // smear on the roof at 2-4 m: lumps of tone and dark pits, never lines (the zero lines of |noise| read as cartoon
+  // cracks, s09 and again s39)
+  const gp = vec3(
+    positionWorld.x.add(positionWorld.y.mul(0.37)),
+    positionWorld.y,
+    positionWorld.z.sub(positionWorld.y.mul(0.29)),
+  );
+  // the noise reads only on mid and up (the s39 sweep: at low, arriving from Midnight, the cave cost ~+2 ms with them);
+  // low keeps the per-vertex mottle
+  // (no node from outside is first read inside the branch: a node first built inside an If is declared in its scope,
+  // and later reads outside it broke the pool at low, s39)
+  const grainFn = Fn(([gpos]: [V3]) => {
+    const out = float(1).toVar();
+    If(fine.greaterThan(0.5), () => {
+      const g1 = mx_noise_float(gpos.mul(2.3));
+      const g2 = mx_noise_float(gpos.mul(7.1).add(3.7));
+      const pits = smoothstep(0.38, 0.62, g2).mul(0.18).oneMinus();
+      out.assign(pits.mul(g2.mul(0.16).add(1)).mul(g1.mul(0.3).add(1)));
+    });
+    return out;
+  });
+  const grain = CAVE_NEW ? ((grainFn(gp) as unknown as F).mul(mix(float(1), float(0.92), isFloor)) as F) : float(1);
   const banded = rockLit
+    .mul(grain)
     .mul(columns)
     .mul(tideBands(wz, normalWorld.y.abs(), float(1).sub(isFloor)))
     .mul(stoneTone);
@@ -573,7 +638,9 @@ export function createCave(
       clockU.value = f.timeS;
       glowPart.update(f);
     },
-    setTier() {},
+    setTier(t) {
+      fine.value = t.bloom ? 1 : 0;
+    },
     dispose() {
       geometry.dispose();
       material.dispose();
@@ -617,11 +684,11 @@ function createGlow(world: Float32Array, local: Float32Array, cave: CaveShot): W
     .mul(lureE)
     .mul(dPerp.mul(14).sub(clock.mul(5)).sin().mul(0.25).add(0.75))
     .mul(0.6);
-  material.scaleNode = inst.w.mul(5).mul(boost.mul(0.3).add(1));
+  material.scaleNode = inst.w.mul(CAVE_NEW ? 9 : 5).mul(boost.mul(0.3).add(1));
   const r = uv().sub(0.5).length().mul(2);
   const brightness = remap(inst.w, 0.006, 0.05, 0.35, 1);
   material.colorNode = vec3(...cave.fungiCol)
-    .mul(cave.fungiGlow * 0.12)
+    .mul(cave.fungiGlow * (CAVE_NEW ? 0.32 : 0.12))
     .mul(brightness)
     .mul(boost.add(1));
   material.opacityNode = smoothstep(1, 0, r).pow(2.2);

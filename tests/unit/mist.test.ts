@@ -62,7 +62,8 @@ describe("First light's mist", () => {
   });
 
   it('banks up with distance: the far shore more hidden than by the band alone, the near water untouched (s22)', () => {
-    const { density, top } = mistFog(HOURS.firstlight.mist);
+    // the model at full mist (s39: First light's default is 0.3 of it; `?fm=1` is this)
+    const { density, top } = mistFog(1);
     const eye = 0.55;
     // the band alone, as before the bank: the same closed form with the bank's share taken out
     const k = Math.LN10 / top;

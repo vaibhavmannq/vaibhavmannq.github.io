@@ -137,6 +137,10 @@ export function blueGlowAim(keyDir: V3): V3 {
 const BGLOW_CORE = vec3(1.0, 0.85, 0.9).div(0.2126 * 1.0 + 0.7152 * 0.85 + 0.0722 * 0.9);
 const BGLOW_ROSE = vec3(1.0, 0.6, 0.78).div(0.2126 * 1.0 + 0.7152 * 0.6 + 0.0722 * 0.78);
 
+/** Before dawn's pale lobe toward the coming sun (s39), unit brightness. */
+const DAWN_WHITE = vec3(0.95, 0.92, 1.0).div(0.2126 * 0.95 + 0.7152 * 0.92 + 0.0722 * 1.0);
+/** Before dawn's low bank on the dome (s39; the render's ~#2c3170), unit brightness, linear light. */
+const DAWN_BAND_HUE = vec3(0.05, 0.055, 0.11).div(0.2126 * 0.05 + 0.7152 * 0.055 + 0.0722 * 0.11);
 /** Violet at unit brightness, linear light (the render's overhead: ~#6a4a9a). */
 const VIOLET_HUE = vec3(0.141, 0.069, 0.325).div(0.2126 * 0.141 + 0.7152 * 0.069 + 0.0722 * 0.325);
 
@@ -299,6 +303,28 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
   const archGlow = (c: V3, dir: V3, share: number): V3 =>
     BGLOW[0] > 0 && share > 0 ? (archGlowFn(c, dir, float(share)) as unknown as V3) : c;
   const horizonGlow = (c: V3, dir: V3): V3 => glowFn(c, dir) as unknown as V3;
+  // s39 (finish plan §3 VII; the Before dawn render): a dark blue-violet cloud bank lies low across the horizon under
+  // the bright sky, and the sea under it reads dark. On the dome's own pixels only (§4.6: never in the cards' reads);
+  // the mirror reflects the dome, so the sea keeps it. Before dawn and its rides (HourPreset.dawnBank, `?dcl=0` off).
+  const dawnBandFn = Fn(([c, dir]: [V3, V3]) => {
+    const out = vec3(0).toVar();
+    out.assign(c);
+    If(u.dawnBank.greaterThan(0.001), () => {
+      const band = smoothstep(0.13, 0.035, dir.y.abs()).mul(u.dawnBank).mul(0.85);
+      const lc = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      // above the bank the dawn sky is the brightest thing in the view (the render's mouth is near white)
+      const above = smoothstep(0.08, 0.3, dir.y).mul(u.dawnBank);
+      // and brightest toward the coming sun (straight out of the cave's mouth): a broad pale lobe
+      const flat = normalize(vec3(dir.x, 0, dir.z).add(vec3(0.0001, 0, 0)));
+      const lobe = smoothstep(0.55, 0.98, dot(flat, sunFlat)).mul(above);
+      out.assign(
+        mix(mix(c, DAWN_BAND_HUE.mul(lc.mul(0.3)), band), DAWN_WHITE.mul(lc), lobe.mul(0.5)).mul(
+          above.mul(0.55).add(lobe.mul(0.5)).add(1),
+        ),
+      );
+    });
+    return out;
+  });
   // s36 (Task 18e, "the sky's vertical streaks"): the photos are 8-bit JPEGs, and along the compass the clear sky
   // changes so slowly that it climbs one level per ~8 texels, a staircase whose steps the decode's curve sharpens into
   // vertical lines (worst in Dusk's pale low sky; measured in dusk-clear.jpg: a sawtooth of period 8). The dome's
@@ -329,9 +355,10 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
     // cards tint toward the glow by their own branch, 19c). The mirror reflects the dome, so the water keeps it.
     if (row === undefined) {
       const v = violetFn(glowed, dir) as unknown as V3;
-      return smooth ? archGlow(v, dir, 1) : v;
+      return smooth ? (dawnBandFn(archGlow(v, dir, 1), dir) as unknown as V3) : v;
     }
-    return archGlow(glowed, dir, BGLOW[4]);
+    // the haze too at Before dawn (s39): the far sea fades into the bank's dark, not a pale line under it
+    return dawnBandFn(archGlow(glowed, dir, BGLOW[4]), dir) as unknown as V3;
   };
 
   // Far things fade into the sky's soft horizon colour in their compass direction (horizonAt, used as the scene's fog),

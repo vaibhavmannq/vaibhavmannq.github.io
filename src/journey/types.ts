@@ -119,6 +119,10 @@ export interface HourPreset {
   archGlow: number;
   /** 0..1: Blue hour's clouds by the hour: violet away from the glow, rose toward it (s37, Task 19c). Blue hour only (hours.ts BLUE_CLOUDS). */
   blueClouds: number;
+  /** 0..1: Before dawn's clouds: a dark violet bank low, the high clouds lit with more contrast (s39). hours.ts DAWN_BANK. */
+  dawnBank: number;
+  /** 0..1: First light's clouds: rose toward the sun's side, silver away (s39). hours.ts DAWN_ROSE. */
+  dawnRose: number;
   /** 0..1: Night's walls as dark brown banded rock, moss low at the water (s37, Task 20b). Night only (hours.ts NIGHT_WALLS). */
   nightWalls: number;
 }

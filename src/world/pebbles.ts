@@ -68,16 +68,25 @@ export function pebbleField(groundAt: HeightAt, stop: (typeof PEBBLE_STOPS)[numb
   return out;
 }
 
+/**
+ * The stops that show pebbles: Golden; First light only with `?fp=1` (s39: the First light render's wet sand is bare
+ * ripples, and the pebbles read as ink blots on it at 1920).
+ */
+export function pebbleStops(): (typeof PEBBLE_STOPS)[number][] {
+  const fp = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fp') === '1';
+  return fp ? [...PEBBLE_STOPS] : ['golden'];
+}
+
 /** Shown at their stops and over the first part of the flight away, like Golden's lantern, and the last part in. */
 export function pebblesInPlay(s: Pick<FrameState, 'a' | 'b' | 'kind' | 't'>): boolean {
-  const at = PEBBLE_STOPS.map((id) => STOP_IDS.indexOf(id));
+  const at = pebbleStops().map((id) => STOP_IDS.indexOf(id));
   return (
     (at.includes(s.a) && (s.kind === 'stop' || s.t < 0.6)) || (s.kind === 'flight' && at.includes(s.b) && s.t > 0.6)
   );
 }
 
 export function createPebbles(groundAt: HeightAt, rock: MeshStandardNodeMaterial): WorldPart {
-  const field = PEBBLE_STOPS.flatMap((stop) => pebbleField(groundAt, stop));
+  const field = pebbleStops().flatMap((stop) => pebbleField(groundAt, stop));
   const proto = new IcosahedronGeometry(1, 1);
   const pp = proto.getAttribute('position').array as Float32Array;
   const nv = pp.length / 3;

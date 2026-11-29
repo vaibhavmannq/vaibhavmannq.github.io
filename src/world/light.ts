@@ -170,6 +170,10 @@ export interface LightValues {
   archGlow: number;
   /** 0..1: Blue hour's clouds by the hour (HourPreset.blueClouds) */
   blueClouds: number;
+  /** 0..1: Before dawn's clouds (HourPreset.dawnBank) */
+  dawnBank: number;
+  /** 0..1: First light's clouds (HourPreset.dawnRose) */
+  dawnRose: number;
   /** 0..1: Night's walls as dark rock (HourPreset.nightWalls) */
   nightWalls: number;
 }
@@ -221,6 +225,8 @@ export function lightValues(
     silhouette: hour.silhouette,
     archGlow: hour.archGlow,
     blueClouds: hour.blueClouds,
+    dawnBank: hour.dawnBank,
+    dawnRose: hour.dawnRose,
     nightWalls: hour.nightWalls,
   };
 }
@@ -264,6 +270,10 @@ export function createLightUniforms() {
     archGlow: uniform(0),
     /** 0..1: Blue hour's clouds by the hour (HourPreset.blueClouds; s37, Task 19c) */
     blueClouds: uniform(0),
+    /** 0..1: Before dawn's clouds (HourPreset.dawnBank; s39) */
+    dawnBank: uniform(0),
+    /** 0..1: First light's clouds (HourPreset.dawnRose; s39) */
+    dawnRose: uniform(0),
     /** 0..1: Night's walls as dark brown banded rock (HourPreset.nightWalls; s37, Task 20b) */
     nightWalls: uniform(0),
   };
@@ -312,6 +322,8 @@ export function createLightUniforms() {
       u.silhouette.value = v.silhouette;
       u.archGlow.value = v.archGlow;
       u.blueClouds.value = v.blueClouds;
+      u.dawnBank.value = v.dawnBank;
+      u.dawnRose.value = v.dawnRose;
       u.nightWalls.value = v.nightWalls;
       u.aurora.value = v.aurora;
       u.cloud.value = v.cloud;
