@@ -79,6 +79,9 @@ horizon bank) are the owner's water call (D48) or were turned off by him (the af
 - Dusk's clouds (`/?dkl=0#dusk` today's): he rejected a similar look in s35b.
 - Sunset's whole look (`/?ssl=0#sunset`), or each piece: the grade alone (`/?ssgr=0#sunset`), the grass
   (`/?ssg=0,0#sunset`).
+- Night pass: the finer short blades at every cove stop, Golden first (`/?sb=16,0.05#golden` the old); Sunset's tighter
+  near blur (`/?nb=0.7,2.8#sunset`); Dusk's violet turf (`/?dkt=0#dusk`).
+- Speed: Sunset ~+1.0 ms at low, mostly the grade; the phone check before keeping it.
 
 ## Next
 s42 = IV · Blue hour and the start of the rides, per the plan. Queries go before the `#`.
