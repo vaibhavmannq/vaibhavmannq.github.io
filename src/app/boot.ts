@@ -469,12 +469,15 @@ async function loadBase(
   await yieldTask(); // the lantern room may draw between build steps (R216)
   // The four unknowns (M2). Each hides itself wherever its hour or place is not in play.
   const { night, midnight } = SHOTS;
-  if (auroraData && night.aurora && midnight.aurora)
+  if (auroraData && night.aurora && midnight.aurora) {
     // Night's curtains are the corona made here (plan M5 Task 3); Midnight keeps the baked ones
-    parts.push([
-      'aurora',
-      createAurora({ ...auroraData, night: coronaCurves() }, coronaShot(night.aurora), midnight.aurora, auroraActive),
-    ]);
+    const aurora = createAurora({ ...auroraData, night: coronaCurves() }, coronaShot(night.aurora), midnight.aurora, auroraActive);
+    // s37, the owner's call (finish plan §3 Night 6; D48): `?lr=0` keeps the aurora out of the water's mirror (the lowered
+    // curtain lies in Night's lagoon as a bright green island); off by default
+    if (new URLSearchParams(location.search).get('lr') === '0')
+      aurora.object.traverse((o) => o.layers.set(EYE_ONLY_LAYER));
+    parts.push(['aurora', aurora]);
+  }
   // plan M6 Task 4: the deck reaches north to y = -100 (coast.py's box stops at -420), so the nearest range stands in it
   // across the whole view; it only forms under a camera above it, so Night's lagoon never sees it from inside
   if (midnight.cloudsea) {
