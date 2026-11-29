@@ -336,13 +336,16 @@ export function createNightLife(
   if (!newFlies) {
     fm = new SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
     fm.positionNode = at;
-    const px = mix(float(3), float(11), glow).add(smoothstep(6, 1.5, dist).mul(5));
-    fm.scaleNode = vec2(px.mul(dist).mul(pxAngle));
-    const q = uv().sub(0.5).mul(2);
+    const px = mix(float(3.5), float(12), glow).add(smoothstep(6, 1.5, dist).mul(5));
+    // s37 (finish plan §3 Night 3; the render: warm round glows with soft halos): the quad 2.8x the core, a halo round
+    // it, warmer (the halo amber, the core pale gold) instead of a bare yellow-green dot
+    const HALO_ROOM = 2.8;
+    fm.scaleNode = vec2(px.mul(HALO_ROOM).mul(dist).mul(pxAngle));
+    const q = uv().sub(0.5).mul(2 * HALO_ROOM);
     const core = exp(dot(q, q).mul(-7));
-    // yellow-green, the same in every clip (owner `fireflies`); the brightest cores go pale
-    const col = mix(vec3(0.62, 1.0, 0.16), vec3(0.95, 1.0, 0.7), core.mul(glow).mul(glow));
-    fm.colorNode = col.mul(core).mul(glow).mul(weight).mul(3.2);
+    const halo = exp(dot(q, q).mul(-0.55)).mul(0.22);
+    const col = mix(vec3(1.0, 0.72, 0.22), vec3(1.0, 0.95, 0.72), core.mul(glow));
+    fm.colorNode = col.mul(core.add(halo)).mul(glow).mul(weight).mul(3.2);
     fm.opacityNode = float(1);
   } else {
     // Task 20g (gap 6; render: warm round glows with halos; owner `fireflies`: soft discs near the lens, thin streaks

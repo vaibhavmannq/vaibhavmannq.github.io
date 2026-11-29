@@ -904,9 +904,9 @@ export function createBowl(
   shell: BowlGeometryData | null = null,
 ): WorldPart {
   // no drum within 4.5 m of the stop's eye (s18: one filled the lower left of the frame)
-  // s37: with the shell walls no drum within 14 m (R275 brutal review: the rounded stones there read as smooth black
+  // s37: with the shell walls no drum within 24 m (R275 brutal review: the rounded stones there read as smooth black
   // beans in the straight, left and down views)
-  const all = bowlPrisms([{ ...camera, r: shell ? 14 : 4.5 }]);
+  const all = bowlPrisms([{ ...camera, r: shell ? 24 : 4.5 }]);
   // s37: the shell walls keep only the fallen drums of the prisms (the heap at the foot)
   const prisms = shell ? all.filter((p) => p.kind === 2) : all;
   const d = joinGeometry(

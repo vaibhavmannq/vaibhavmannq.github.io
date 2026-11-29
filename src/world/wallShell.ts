@@ -21,20 +21,10 @@ export function wallKind(search: string = typeof location === 'undefined' ? '' :
 /** One turn of the wall measured on its mean line, metres. */
 const L = 2 * Math.PI * BOWL.radius;
 
-/** TEMP s37 (prototype): `?wsh=du,rows` the grid's density while its cost is measured. */
-const WSH = (() => {
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('wsh') ?? '');
-  const [d, n, sp] = q.split(',').map(Number);
-  return {
-    du: Number.isFinite(d) && (d as number) > 0 ? (d as number) : 0.8, // s37: 0.42 x 128 cost +2.0 ms at low; 0.8 x 72 +0.1 (abs/)
-    rows: Number.isFinite(n) && (n as number) > 8 ? Math.round(n as number) : 72,
-    spur: Number.isFinite(sp) ? (sp as number) : 5.2,
-  };
-})();
 export const SHELL = {
   /** grid steps: along the wall (m on the mean line), and the face's rows (count) */
-  du: WSH.du,
-  faceRows: WSH.rows,
+  du: 0.8, // s37: 0.42 x 128 rows cost +2.0 ms at Night on low; 0.8 x 72 +0.1 (abs/, R276)
+  faceRows: 72,
   /** the face starts under the lagoon (its floor is ~-3 m at the wall) */
   foot: -3.2,
   /** the rim's roll-over radius, m */
@@ -45,7 +35,7 @@ export const SHELL = {
   /** the falls' slot: half-width and its shoulders (degrees), its back face behind wallRadius (m) */
   notch: { half: 8.5, edge: 3.5, back: 2.0 },
   /** how far the eye's buttress (BOWL.spur) stands back from the prisms' line, m */
-  spurBack: WSH.spur,
+  spurBack: 5.2, // R276: ~1.5 ms of the first try's cost was the mirror seeing past it; level after the grid change
   seed: 77,
 } as const;
 
@@ -166,7 +156,7 @@ export function shellStrata(): Stratum[] {
   let z = -4;
   let i = 0;
   while (z < 44) {
-    out.push({ z, relief: (r() - 0.45) * 1.0, tone: (i % 2 ? 0.32 : -0.26) + (r() - 0.5) * 0.18 });
+    out.push({ z, relief: (r() - 0.45) * 1.0, tone: (i % 2 ? 0.4 : -0.3) + (r() - 0.5) * 0.18 });
     z += 2.2 + 2.2 * r();
     i++;
   }
@@ -486,14 +476,14 @@ export function* shellGeometrySteps(
     const cushion = smooth(0.42, 0.62, vnoise(Math.atan2(x - BOWL.x, y - BOWL.y) * 9, z * 0.3, SHELL.seed + 11));
     moss[v] =
       zn === 1
-        ? 0.05 + 0.6 * cushion
+        ? 0.03 + 0.42 * cushion
         : zn === 2
-          ? 0.5 + 0.5 * cushion
+          ? 0.04 + 0.4 * cushion // s37 ride in: a full cap read as a neon band from above under the aurora
         : zn === 3
-          ? 0.6
+          ? 0.2
           : Math.min(
               1,
-              smooth(0.22, 0.6, nz) * 0.9 +
+              smooth(0.3, 0.7, nz) * 0.6 +
                 wet +
                 spray * 0.4 +
                 // cushions of moss on the near rock (the left view: its form shows where they catch the aurora)
