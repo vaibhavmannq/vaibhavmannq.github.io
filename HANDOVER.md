@@ -423,7 +423,7 @@ no borrowed set pieces (no towers, piano, etc.).
   ledger R278). Audit ~33 / ~37. Dawn clouds by the hour (`?dcl=0`), Before dawn's dark bank and brighter mouth, the
   cave's look (`?cv=old`), smooth stones, corner vines (`?vn=old`); First light's thin mist (`?fm=1`), a wet rippled
   beach, far stacks on the left (`?fst=0`), no pebbles (`?fp=1`). **Before dawn ~53, First light ~68: not 85**; the cave
-  sits 35 m up, so the render's near sea cannot show without moving it (owner's call). Carry lists in the log.
+  sits 35 m up, so the render's near sea cannot show without moving it (owner's call). Carry lists in the log. Owner (D66): the thin mist kept.
 - **Next: s40 = IX · Sunrise and I · Golden** per `docs/superpowers/plans/2026-11-29-phase3-finish.md`
   (§3, §4 mistakes not to repeat, §6 close). Phase 3 to finish in s40–s44 (s44 also takes Night's, Midnight's, Before
   dawn's and First light's carry lists).

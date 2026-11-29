@@ -439,3 +439,8 @@ than old". The massif, the softer carried-out deck, the moor, the thinned tree a
 open calls in the s38 log (D48 deck, colour, sky) are answered by this. The switches (`?mpk=old ?deck=old ?mh=0 ?mt=0
 ?mcl=1`) stay until Phase 4 tidies switches. Praise is not the bar (finish plan §4.2): Midnight stays ~64 % with its
 carry list (R277).
+
+**D66 · 2026-11-29 · (owner, end of s39) First light: the thin mist kept.** Shown the s39 shots side by side on his phone
+(thin mist 0.3, the new default, vs the s22 mist at full strength, `?fm=1`), he chose "A new default". The thin mist stays;
+its switch stays until Phase 4 tidies switches. Sunrise's leftover mist follows it (0.35 of First light's). Praise is not
+the bar (finish plan §4.2): First light stays ~68 % with its carry list (R278).

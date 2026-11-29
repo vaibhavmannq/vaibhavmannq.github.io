@@ -99,3 +99,8 @@ sweep). Old build: `../wt-head` at 4013423 (the session's start) on :4187; new o
 s40 = IX · Sunrise and I · Golden per the plan. The owner's A/B for this session:
 `/?cv=old#beforedawn`, `/?vn=old#beforedawn`, `/?dcl=0#beforedawn`, `/?dcl=0#firstlight`, `/?fm=1#firstlight`,
 `/?fst=0#firstlight`, `/?fp=1#firstlight` (the query before the `#`).
+
+## After the close (D66)
+The owner, away from the laptop, saw the shots as phone sheets (`.superpowers/w100/s39/phone/`). On First light's mist he
+chose "A new default": the thin mist (0.3) stays. The other calls (dawn clouds, cave look, vines, far stacks, pebbles,
+moving the cave down) are still open.
