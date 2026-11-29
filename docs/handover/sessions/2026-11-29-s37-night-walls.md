@@ -29,7 +29,6 @@ eb68bdc on :4187.
 Straight ~70 (low ~68; ~75 with `?lr=0`), left ~58, right ~62, up ~74, down ~50 → **Night ~63** (was ~48). Not 85.
 
 ## Carry list (Night, moved to s44's buffer or the owner's call)
-- The lagoon: `?lr=0` (owner's call, D48) — my recommendation: on (+5 in the straight view, +15 in the down view).
 - The left view's foam line: re-bake the crater ground to the new wall line (coast.py `bowl_wall_radius` + spur back
   5.2 m, export, `bake_base`, `bake_light`), then shoot L.
 - The falls' spray puffs (cartoon), the falls right of centre (composition: the stop's yaw would crowd the lanterns).
@@ -40,3 +39,7 @@ Straight ~70 (low ~68; ~75 with `?lr=0`), left ~58, right ~62, up ~74, down ~50 
 
 ## Next
 s38 = VI · Midnight per the plan (§3, Task 21 detail). The owner's test of Night first if he wants: `?lr=0`, `?wall=columns`.
+
+## After the close (D64)
+Owner: "i like the reflection and new walls" — both kept; the lagoon item closed. He saw no change from `?lr=0`
+(most likely the query after the `#`; it must be `/?lr=0#night`); the switch stays until Phase 4 tidies switches.

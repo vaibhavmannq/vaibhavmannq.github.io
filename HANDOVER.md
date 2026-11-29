@@ -413,7 +413,7 @@ no borrowed set pieces (no towers, piano, etc.).
 - **s37 (2026-11-29): V · Night** (log `sessions/2026-11-29-s37-night-walls.md`; ledger R276). Night's walls are one
   cliff of layered stone (`wallShell.ts`; `?wall=columns` the prisms), the corona inside the upper third, darker sparser
   reeds, warm fireflies, the near buttress stood back; `?lr=0` (the owner's call) keeps the aurora out of the lagoon.
-  Speed level (laptop sweep, cold rides, phone held at Night). **Night ~63 % (was ~48), not 85**: carry list in the log.
+  Speed level (laptop sweep, cold rides, phone held at Night). **Night ~63 % (was ~48), not 85**: carry list in the log. Owner (D64): likes the new walls and the lagoon's reflection (both kept).
 - **Next: s38 = VI · Midnight** per `docs/superpowers/plans/2026-11-29-phase3-finish.md` (§3, §4 mistakes not to
   repeat, §6 close). Phase 3 to finish in s38–s44 (s44 also takes Night's carry list).
   - Still open from before: mid at Dusk/Sunrise and the mid rides on this laptop; the headland pack fetched at every

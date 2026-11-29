@@ -428,3 +428,8 @@ done to create good contrast and add colour to the world": D59's `today` blacks 
 reference for composition, shapes, light and mood, never for black levels (Blue hour's and Night's darker floors are
 switches only). Also: "don't use subagents after this and review everything subagents has done ... BE BRUTAL": work
 inline; ratings at full 1920 × 1080 against the render, flaws first (R275).
+
+**D64 · 2026-11-29 · (owner, end of s37) Night: the new walls and the lagoon's reflection kept.** After his test of Night
+on :4181: "i like the reflection and new walls". The layered stone walls (`wallShell.ts`) stay the default; the aurora's
+reflection in the lagoon stays (the `?lr=0` switch, which he saw no change from, most likely because the query sat after
+the `#`, is not needed: the lagoon item of the finish plan §3 Night 6 is closed as is). Ledger R276.
