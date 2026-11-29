@@ -170,8 +170,8 @@ export const NIGHT_WALL_LOOK = (() => {
   const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('nw') ?? '');
   const [s, d, b, m] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
   const strength = Number.isFinite(s) ? Math.min(1, Math.max(0, s as number)) : 1;
-  const dark = Number.isFinite(d) ? Math.max(0, d as number) : 0.8;
-  const band = Number.isFinite(b) ? Math.min(0.9, Math.max(0, b as number)) : 0.25;
+  const dark = Number.isFinite(d) ? Math.max(0, d as number) : 0.7; // s36 shots `s36/nw`: 0.8,0.25 read as a fence of planks; 0.7,0.35 nearer the render
+  const band = Number.isFinite(b) ? Math.min(0.9, Math.max(0, b as number)) : 0.35;
   const moss = Number.isFinite(m) ? Math.max(0, m as number) : 1;
   return { strength, dark, band, moss };
 })();
@@ -188,7 +188,7 @@ NIGHT_WALLS.night = NIGHT_WALL_LOOK.strength;
 export const NIGHT_BLACKS = (() => {
   const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('nb');
   const v = q === null || q === '' ? Number.NaN : Number(q);
-  return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5;
+  return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.6; // s36: 0.6 (Blue hour's 0.4 floor) from the shots
 })();
 if (NIGHT_BLACKS !== 0) SHADOW_FLOOR.night = SHADOW_FLOOR.night.map((c) => c * (1 - NIGHT_BLACKS)) as RGB;
 

@@ -37,12 +37,12 @@ describe('hour presets from coast.py (spec §9.1)', () => {
     expect(blendHours(HOURS.night, HOURS.midnight, 0.75).nightWalls).toBeCloseTo(0.25, 9);
   });
 
-  it("lower Night's shadow floor by half by default, Midnight keeping its own (Task 20c, `?nb=`)", () => {
+  it("lower Night's shadow floor by 0.6 by default (s36), Midnight keeping its own (Task 20c, `?nb=`)", () => {
     const mid = HOURS.midnight.shadowFloor;
     const half = blendHours(HOURS.night, HOURS.midnight, 0.5).shadowFloor;
     for (let i = 0; i < 3; i++) {
-      expect(HOURS.night.shadowFloor[i]).toBeCloseTo((mid[i] as number) * 0.5, 9);
-      expect(half[i]).toBeCloseTo((mid[i] as number) * 0.75, 9);
+      expect(HOURS.night.shadowFloor[i]).toBeCloseTo((mid[i] as number) * 0.4, 9);
+      expect(half[i]).toBeCloseTo((mid[i] as number) * 0.7, 9);
     }
   });
 

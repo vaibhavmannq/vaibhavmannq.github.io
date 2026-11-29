@@ -79,7 +79,9 @@ export function nightFalls(): NightFalls {
   const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('nf') ?? '');
   const [o, s, r, b] = q.split(',').map((v) => (v.trim() === '' ? Number.NaN : Number(v)));
   const k = (v: number | undefined) => (Number.isFinite(v) ? Math.max(0, v as number) : 1);
-  return { on: o !== 0, skirt: k(s), rings: k(r), band: k(b) };
+  // s36 shots (`s36/nfin-sheet.jpg`): the skirt read as a flat diamond of light on the water, a row of black blobs at the
+  // foot and a pale shaft at the left: off by default, `?nf=1` (carried, Task 20d)
+  return { on: Number.isFinite(o) && o !== 0, skirt: k(s), rings: k(r), band: k(b) };
 }
 /** Under `?nf`: the alcove's front rows are stumps this far round each side (degrees; was ALCOVE_HALF + 6), the lip
  * row stands to the rim this far (was ALCOVE_HALF), and no drum lies this close (was 7): the wider sheet falls clear. */

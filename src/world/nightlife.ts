@@ -49,6 +49,13 @@ type F = Node<'float'>;
  * research/m5-night-references.md "Fireflies", "Glowing reed tips"). Two draws, eye only (the mirror's first build is
  * where Night's first-trip hitch lives, R38): fireflies as sprites, reeds as instanced blades in the near shallows.
  */
+
+/** s36: the new reeds' light (Task 20f), a third of the agent's first value; `?nrb=` while tuning. */
+const REED_LIGHT = (() => {
+  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('nrb') ?? '');
+  const n = Number.parseFloat(q);
+  return Number.isFinite(n) ? n : 0.25;
+})();
 export const FIREFLIES = 72;
 export const REEDS = 170;
 /** A flash: on about ¾ s (book §6: one flash of ~¾ s every 5–6 s, measured 5.9 ± 0.6 s). */
@@ -452,8 +459,10 @@ export function createNightLife(
     const teal = vec3(0.05, 0.3, 0.26)
       .mul(lit)
       .add(vec3(0.05, 0.2, 0.15).mul(smoothstep(0.82, 0.98, along)));
+    // s36 shots (`s36/nn/on-0.png`): at Night's exposure the blades read as bright cartoon cyan; the render's are dark
+    // teal lit only along their upper half: their light × REED_LIGHT (`?nrb=` while tuning)
     rm.colorNode = vec3(0.004, 0.009, 0.01)
-      .add(teal.mul(rbend.z.mul(0.65).add(0.35)))
+      .add(teal.mul(rbend.z.mul(0.65).add(0.35)).mul(REED_LIGHT))
       .mul(weight.mul(0.95).add(0.05));
   } else {
     // dark stems against the water; the top 8 % a steady, faint blue-green (book §6: never blinking, lighting nothing)
