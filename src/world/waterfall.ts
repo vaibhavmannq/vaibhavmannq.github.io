@@ -6,7 +6,9 @@ import {
   normalize,
   positionGeometry,
   positionLocal,
+  positionWorld,
   sin,
+  smoothstep,
   step,
   uniform,
   uv,
@@ -24,7 +26,7 @@ import {
 } from 'three/webgpu';
 import { windVector } from '../journey/hours';
 import { mulberry32 } from '../shared/random';
-import { FALL_ROWS, type FallsLayout, nightFalls, SKIRT_POINTS } from './bowl';
+import { FALL_ROWS, type FallsLayout, nightFalls } from './bowl';
 import type { LightUniforms } from './light';
 import { fbm2, remap } from './noise';
 import type { WorldPart } from './part';
@@ -38,7 +40,7 @@ export const SHEET_COLS = 10;
 export const FOAM_SEGMENTS = 32;
 export const SPRAY_COUNT = 46; // SPRAY_SPLIT's sum (s22: 36 in the pool's mist, was 18)
 /** The skirt of spray at the foot (M8.5 #9): quads round the landing, and up. */
-export const SKIRT_SEGMENTS = SKIRT_POINTS;
+export const SKIRT_SEGMENTS = 24;
 export const SKIRT_RINGS = 4;
 /**
  * How strongly the moon and the sky light the water. s09 look: the sheet measured (192, 204, 209) against the render's
@@ -59,9 +61,38 @@ const G = 9.8;
 const NF_SKIRT_GAIN = 1.6;
 const NF_SHEET_GAIN: [number, number] = [0.8, 1.28];
 const NF_BAND_GAIN = 0.85;
-const NF_SKIRT_ALPHA = 0.9;
-const NF_BAND_ALPHA = 0.17;
+/** Each puff's peak opacity (they overlap: the skirt's many low ones add up brightest at the base). */
+const NF_SKIRT_ALPHA = 0.36;
+const NF_BAND_ALPHA = 0.1;
 const NF_RING_ALPHA = 0.18;
+/**
+ * Round 2, per sprite class (0 the pool's mist, 1 low over the pool, 2 the skirt, 3 the band): half-width (m, seed's
+ * share and base), height over width, rise over a life (m), growth over a life, lives per second (seed's share, base),
+ * and the eye distances (m) inside which it fades out (the band stood as a pale shaft beside the eye).
+ */
+const NF_CLS = {
+  size: [
+    [4, 4],
+    [2, 2],
+    [2, 3],
+    [3, 3.5],
+  ],
+  aspect: [0.38, 0.38, 0.72, 0.24],
+  rise: [3.2, 3.2, 1.8, 0.25],
+  grow: [0.6, 0.6, 0.5, 0.25],
+  rate: [
+    [0.05, 0.1],
+    [0.05, 0.1],
+    [0.04, 0.07],
+    [0.03, 0.05],
+  ],
+  near: [
+    [3, 10],
+    [3, 10],
+    [6, 18],
+    [14, 32],
+  ],
+} as const;
 /** The rings: metres apart, and how fast they spread (m/s; Night is force 0, so slow). */
 const NF_RING_GAP = 3.4;
 const NF_RING_SPEED = 0.45;
@@ -147,6 +178,23 @@ export function fallsGeometry(f: FallsLayout): BufferGeometry {
       index.push(first, first + 1, first + 2, first, first + 2, first + 3);
     }
   });
+  // `?nf`: the skirt's and the band's puffs, the same sprites (a = class + a random share)
+  const pr = mulberry32(97);
+  for (const pf of f.puffs) {
+    const first = pos.length / 3;
+    const seed = pf.cls + pr() * 0.999;
+    for (const [cx, cy] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ] as const) {
+      pos.push(pf.x, pf.z, -pf.y);
+      uvs.push(cx * 0.5 + 0.5, cy * 0.5 + 0.5);
+      info.push(2, seed, cx, cy);
+    }
+    index.push(first, first + 1, first + 2, first, first + 2, first + 3);
+  }
   // the skirt: a curtain of spray round the landing, opening toward the lagoon, wider as it rises
   const sk = f.skirt;
   if (sk) {
@@ -156,13 +204,8 @@ export function fallsGeometry(f: FallsLayout): BufferGeometry {
       const rad = sk.r0 + (sk.r1 - sk.r0) * v;
       for (let k = 0; k <= SKIRT_SEGMENTS; k++) {
         const u = k / SKIRT_SEGMENTS;
-        const b = sk.arc?.base[k];
-        const t = sk.arc?.top[k];
-        if (b && t) pos.push(b[0] + (t[0] - b[0]) * v, v * sk.h, -(b[1] + (t[1] - b[1]) * v));
-        else {
-          const a = -Math.PI / 2 + (u - 0.5) * 3.5; // ±100° about the lagoon's side (south)
-          pos.push(sk.x + Math.cos(a) * rad, v * sk.h, -(sk.y + Math.sin(a) * rad * 0.75));
-        }
+        const a = -Math.PI / 2 + (u - 0.5) * 3.5; // ±100° about the lagoon's side (south)
+        pos.push(sk.x + Math.cos(a) * rad, v * sk.h, -(sk.y + Math.sin(a) * rad * 0.75));
         uvs.push(u, v);
         info.push(3, 0, 0, 0);
       }
@@ -173,21 +216,6 @@ export function fallsGeometry(f: FallsLayout): BufferGeometry {
         const b = a + SKIRT_SEGMENTS + 1;
         index.push(a, b, a + 1, a + 1, b, b + 1);
       }
-  }
-  // `?nf`: the mist band, curtains standing on the water along the walls' foot (kind 3, b = 1: c its fade at the ends;
-  // uv: metres along / 22, up)
-  for (const strip of f.band) {
-    const first = pos.length / 3;
-    for (const p of strip.pts)
-      for (const v of [0, 1]) {
-        pos.push(p.x, v * strip.h, -p.y);
-        uvs.push(p.s, v);
-        info.push(3, 1, p.fade, 0);
-      }
-    for (let k = 0; k < strip.pts.length - 1; k++) {
-      const a = first + 2 * k;
-      index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
-    }
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
@@ -217,17 +245,33 @@ export function createWaterfall(f: FallsLayout, u: LightUniforms): WorldPart {
   const isSheet = float(1).sub(step(0.5, kind));
 
   // spray: each sprite rises and fades on its own clock, and faces the camera
-  const life = clock.mul(seed.mul(0.05).add(0.1)).add(seed.mul(7.3)).fract();
-  const size = seed.mul(4).add(4).mul(mistScale); // (s26: 6-10 m cost the phone and laptop; the skirt carries the width)
+  const nf = nightFalls();
+  // `?nf`: a value by sprite class (0 pool, 1 low, 2 skirt, 3 band)
+  const cls = info.y.floor();
+  const c1 = step(0.5, cls).mul(float(1).sub(step(1.5, cls)));
+  const c2 = step(1.5, cls).mul(float(1).sub(step(2.5, cls)));
+  const c3 = step(2.5, cls);
+  const byCls = (v: readonly number[]): F =>
+    float(v[0] ?? 0)
+      .add(c1.mul((v[1] ?? 0) - (v[0] ?? 0)))
+      .add(c2.mul((v[2] ?? 0) - (v[0] ?? 0)))
+      .add(c3.mul((v[3] ?? 0) - (v[0] ?? 0)));
+  const pick = (k: 0 | 1, v: readonly (readonly [number, number])[]) => byCls(v.map((p) => p[k]));
+  const rate: F = f.wide ? seed.mul(pick(0, NF_CLS.rate)).add(pick(1, NF_CLS.rate)) : seed.mul(0.05).add(0.1);
+  const life = clock.mul(rate).add(seed.mul(7.3)).fract();
+  // (s26: 6-10 m cost the phone and laptop; the skirt carries the width)
+  const size: F = f.wide ? seed.mul(pick(0, NF_CLS.size)).add(pick(1, NF_CLS.size)) : seed.mul(4).add(4).mul(mistScale);
   const toCam = cameraPosition.sub(positionLocal);
   const right = normalize(vec3(toCam.z, 0, toCam.x.negate()));
   // mist lies flat and spreads as it rises (reference book §3: it rises from the foot and drifts), 0.4 m/s
-  const grow = life.mul(0.6).add(0.7);
+  const grow = f.wide ? life.mul(byCls(NF_CLS.grow)).add(0.7) : life.mul(0.6).add(0.7);
+  const tall: F = f.wide ? byCls(NF_CLS.aspect) : float(0.38);
+  const rise: F = f.wide ? byCls(NF_CLS.rise) : float(3.2);
   const spread = right
     .mul(info.z.mul(size).mul(grow))
-    .add(vec3(0, 1, 0).mul(info.w.mul(size).mul(0.38).add(life.mul(3.2))));
+    .add(vec3(0, 1, 0).mul(info.w.mul(size).mul(tall).add(life.mul(rise))));
   // the air carries a sprite for as long as it lives: life (0..1) over its rate gives the seconds it has drifted
-  const drifted = wind.mul(life.div(seed.mul(0.05).add(0.1)));
+  const drifted = wind.mul(life.div(rate));
   const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide });
   material.name = 'waterfall.material';
   material.positionNode = positionLocal.add(spread.add(drifted).mul(isSpray));
@@ -261,7 +305,6 @@ export function createWaterfall(f: FallsLayout, u: LightUniforms): WorldPart {
   let foam = remap(churn, 0.42, 0.6)
     .mul(remap(r, 0.95, 0.25))
     .max(remap(r, 0.3, 0.1));
-  const nf = nightFalls();
   if (f.wide) {
     // `?nf`: slow rings spreading from the foot across the disc's outer water, broken by the same churn (Abiqua: the
     // water ripples away from the foot), gone by its rim; they break the sheet's column in the mirror
@@ -280,51 +323,33 @@ export function createWaterfall(f: FallsLayout, u: LightUniforms): WorldPart {
 
   // the spray: a soft round puff
   const q = uv().mul(2).sub(1);
-  const puff = remap(q.length(), 1, 0)
+  let puff = remap(q.length(), 1, 0)
     .pow(1.5)
     .mul(sin(life.mul(Math.PI)))
     .mul(0.13);
+  if (f.wide) {
+    // `?nf` round 2: every puff's edge eaten by noise that climbs through it as it lives (a cloud billowing, no disc),
+    // denser low in the puff; faded out near the eye (each class its own distance)
+    const ero = fbm2(vec2(q.x.mul(1.3).add(seed.mul(31)), q.y.mul(1.3).sub(life.mul(1.6)).add(seed.mul(17))), 2, 0.6);
+    const shape = remap(q.length().add(ero.sub(0.5).mul(1.5)), 1, 0.1)
+      .pow(1.4)
+      .mul(remap(q.y, 1, -0.6, 0.55, 1));
+    const eye = positionWorld.sub(cameraPosition).length();
+    const near = smoothstep(pick(0, NF_CLS.near), pick(1, NF_CLS.near), eye);
+    const peak = byCls([0.13, 0.13, NF_SKIRT_ALPHA * nf.skirt, NF_BAND_ALPHA * nf.band]);
+    puff = shape
+      .mul(sin(life.mul(Math.PI)))
+      .mul(peak)
+      .mul(near);
+  }
 
   // the skirt: spray rising slowly from the foot (force 0: ~0.4 m/s), densest low and in the middle
   const sv = uv().y;
   const lift = fbm2(vec2(uv().x.mul(5), sv.mul(1.6).sub(clock.mul(0.05))), 2, 0.6);
-  let skirt = remap(lift, 0.38, 0.72)
+  const skirt = remap(lift, 0.38, 0.72)
     .mul(sv.oneMinus().pow(1.6))
     .mul(sin(uv().x.mul(Math.PI)))
     .mul(0.34);
-  /** `?nf`: kind 3 with b = 1 is the mist band */
-  const isBand = isSkirt.mul(step(0.5, info.y));
-  if (f.wide) {
-    // `?nf`: the skirt a mound of spray, white across its whole base, reaching its full height only in the middle
-    // (a quarter of it at the ends), billowing out from the middle and up, softly (force 0); the band the same
-    // billows, thin, along the walls' foot. One noise for both (it is the skirt's own).
-    const su = uv().x;
-    const off = su.sub(0.5).mul(2).abs();
-    const billow = fbm2(
-      vec2(off.mul(6).sub(clock.mul(0.07)).add(step(0.5, su).mul(13.1)), sv.mul(1.8).sub(clock.mul(0.06))),
-      2,
-      0.6,
-    );
-    const reach = float(1).sub(off.mul(off).mul(0.75));
-    const mound = reach
-      .sub(sv)
-      .div(reach.mul(0.85))
-      .clamp(0, 1)
-      .pow(1.3)
-      .mul(remap(off, 1, 0.8));
-    const spray = remap(billow, 0.3, 0.72)
-      .mul(0.5)
-      .add(0.5)
-      .mul(mound)
-      .mul(NF_SKIRT_ALPHA * nf.skirt);
-    const mist = remap(billow, 0.34, 0.74)
-      .mul(sv.oneMinus().pow(1.5))
-      .mul(remap(sv, 0, 0.08)) // no crisp line where it stands in the water
-      .mul(info.z)
-      .mul(NF_BAND_ALPHA * nf.band);
-    skirt = mix(spray, mist, isBand);
-  }
-
   const light: V3 = (u.ambSky as unknown as V3)
     .mul(SKY_GAIN)
     .add((u.keyColor as unknown as V3).mul(u.keyStrength).mul(MOON_GAIN));
@@ -337,20 +362,19 @@ export function createWaterfall(f: FallsLayout, u: LightUniforms): WorldPart {
     // than any of the sheet: the frame's brightest white
     const rim = f.strands[0]?.rows[0]?.z ?? 37;
     const low = remap(positionGeometry.y.div(rim), 0.75, 0.05);
+    // the skirt's puffs brightest at the base (their light falls off over the first 8 m up)
+    const base = remap(positionWorld.y, 8, 0.5, 0.8, 1.15);
     const gain = isSheet
       .mul(mix(float(NF_SHEET_GAIN[0]), float(NF_SHEET_GAIN[1]), low))
-      .add(isSkirt.sub(isBand).mul(NF_SKIRT_GAIN))
-      .add(isBand.mul(NF_BAND_GAIN))
-      .add(isFoam.add(isSpray));
+      .add(isSpray.mul(byCls([1, 1, NF_SKIRT_GAIN, NF_BAND_GAIN])).mul(mix(float(1), base, c2)))
+      .add(isFoam);
     color = color.mul(gain);
     sheetA = sheet.mul(mix(float(0.94), float(1.1), low));
   }
   material.colorNode = color;
-  material.opacityNode = (sheetA.mul(isSheet) as F)
-    .add(foam.mul(isFoam))
-    .add(puff.mul(isSpray))
-    .add(skirt.mul(isSkirt))
-    .clamp(0, 1);
+  // (no curtain under `?nf`: its noise is left out of the shader)
+  const parts = (sheetA.mul(isSheet) as F).add(foam.mul(isFoam)).add(puff.mul(isSpray));
+  material.opacityNode = (f.skirt ? parts.add(skirt.mul(isSkirt)) : parts).clamp(0, 1);
 
   const geometry = fallsGeometry(f);
   const mesh = new Mesh(geometry, material);
