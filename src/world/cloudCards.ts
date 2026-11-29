@@ -35,7 +35,7 @@ import {
   RGBAFormat,
   UnsignedByteType,
 } from 'three/webgpu';
-import { BLUE_CLOUD_LOOK, windVector } from '../journey/hours';
+import { BLUE_CLOUD_LOOK, DUSK_ON, SUNSET_ON, windVector } from '../journey/hours';
 import { STOP_IDS } from '../journey/types';
 import { mulberry32 } from '../shared/random';
 import type { LightUniforms } from './light';
@@ -170,6 +170,32 @@ export const GD_CLOUD = (() => {
   const [a, b, c] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
   const f = (v: number | undefined, dflt: number) => (Number.isFinite(v) ? (v as number) : dflt);
   return { lift: f(a, 1.25), shade: f(b, 0.72), amount: f(c, 0.85) };
+})();
+/** Sunset's clouds (s41; the Sunset render: cumulus lit salmon-pink, gold toward the sun, mauve-violet shade darker than
+ * the sky, a dark violet band low away from the sun; ours were flat lilac cards whose stacked see-through edges read as
+ * marbled paint). `?ssc=lift,shade,thick,amount` (`?ssl=0` the look before, nothing built). Unit brightness, linear. */
+const SS_PINK = vec3(1.0, 0.55, 0.62).div(0.2126 * 1.0 + 0.7152 * 0.55 + 0.0722 * 0.62);
+const SS_GOLD = vec3(1.0, 0.72, 0.5).div(0.2126 * 1.0 + 0.7152 * 0.72 + 0.0722 * 0.5);
+const SS_SHADE = vec3(0.46, 0.27, 0.52).div(0.2126 * 0.46 + 0.7152 * 0.27 + 0.0722 * 0.52);
+const tune = (name: string, dflt: number[]): number[] => {
+  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get(name) ?? '');
+  const v = q.split(',').map((x) => (x === '' ? Number.NaN : Number(x)));
+  return dflt.map((d, i) => (Number.isFinite(v[i]) ? (v[i] as number) : d));
+};
+export const SS_CLOUD = (() => {
+  const [lift, shade, thick, amount, through, g0, g1, litMax] = tune('ssc', [1.3, 0.7, 2.5, 1, 0, 0.3, 0.8, 1]);
+  return { lift, shade, thick, amount, through, g0, g1, litMax } as Record<
+    'lift' | 'shade' | 'thick' | 'amount' | 'through' | 'g0' | 'g1' | 'litMax',
+    number
+  >;
+})();
+/** Dusk's clouds (s41; the Dusk render: dark violet cumulus, a bank low on the horizon, the side turned to the set sun
+ * rimmed rose-white; ours flat lilac flecks). `?dkc=dark,lift,thick,amount` (`?dkl=0` the look before). */
+const DK_CORE = vec3(0.3, 0.15, 0.44).div(0.2126 * 0.3 + 0.7152 * 0.15 + 0.0722 * 0.44);
+const DK_ROSE = vec3(1.0, 0.6, 0.74).div(0.2126 * 1.0 + 0.7152 * 0.6 + 0.0722 * 0.74);
+export const DK_CLOUD = (() => {
+  const [dark, lift, thick, amount, through] = tune('dkc', [0.5, 1.15, 2, 1, 0]);
+  return { dark, lift, thick, amount, through } as Record<'dark' | 'lift' | 'thick' | 'amount' | 'through', number>;
 })();
 /** `?dcl=0`: Before dawn's and First light's clouds as before (s39; no branch built). */
 const DAWN_ON = (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('dcl')) !== '0';
@@ -469,7 +495,15 @@ export function createCloudCards(
   const shadeSun = mix(shadeBanked, violetShade, isSunBank);
   const body = mix(shadeSun, litNear, light)
     .add(litNear.mul(silver.mul(float(1).add(nearSun.mul(CG * 2))).mul(sunSide)))
-    .add(through.mul(float(1).sub(isSunBank.mul(0.6))))
+    .add(
+      through
+        .mul(float(1).sub(isSunBank.mul(0.6)))
+        .mul(
+          float(1)
+            .sub(u.sunsetLook.mul(1 - SS_CLOUD.through))
+            .sub(u.duskLook.mul(1 - DK_CLOUD.through)),
+        ),
+    )
     .add(under);
   // Blue hour's clouds by the hour (s37, Task 19c; the Blue hour render: deeper violet and denser away from the glow,
   // thinning and rose toward it). The look as a ratio on the card's own light and shade, never a flat colour (s35b's
@@ -616,12 +650,69 @@ export function createCloudCards(
     });
     return out;
   });
-  const tinted = bclOn ? (blueBodyFn(body, dir, wrap, cloudBase) as unknown as V3) : body;
+  // Sunset's and Dusk's clouds by the hour (s41; the renders). Ratios on the card's own light (19c's rule), each behind
+  // its own uniform branch; never a flat colour, never a rim on the alpha edge (s35b's stickers).
+  const sunsetBodyFn = Fn(([c, d, wr, base, g, skyL]: [V3, V3, F, F, F, F]) => {
+    const out = vec3(0).toVar();
+    out.assign(c);
+    If(u.sunsetLook.greaterThan(0.001), () => {
+      const k = u.sunsetLook.mul(SS_CLOUD.amount);
+      const l = lum(out);
+      const toward = smoothstep(0.35, 0.97, dot(d, key));
+      const away = float(1).sub(smoothstep(-0.2, 0.6, dot(normalize(vec3(d.x, 0, d.z)), sunFlat)));
+      // a gradient map of the photo's own lit structure (G: real cumulus light and shade, the only fine detail a card
+      // has), nudged by the side the card's normal turns to the sun and its thin base
+      const lit = smoothstep(SS_CLOUD.g0, SS_CLOUD.g1, g.mul(0.7).add(wr.mul(0.3)).add(toward.mul(0.15)))
+        .max(base.mul(0.5))
+        .mul(SS_CLOUD.litMax);
+      // value contrast in the card's own hue (explicit pinks went khaki under Sunset's grade, s41 c3); gold only near the
+      // sun; low and away from it the shade deepens into the render's violet band
+      const low = smoothstep(0.16, 0.03, d.y).mul(away);
+      const gain = mix(float(SS_CLOUD.shade), float(SS_CLOUD.lift), lit).mul(float(1).sub(low.mul(0.3)));
+      const valued = out.mul(gain);
+      const warm = mix(valued, SS_GOLD.mul(lum(valued)), toward.mul(lit).mul(0.6));
+      out.assign(mix(out, mix(warm, SS_SHADE.mul(lum(warm)), low.mul(0.5)), k));
+    });
+    return out;
+  });
+  const duskBodyFn = Fn(([c, d, wr, base, skyL]: [V3, V3, F, F, F]) => {
+    const out = vec3(0).toVar();
+    out.assign(c);
+    If(u.duskLook.greaterThan(0.001), () => {
+      const k = u.duskLook.mul(DK_CLOUD.amount);
+      const l = lum(out);
+      const toward = smoothstep(-0.1, 0.95, dot(normalize(vec3(d.x, 0, d.z)), sunFlat));
+      const side = smoothstep(0.35, 0.85, wr).max(base.mul(0.55));
+      // low on the horizon the cores sink further: the render's dark bank under the bright low sky
+      const low = smoothstep(0.12, 0.03, d.y);
+      const coreC = DK_CORE.mul(l.mul(DK_CLOUD.dark).min(skyL.mul(0.62)).mul(float(1).sub(low.mul(0.35))));
+      const roseC = DK_ROSE.mul(l.mul(DK_CLOUD.lift).max(skyL.mul(float(0.95).add(toward.mul(0.35)))));
+      out.assign(mix(out, mix(coreC, roseC, side.mul(toward.mul(0.75).add(0.25))), k));
+    });
+    return out;
+  });
+  // both hours' cards denser (the thin parts thicken): stacked see-through edges read as marbled paint
+  const ssDkAlphaFn = Fn(([al]: [F]) => {
+    const out = float(0).toVar();
+    out.assign(al);
+    If(u.sunsetLook.add(u.duskLook).greaterThan(0.001), () => {
+      const part = out.mul(float(1).sub(out));
+      const t = u.sunsetLook.mul(SS_CLOUD.thick).add(u.duskLook.mul(DK_CLOUD.thick));
+      out.assign(out.add(part.mul(t).mul(smoothstep(0.02, 0.12, out))).clamp(0, 1));
+    });
+    return out;
+  });
+  const hourly = (c: V3): V3 => {
+    const s = SUNSET_ON ? (sunsetBodyFn(c, dir, wrap, cloudBase, g, lum(sky)) as unknown as V3) : c;
+    return DUSK_ON ? (duskBodyFn(s, dir, wrap, cloudBase, lum(sky)) as unknown as V3) : s;
+  };
+  const tinted = bclOn ? (blueBodyFn(hourly(body), dir, wrap, cloudBase) as unknown as V3) : hourly(body);
   const dawned = DAWN_ON ? (dawnBodyFn(tinted, dir, wrap, cloudBase) as unknown as V3) : tinted;
   const golded = GD_CLOUD.amount > 0 ? (goldenBodyFn(dawned, dir, wrap, cloudBase, g, lum(sky), isSunBank) as unknown as V3) : dawned;
   const col = mix(sunriseBodyFn(golded, dir, wrap, cloudBase, g, lum(sky)) as unknown as V3, sky, info.z);
   material.colorNode = col;
-  const blueA = bclOn ? (blueAlphaFn(a, dir) as unknown as F) : a;
+  const a2 = SUNSET_ON || DUSK_ON ? (ssDkAlphaFn(a) as unknown as F) : a;
+  const blueA = bclOn ? (blueAlphaFn(a2, dir) as unknown as F) : a2;
   material.opacityNode = (DAWN_ON ? (dawnAlphaFn(blueA, dir) as unknown as F) : blueA)
     .mul(info.y)
     .mul(smoothstep(0.0, 0.02, dir.y));

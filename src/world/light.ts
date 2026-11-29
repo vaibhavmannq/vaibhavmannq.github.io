@@ -176,6 +176,9 @@ export interface LightValues {
   dawnRose: number;
   /** 0..1: Sunrise's own look (HourPreset.sunrise) */
   sunrise: number;
+  /** 0..1: Sunset's and Dusk's own looks (HourPreset.sunsetLook, duskLook; s41) */
+  sunsetLook: number;
+  duskLook: number;
   /** 0..1: Night's walls as dark rock (HourPreset.nightWalls) */
   nightWalls: number;
 }
@@ -230,6 +233,8 @@ export function lightValues(
     dawnBank: hour.dawnBank,
     dawnRose: hour.dawnRose,
     sunrise: hour.sunrise,
+    sunsetLook: hour.sunsetLook,
+    duskLook: hour.duskLook,
     nightWalls: hour.nightWalls,
   };
 }
@@ -279,6 +284,9 @@ export function createLightUniforms() {
     dawnRose: uniform(0),
     /** 0..1: Sunrise's own look (HourPreset.sunrise; s40) */
     sunrise: uniform(0),
+    /** 0..1: Sunset's and Dusk's own looks (HourPreset.sunsetLook, duskLook; s41) */
+    sunsetLook: uniform(0),
+    duskLook: uniform(0),
     /** 0..1: Night's walls as dark brown banded rock (HourPreset.nightWalls; s37, Task 20b) */
     nightWalls: uniform(0),
   };
@@ -330,6 +338,8 @@ export function createLightUniforms() {
       u.dawnBank.value = v.dawnBank;
       u.dawnRose.value = v.dawnRose;
       u.sunrise.value = v.sunrise;
+      u.sunsetLook.value = v.sunsetLook;
+      u.duskLook.value = v.duskLook;
       u.nightWalls.value = v.nightWalls;
       u.aurora.value = v.aurora;
       u.cloud.value = v.cloud;

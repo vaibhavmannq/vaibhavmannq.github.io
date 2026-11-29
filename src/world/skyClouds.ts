@@ -35,6 +35,11 @@ function midnightCards(): boolean {
   return typeof location !== 'undefined' && new URLSearchParams(location.search).get('mcl') === '1';
 }
 
+/** s41 tuning (temporary): `?ssv=` Sunset's cover, `?dkv=` Dusk's. */
+function tuneCover(name: string, dflt: number): number {
+  const v = Number.parseFloat(typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get(name) ?? ''));
+  return Number.isFinite(v) ? v : dflt;
+}
 function goldenCover(): number {
   const v = Number.parseFloat(typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('gcv') ?? ''));
   return Number.isFinite(v) ? v : 0.28;
@@ -43,8 +48,8 @@ export const CLOUD_WEATHER: Record<StopId, CloudWeather> = {
   // scattered fair-weather cumulus
   // s40 (the Golden render: a clear gold sky with a few lit puffs and one bank across the sun): 0.4 read as a lid; `?gcv=`
   golden: { cover: goldenCover(), opacity: 0.95, lean: 0 },
-  sunset: { cover: 0.5, opacity: 0.9, lean: 0 },
-  dusk: { cover: 0.36, opacity: 0.92, lean: 0 },
+  sunset: { cover: tuneCover('ssv', 0.5), opacity: 0.9, lean: 0 },
+  dusk: { cover: tuneCover('dkv', 0.36), opacity: 0.92, lean: 0 },
   // s37 (19c): the render's cloud is dense away from the glow and breaks toward the arch
   bluehour: { cover: 0.46, opacity: 0.88, lean: 0.14 },
   // the aurora rules: a few thin moonlit clouds

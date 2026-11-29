@@ -497,6 +497,12 @@ function instances(
   return { a0: new Float32Array(a0), a1: new Float32Array(a1), n: a0.length / 4 };
 }
 
+/** s41 tuning: Sunset's grass bases and cool shade (`?ssg=bases,cool`). */
+const SSG = (() => {
+  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('ssg') ?? '');
+  const v = q.split(',').map((x) => (x === '' ? Number.NaN : Number(x)));
+  return [Number.isFinite(v[0]) ? (v[0] as number) : 1, Number.isFinite(v[1]) ? (v[1] as number) : 1];
+})();
 export function createMeadow(plants: Plants, light: LightUniforms): Meadow {
   const amp = uniform(swayAmplitude(0));
   /** Sunset's gust (Task 16e): its strength 0..1 and its front, metres along the wind (three.js x, z) */
@@ -571,12 +577,20 @@ export function createMeadow(plants: Plants, light: LightUniforms): Meadow {
     .mul(light.keyStrength.mul(FILL_SHARE).add(0.3))
     .mul(fillUp)
     .mul(1 / Math.PI);
-  const skyIrr = light.ambSky.mul(light.skyFill.mul(HEMI_INTENSITY)).mul(1 / Math.PI);
+  const skyIrr = light.ambSky
+    .mul(light.skyFill.mul(HEMI_INTENSITY))
+    .mul(1 / Math.PI)
+    .mul(mix(vec3(1), vec3(0.75, 0.8, 1.4), light.sunsetLook.mul(SSG[1])));
 
   // colours (linear): tall coastal grass dry gold-green; the short meadow greener; flower heads by kind (reference
   // book §8: thrift pink; coast.py plant_mats yellow and white); every plant a little different
   const vary = rnd.mul(0.35).add(0.82);
-  const tall = mix(vec3(0.035, 0.04, 0.015), vec3(0.3, 0.28, 0.09), bend);
+  // s41 (finish plan §3 II; the Sunset render: lit tips over dark bases, cool shade; ours one orange-sepia wash): at
+  // Sunset the grass darkens faster toward its root and the sky's share of its light (the shade) is cooler. Sunset's
+  // weight (`?ssl=0` off); `?ssg=bases,cool` while tuning.
+  const ssk = light.sunsetLook;
+  const bendS = mix(bend, bend.mul(bend), ssk.mul(SSG[0]));
+  const tall = mix(vec3(0.035, 0.04, 0.015), vec3(0.3, 0.28, 0.09), bendS);
   const short = mix(vec3(0.03, 0.05, 0.016), vec3(0.14, 0.2, 0.055), bend);
   const stem = mix(vec3(0.03, 0.05, 0.02), vec3(0.08, 0.14, 0.04), bend);
   // poppies (M8.5 #4, owner: "fill the empty meadow with red flowers"): kind 6, a true red, not the thrift's pink

@@ -125,6 +125,10 @@ export interface HourPreset {
   dawnRose: number;
   /** 0..1: Sunrise's own look: warm streaked clouds, crisp far sea, backlit land (s40). hours.ts SUNRISE_LOOK. */
   sunrise: number;
+  /** 0..1: Sunset's own look: clouds lit pink-gold toward the sun, violet shade (s41). hours.ts SUNSET_LOOK. */
+  sunsetLook: number;
+  /** 0..1: Dusk's own look: dark violet clouds rimmed rose toward the set sun (s41). hours.ts DUSK_LOOK. */
+  duskLook: number;
   /** 0..1: Night's walls as dark brown banded rock, moss low at the water (s37, Task 20b). Night only (hours.ts NIGHT_WALLS). */
   nightWalls: number;
 }

@@ -36,6 +36,12 @@ import {
   WebGPURenderer,
 } from 'three/webgpu';
 import { GOLDEN_GRADE, type LightUniforms } from '../world/light';
+
+/** Sunset's share of Golden's grade (s41): `?ssgr=` while tuning; `?ssl=0` none. */
+const SUNSET_GRADE = (() => {
+  const v = Number.parseFloat(typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('ssgr') ?? ''));
+  return Number.isFinite(v) ? v : 0.8;
+})();
 import type { Mirror } from '../world/sea';
 import type { AaMode } from './aa';
 
@@ -273,7 +279,11 @@ export async function createPipeline(
         // gain saturation. Weighted by the hour (1 at Golden, fading through its rides); `?grade=` for the A/B.
         // in a branch on its weight (s35 close: computed on every pixel at every hour it cost ~0.5 ms at low elsewhere)
         {
-          const k = (light.grade as unknown as Node<'float'>).mul(GOLDEN_GRADE);
+          // s41 (finish plan §3 II; the Sunset render: dark violet bases under lit gold tips, where ours was one
+          // orange-sepia wash): Sunset takes a share of the same grade by its own weight (`?ssgr=` its share)
+          const k = (light.grade as unknown as Node<'float'>)
+            .mul(GOLDEN_GRADE)
+            .add((light.sunsetLook as unknown as Node<'float'>).mul(SUNSET_GRADE));
           const g0 = g;
           g = Fn(() => {
             const gv = vec3(g0).toVar();

@@ -142,6 +142,16 @@ export const DAWN_ROSE: Partial<Record<StopId, number>> = DAWN_CLOUDS_ON ? { fir
  */
 export const SUNRISE_ON = (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('srl')) !== '0';
 export const SUNRISE_LOOK: Partial<Record<StopId, number>> = SUNRISE_ON ? { sunrise: 1 } : {};
+/**
+ * Sunset's and Dusk's own looks (s41, finish plan §3 II/III; the renders). Sunset: cumulus lit pink to gold on the side
+ * turned to the sun, violet-mauve shade darker than the sky. Dusk: the clouds' cores a darker violet than the sky, the
+ * side turned to the set sun rimmed rose. Per-hour weights on the cards (and what else is listed at each); `?ssl=0`,
+ * `?dkl=0` the looks before (nothing built).
+ */
+export const SUNSET_ON = (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('ssl')) !== '0';
+export const SUNSET_LOOK: Partial<Record<StopId, number>> = SUNSET_ON ? { sunset: 1 } : {};
+export const DUSK_ON = (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('dkl')) !== '0';
+export const DUSK_LOOK: Partial<Record<StopId, number>> = DUSK_ON ? { dusk: 1 } : {};
 // s40 tuning (temporary): ?gfill= Golden's sky fill
 {
   const v = Number.parseFloat(typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('gfill') ?? ''));
@@ -304,6 +314,8 @@ function preset(id: StopId): HourPreset {
     dawnBank: DAWN_BANK[id] ?? 0,
     dawnRose: DAWN_ROSE[id] ?? 0,
     sunrise: SUNRISE_LOOK[id] ?? 0,
+    sunsetLook: SUNSET_LOOK[id] ?? 0,
+    duskLook: DUSK_LOOK[id] ?? 0,
     nightWalls: NIGHT_WALLS[id] ?? 0,
   };
 }
@@ -434,6 +446,8 @@ export function blendHours(a: HourPreset, b: HourPreset, w: number): HourPreset 
     dawnBank: lerp(a.dawnBank, b.dawnBank, w),
     dawnRose: lerp(a.dawnRose, b.dawnRose, w),
     sunrise: lerp(a.sunrise, b.sunrise, w),
+    sunsetLook: lerp(a.sunsetLook, b.sunsetLook, w),
+    duskLook: lerp(a.duskLook, b.duskLook, w),
     nightWalls: lerp(a.nightWalls, b.nightWalls, w),
   };
 }
