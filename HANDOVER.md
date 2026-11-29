@@ -435,7 +435,9 @@ no borrowed set pieces (no towers, piano, etc.).
   ~57 / ~58. Two new hour weights, `sunsetLook` and `duskLook` (`?ssl=0`, `?dkl=0`). Sunset: clouds as value contrast in
   their own hue, gold near the sun (`?ssc=`), a 0.8 share of Golden's grade (`?ssgr=0`), darker grass bases with a cool
   shade (`?ssg=0,0`). Dusk: violet cloud cores with a rose side toward the set sun (`?dkc=`; the owner rejected a similar
-  look in s35b: his call). Both: no more marbled card edges. **Sunset ~60, Dusk ~60: not 85.** What holds them is the
+  look in s35b: his call). Both: no more marbled card edges. Night pass: finer short blades (`?sb=16,0.05`), Sunset's
+  near blur tighter (`?nb=0.7,2.8`), Dusk's turf violet (`?dkt=0`). **Sunset ~62, Dusk ~61: not 85.** Sunset ~+1.0 ms at
+  low (mostly the grade, `?ssgr=0`): open. What holds them is the
   cards' resolution, the sun road (water, D48) and Dusk's glow (afterglow off, his); carry lists in the log.
 - **Next: s42 = IV · Blue hour; start the rides** per `docs/superpowers/plans/2026-11-29-phase3-finish.md`
   (§3, §4 mistakes not to repeat, §6 close). Phase 3 to finish in s42–s44 (s44 also takes every place's carry list;

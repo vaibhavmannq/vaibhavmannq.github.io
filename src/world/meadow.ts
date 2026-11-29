@@ -136,14 +136,21 @@ export function tallTuft(): Shape {
   return s;
 }
 
+const SHORT_BLADES = (() => {
+  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('sb') ?? '');
+  const v = q.split(',').map((x) => (x === '' ? Number.NaN : Number(x)));
+  return [Number.isFinite(v[0]) ? Math.round(v[0] as number) : 16, Number.isFinite(v[1]) ? (v[1] as number) : 0.032];
+})();
 /** The short meadow: a low, wide mat of single-triangle blades (scaled to 0.1–0.36 m). */
 export function shortTuft(): Shape {
   const s: Shape = { pos: [], bend: [], part: [] };
   const r = mulberry32(202);
-  for (let i = 0; i < 16; i++) {
+  // s41 (finish plan §3 II; Sunset's down view: at the lens each blade read as a flat triangle 10 cm wide): narrower
+  // blades (16 of them still: 26 thinner ones cost ~0.5 ms at Sunset on low). `?sb=count,width` (16, 0.05 before)
+  for (let i = 0; i < SHORT_BLADES[0]; i++) {
     const rr = 0.7 * Math.sqrt(r());
     const a = r() * 2 * Math.PI;
-    blade(s, r, Math.cos(a) * rr, Math.sin(a) * rr, 0.55 + 0.45 * r(), 0.05, 0.25 + 0.3 * r(), 0);
+    blade(s, r, Math.cos(a) * rr, Math.sin(a) * rr, 0.55 + 0.45 * r(), SHORT_BLADES[1], 0.25 + 0.3 * r(), 0);
   }
   return s;
 }

@@ -82,3 +82,35 @@ horizon bank) are the owner's water call (D48) or were turned off by him (the af
 
 ## Next
 s42 = IV · Blue hour and the start of the rides, per the plan. Queries go before the `#`.
+
+## After the close: the night pass (owner: "run all night, am going to sleep")
+Built on the pushed close (69b012b); each change judged at full size before it stayed.
+1. **The short meadow's blades** (meadow.ts `shortTuft`, every cove stop): the same 16 blades, 3.2 cm wide at the root
+   (5 cm before): at Sunset's lens each blade had read as a flat triangle 10 cm wide. 26 at 2.2 cm looked finest but
+   measured ~+0.5 ms at Sunset and Dusk (iso, alternating ×3); 20 at 2.5 cm was tried; 16 narrower reads nearly as fine
+   for no more triangles (`g2/cmpD.jpg`). `?sb=16,0.05` the old (the owner: check Golden with and without it).
+2. **Sunset's near-field blur** (pipeline.ts NEAR_BLUR): full under 0.5 m, gone by 1.6 m (0.7 / 2.8 before): the thrift
+   heads 1–2 m out had blurred into pink smudges (the render has no lens blur). `?nb=0.7,2.8` the s34 range.
+3. **Dusk's turf** (terrain.ts, by `duskLook`): after sunset the ground's colour fades and leans violet at its own
+   brightness, 0.6 of the way (`?dkt=0` the old): the olive-yellow beach patch of the left view and the olive slope of
+   the right view are gone.
+4. Tried and removed: a sun road at Sunset (facets tilted 3–6×) and Golden's darker water at Sunset (`?ssw=`): no visible
+   road from this camera (the sea is a thin strip under the sun's bloom); fine billows inside the cloud cards from the
+   cloud map (G read as sponge grain; R at 2–5 cycles changed nothing visible).
+
+**Speed after the night pass (low, laptop):** whole-night sweep old 03608b5 → new (`sweep2.log`): level everywhere within
+the laptop's ±1 ms but Sunset 12.5 → 13.8 (fps 55 → 51) and Before dawn 8.4 → 10.2 (nothing of ours there; s40 saw the same
+lucky low). Sunset isolated across builds (`iso2.sh`, alternating ×3, best of): old 13.3, new 14.3, new without the grade
+(`?ssgr=0`) 13.6. **Sunset is ~+1.0 ms at low, about two thirds of it the grade** (Golden pays the same grade). Kept: the
+grade is the biggest visible gain at Sunset. Open for the owner: `?ssgr=0` trades it back; the phone is not measured.
+
+Nine stops old/new at high after the night pass (`nine2/sheet.jpg`): the other hours unchanged at sheet size (the finer
+short blades are below what the sheet shows at Golden, First light, Sunrise).
+
+**Night-pass %:** Sunset ~62 (straight 68, left 53, right 65, up 64, down 58); Dusk ~61 (straight 66, left 52, right 61,
+up 65, down 62). Still not 85. The carry lists above stand, minus the two items fixed here (the thrift smudges at the
+lens; Dusk's olive beach patch). New on Sunset's list: the cloud cards need better source images, which the
+night's tries could not replace (shared by Golden, Dusk and Sunrise). Measured: the sources
+are 4K/8K equirect skies (`tools/world/cloud_cards.py`), ~11 px per degree at 4K, so a 20° cloud is ~230 px: the 256 px
+cells already hold all the detail the photos have; larger cells gain nothing. The lever is new sources: CC0 skies at
+16K or more, or high-resolution cloud photos, cut by the same tool.

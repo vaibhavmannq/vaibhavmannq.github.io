@@ -53,7 +53,9 @@ export const BLOOM_CAP = 3;
  * a photograph focused on the view is soft). Distance (m) where the blur is full and where it is gone, and its radius as a
  * share of the screen's height. `?nb=a,b,c` while tuning.
  */
-export const NEAR_BLUR = { full: 0.7, none: 2.8, radius: 0.015 };
+// s41 (finish plan §3 II; Sunset's right and down views: the thrift heads 1-2 m out blurred into pink smudges; the render
+// has no lens blur): the blur gone by 1.6 m, full only under 0.5 m. `?nb=0.7,2.8` the s34 range.
+export const NEAR_BLUR = { full: 0.5, none: 1.6, radius: 0.015 };
 /** Its gather's share of the scene's size (s34: half size cost the phone ~1.7 fps on II → III; it is a soft blur). */
 export const NEAR_BLUR_SCALE = 0.25;
 

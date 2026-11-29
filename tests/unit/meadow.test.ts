@@ -33,6 +33,7 @@ describe('the cove plants (plan M3 Task 1)', () => {
 
   it('keeps every shape cheap (triangles per plant)', () => {
     expect(tallTuft().pos.length / 9).toBeLessThanOrEqual(30);
+    // s41: the 16 blades narrower instead of more of them (26 cost ~0.5 ms at Sunset on low)
     expect(shortTuft().pos.length / 9).toBeLessThanOrEqual(16);
     // s16: 58, five-sided heads (the four-sided ones read as diamonds up close); s33: 67, four round heads of 15
     // s34: + a lower half per head (a dome on a stalk read as a mushroom cap): 87

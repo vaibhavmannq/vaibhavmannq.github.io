@@ -341,6 +341,12 @@ export function ringGeometry(q: Uint16Array, r: RingMeta, base: GridMeta): Buffe
   return g;
 }
 
+/** Dusk's turf toward the violet (s41): its share (0 none). `?dkt=`. */
+const DUSK_TURF = (() => {
+  const v = Number.parseFloat(typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('dkt') ?? ''));
+  return Number.isFinite(v) ? v : 0.6;
+})();
+
 export function createTerrain(
   heights: Uint16Array,
   ring: Uint16Array,
@@ -349,7 +355,7 @@ export function createTerrain(
   sky: Sky,
   cut?: { x: number; y: number; rx: number; ry: number },
   fresh?: FreshWater,
-  light?: Pick<LightUniforms, 'keyDir' | 'keyColor' | 'keyStrength' | 'moonStrength' | 'baked' | 'dawnRose' | 'sunrise'>,
+  light?: Pick<LightUniforms, 'keyDir' | 'keyColor' | 'keyStrength' | 'moonStrength' | 'baked' | 'dawnRose' | 'sunrise' | 'duskLook'>,
   /** the base grid already built (in slices, `baseGeometrySteps`); otherwise it is built here at once */
   baseGeo?: BufferGeometry,
   /** the ground's close-up detail (prep_ground.py: R rock, G grass, B sand); none: the colour map alone */
@@ -411,8 +417,17 @@ export function createTerrain(
   // fading with depth. The water's own shader is untouched (D48). Sunrise and its rides (HourPreset.sunrise).
   const bed = light ? light.sunrise.mul(smoothstep(-0.05, -0.7, z)).mul(0.85) : float(0);
   const bedDark = vec3(dot(ground, vec3(0.2126, 0.7152, 0.0722)).mul(0.4)).mul(vec3(0.85, 0.8, 1.0));
+  // s41 (finish plan §3 III; Dusk's left view: the beach turf an olive-yellow patch, garish against the violet): after
+  // sunset the colours fade and lean to the sky's violet; Dusk and its rides (HourPreset.duskLook), `?dkt=` its share
+  const dusked = light
+    ? mix(
+        ground,
+        vec3(dot(ground, vec3(0.2126, 0.7152, 0.0722))).mul(vec3(0.85, 0.75, 1.05)),
+        light.duskLook.mul(DUSK_TURF),
+      )
+    : ground;
   material.colorNode = mix(
-    mix(mix(ground, greyGround, moonlit.mul(0.62)), ground.mul(vec3(0.42, 0.45, 0.56)), wetBeach),
+    mix(mix(dusked, greyGround, moonlit.mul(0.62)), ground.mul(vec3(0.42, 0.45, 0.56)), wetBeach),
     bedDark,
     bed,
   );
