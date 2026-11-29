@@ -104,3 +104,4 @@ s40 = IX · Sunrise and I · Golden per the plan. The owner's A/B for this sessi
 The owner, away from the laptop, saw the shots as phone sheets (`.superpowers/w100/s39/phone/`). On First light's mist he
 chose "A new default": the thin mist (0.3) stays. The other calls (dawn clouds, cave look, vines, far stacks, pebbles,
 moving the cave down) are still open.
+Owner, from the phone sheets: the new looks (dawn skies, cave look and vines, far stacks, no pebbles) "look good on photos"; he will check them live when back. Moving the cave down is not decided.
