@@ -399,8 +399,12 @@ no borrowed set pieces (no towers, piano, etc.).
 - **s36 end:** Blue hour ~76 % (R273): glow in the arch, silhouettes (floor 0.4), near rocks with sparks, clouds by the
   hour, reshaped stacks; switches `?bglow=0 ?bh=0 ?bn=0 ?bcl=0 ?stacks=old`. Sweep level, cold rides 0 pipelines,
   world:test and vitest pass. Golden ~89, Sunset ~90, Dusk ~74.
-- **Next:** the phone on the final build (all four places); the owner's test of Dusk's and Blue hour's switches; then
-  Blue hour's leftovers (the box blocks under the arch, the glint dot on the arch's leg) and V · Night. Phase 3: Sunset and Golden done on looks (2 of 9 places), 0 of 17 formally closed.
+- **s36 after the pause (R274):** Blue hour's box blocks → boulders; Night begun with agents: paper lanterns, brown
+  walls and deeper blacks (`?nw= ?nb=`), reed clumps, stones, firefly discs (`?nr=0 ?ff=0 ?nrb=`, `?pl=old`); the wide
+  falls rejected (`?nf=1`). Night ~54 → ~65 %. Speed level; world:test, vitest pass.
+- **Next:** the phone (all five places, after a cool-down with the tab blank); IV → V's resolution dip at low (R274);
+  the owner's test of Dusk's, Blue hour's and Night's switches; Night's next round (the falls' skirt again, the corona's
+  cut top, the water: the owner's), then VI · Midnight. Phase 3: Sunset and Golden done on looks (2 of 9 places), 0 of 17 formally closed.
   - Still open from before: mid at Dusk/Sunrise and the mid rides on this laptop; the headland pack fetched at every
     start; `horizon.spec.ts` (pre-existing); the Firefox smoke timing.
   - First visits: measure with `QUIET_COLD=1` (`.superpowers/quiet-browser.mjs`; a second Chrome with no shader disk

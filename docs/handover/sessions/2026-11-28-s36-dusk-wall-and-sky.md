@@ -64,3 +64,8 @@ Dusk: straight 76, left 70, right 70, up 68, down 72 → **~71 %** (from ~68). W
 - Next: judge the shots, merge the good ones (expect conflicts in hours.ts/types.ts/light.ts/arch.ts: keep both sides),
   build and shoot nf-falls, Night five views low/high, nine stops (the shared rock shader changed: D47), sweep, cold
   rides IV → V → VI, world:test, vitest, the phone (cool, tab blank), ledger R274, push.
+
+## Resumed 2026-11-29 (R274)
+Judged and merged the paused branches: Blue hour's boulders; Night's lanterns, walls/blacks, reeds/stones/fireflies;
+the falls rejected (off by default). Night ~65 %. Sweep level, cold rides as the old build except IV → V's resolution
+dip (carried), world:test and vitest pass. Pushed.
