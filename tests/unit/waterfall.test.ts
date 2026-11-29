@@ -6,6 +6,8 @@ import {
   FALLS_AZ,
   type FallsKind,
   fallsLayout,
+  NF_SKIRT_PUFFS,
+  NF_STUMP,
   nightFalls,
   SHOULDER,
   wallHeight,
@@ -183,7 +185,7 @@ describe('`?nf`: the wide plunge, its skirt, rings and mist band (s37 Task 20d; 
     expect(today.wide).toBe(false);
     expect(fallsLayout('shoulder', true).wide).toBe(false);
     expect(fallsLayout('old', true)).toEqual(fallsLayout('old', false));
-    expect(today.band).toEqual([]);
+    expect(today.puffs).toEqual([]);
     expect(bowlPrisms([], 'old', true)).toEqual(bowlPrisms([], 'old', false));
   });
 
@@ -227,54 +229,74 @@ describe('`?nf`: the wide plunge, its skirt, rings and mist band (s37 Task 20d; 
     expect(hidden).toBe(0);
   });
 
-  it('wears a skirt ~3x its foot across and ~25 % of the drop tall, in front of the wall', () => {
-    const sk = f.skirt;
-    const arc = sk?.arc;
-    expect(arc?.base.length).toBe(SKIRT_SEGMENTS + 1);
-    expect(arc?.top.length).toBe(SKIRT_SEGMENTS + 1);
-    const across = (arc?.base.at(-1)?.[0] ?? 0) - (arc?.base[0]?.[0] ?? 0);
+  const skirt = f.puffs.filter((p) => p.cls === 2);
+  const band = f.puffs.filter((p) => p.cls === 3);
+  const inside = (x: number, y: number) => {
+    const az = (Math.atan2(x - BOWL.x, y - BOWL.y) * 180) / Math.PI;
+    return { az, d: wallRadius(az) - Math.hypot(x - BOWL.x, y - BOWL.y) };
+  };
+
+  it('wears a skirt of soft puffs, not a curtain: ~3x its foot across, most low, reaching ~25 % of the drop', () => {
+    expect(f.skirt).toBeNull(); // round 2: the curtain read as a flat diamond of light on the water
+    expect(skirt.length).toBe(NF_SKIRT_PUFFS);
     const foot = span(spans('plunge', 0.98, true));
-    expect(across / foot).toBeGreaterThan(2.7);
-    expect(across / foot).toBeLessThan(3.3);
-    expect((sk?.h ?? 0) / rim).toBeGreaterThan(0.22);
-    expect((sk?.h ?? 0) / rim).toBeLessThan(0.28);
+    const xs = skirt.map((p) => p.x);
+    const across = Math.max(...xs) - Math.min(...xs) + 2 * 5; // plus a puff's half-width each side
+    expect(across / foot).toBeGreaterThan(2.4);
+    expect(across / foot).toBeLessThan(3.4);
+    const zs = skirt.map((p) => p.z).sort((a, b) => a - b);
+    expect(zs[Math.floor(zs.length / 2)] ?? 99).toBeLessThan(0.1 * rim); // brightest at the base: most puffs low
+    expect(Math.max(...zs) + 5 * 0.72 + 1.8).toBeGreaterThan(0.18 * rim); // the middle ones up to ~a quarter
+    expect(Math.max(...zs) + 5 * 0.72 + 1.8).toBeLessThan(0.32 * rim);
     const footY = Math.max(...f.strands.map((s) => s.rows.at(-1)?.y ?? 0));
-    for (const [x, y] of arc?.base ?? []) {
-      const az = (Math.atan2(x - BOWL.x, y - BOWL.y) * 180) / Math.PI;
-      expect(Math.hypot(x - BOWL.x, y - BOWL.y)).toBeLessThan(wallRadius(az) - 0.9); // off the wall's face
-      expect(y).toBeLessThan(footY); // on the lagoon's side of the foot
+    for (const p of skirt) {
+      expect(inside(p.x, p.y).d).toBeGreaterThan(1.4); // off the wall's face
+      expect(p.y).toBeLessThan(footY); // on the lagoon's side of the foot
     }
   });
 
-  it('spreads rings on the water from the foot, and lays a low band of mist along the walls foot', () => {
+  it('has no drum or stump standing out of the water under the skirt (round 2: black blobs at the foot)', () => {
+    const xs = skirt.map((p) => p.x);
+    const [lo, hi] = [Math.min(...xs), Math.max(...xs)];
+    for (const p of bowlPrisms([], 'plunge', true)) {
+      const top = Math.max(p.z, p.z + p.dz * p.length);
+      const tx = p.x + p.dx * p.length;
+      const ty = p.y + p.dy * p.length;
+      const { az, d } = inside(tx, ty);
+      const where = `${p.kind} at ${tx.toFixed(1)}, ${ty.toFixed(1)}, top ${top.toFixed(2)}`;
+      // the talus's drums across the skirt's width, and the alcove's three front rows (its stumps)
+      if (p.kind === 2 && tx > lo && tx < hi && Math.abs(az) < 45) expect(top, where).toBeLessThan(0);
+      if (p.kind === 0 && Math.abs(az) < NF_STUMP && d > -1.85) expect(top, where).toBeLessThan(0);
+    }
+  });
+
+  it('spreads rings on the water from the foot, and lays low mist puffs past the talus round the walls foot', () => {
     expect(f.rings).toBeGreaterThan(2);
     expect(f.rings * f.pool.r).toBeLessThan(30);
-    expect(f.band.length).toBe(2);
-    for (const strip of f.band) {
-      expect(strip.h).toBeLessThanOrEqual(4);
-      expect(strip.pts.length).toBeGreaterThan(150); // round the bowl but the falls
-      for (const p of strip.pts) {
-        const az = (Math.atan2(p.x - BOWL.x, p.y - BOWL.y) * 180) / Math.PI;
-        const d = wallRadius(az) - Math.hypot(p.x - BOWL.x, p.y - BOWL.y);
-        expect(d).toBeGreaterThan(2);
-        expect(d).toBeLessThan(7);
-        expect(Math.abs(az)).toBeGreaterThan(15); // not over the falls: the skirt is there
-      }
+    expect(band.length).toBeGreaterThan(50);
+    for (const p of band) {
+      const { az, d } = inside(p.x, p.y);
+      expect(d).toBeGreaterThan(7.5); // past the talus: no drum in front of it
+      expect(d).toBeLessThan(11);
+      expect(p.z + 6.5 * 0.24 * 0.95 + 0.25).toBeLessThan(2.7); // low (its top): never a standing sheet
+      expect(Math.abs(az)).toBeGreaterThan(15); // the skirt is over the falls
     }
   });
 
-  it('stays one mesh under 9 k triangles, with the band and the rings in it', () => {
+  it('stays one mesh under 9 k triangles, every puff a sprite of the spray kind', () => {
     const g = fallsGeometry(f);
     const info = g.getAttribute('info');
     const count = [0, 0, 0, 0];
     for (let i = 0; i < info.count; i++) count[info.getX(i)] = (count[info.getX(i)] ?? 0) + 1;
-    const band = f.band.reduce((n, s) => n + 2 * s.pts.length, 0);
     expect(count).toEqual([
       f.strands.length * (SHEET_ROWS + 1) * (SHEET_COLS + 1),
       1 + 5 * FOAM_SEGMENTS,
-      SPRAY_COUNT * 4,
-      (SKIRT_RINGS + 1) * (SKIRT_SEGMENTS + 1) + band,
+      (SPRAY_COUNT + f.puffs.length) * 4,
+      0,
     ]);
+    const cls = new Set<number>();
+    for (let i = 0; i < info.count; i++) if (info.getX(i) === 2) cls.add(Math.floor(info.getY(i)));
+    expect([...cls].sort()).toEqual([0, 1, 2, 3]);
     expect((g.index?.count ?? 0) / 3).toBeLessThan(9000);
   });
 
