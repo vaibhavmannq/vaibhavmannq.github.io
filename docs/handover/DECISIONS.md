@@ -433,3 +433,9 @@ inline; ratings at full 1920 × 1080 against the render, flaws first (R275).
 on :4181: "i like the reflection and new walls". The layered stone walls (`wallShell.ts`) stay the default; the aurora's
 reflection in the lagoon stays (the `?lr=0` switch, which he saw no change from, most likely because the query sat after
 the `#`, is not needed: the lagoon item of the finish plan §3 Night 6 is closed as is). Ledger R276.
+
+**D65 · 2026-11-29 · (owner, end of s38) Midnight: the new look kept.** After opening `/#midnight` on :4181: "a lot better
+than old". The massif, the softer carried-out deck, the moor, the thinned tree and the clear sky stay the defaults; the
+open calls in the s38 log (D48 deck, colour, sky) are answered by this. The switches (`?mpk=old ?deck=old ?mh=0 ?mt=0
+?mcl=1`) stay until Phase 4 tidies switches. Praise is not the bar (finish plan §4.2): Midnight stays ~64 % with its
+carry list (R277).

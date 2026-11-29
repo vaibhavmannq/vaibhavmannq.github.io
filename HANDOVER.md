@@ -418,7 +418,7 @@ no borrowed set pieces (no towers, piano, etc.).
   are one massif with a dominant soft peak by the moon (`?mpk=old`); the deck softer and carried out west/south on a
   graded grid (`?deck=old`); the near layer a moor: heather clumps, a grass bank low left, thrift on a dark knoll
   (`?mh=0`); the lone tree thinned by clumps (`?mt=0`); no cloud cards at Midnight (`?mcl=1`). **Midnight ~64 % (audit
-  ~45), not 85**: carry list in the log.
+  ~45), not 85**: carry list in the log. Owner (D65): "a lot better than old"; the new defaults kept.
 - **Next: s39 = VII · Before dawn and VIII · First light** per `docs/superpowers/plans/2026-11-29-phase3-finish.md`
   (§3, §4 mistakes not to repeat, §6 close). Phase 3 to finish in s39–s44 (s44 also takes Night's and Midnight's carry
   lists).
