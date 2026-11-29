@@ -87,7 +87,8 @@ const BASALT: [number, number, number] = [0.2, 0.19, 0.205];
 /** The aurora's light on rock at Night, linear (tuned against owner aurora 1, 6 and the brief's "walls take its green"). */
 const AURORA_GREEN: [number, number, number] = [0.003, 0.016, 0.01];
 const LICHEN: [number, number, number] = [0.26, 0.2, 0.08];
-const MOSS: [number, number, number] = [0.09, 0.15, 0.03];
+// s40 (the Sunrise render: dark olive moss on brown rock; ours read lime under a low sun): darker, less saturated
+const MOSS: [number, number, number] = [0.07, 0.1, 0.035];
 /** The key light's parts the rock's rim reads (light.ts LightUniforms). */
 export interface RimKey {
   keyDir: Node<'vec3'>;

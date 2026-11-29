@@ -60,6 +60,13 @@ const GLOW = [1.6, 0.25, 0.18] as const;
 
 /** The sun's aureole: core, skirt, wide strengths (s33, R241). */
 const AUR = [2, 0.6, 0.12] as const;
+/** Golden's sun (s40; the Golden render: a blown-out white sun with a wide hot bloom): a larger core and skirt on top of
+ * the aureole, Golden only (HourPreset.grade). `?gsun=core,skirt` (`?gsun=0,0` the sun before). */
+const GSUN = (() => {
+  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('gsun') ?? '');
+  const [a, b] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
+  return [Number.isFinite(a) ? (a as number) : 6, Number.isFinite(b) ? (b as number) : 1.2] as const;
+})();
 
 /**
  * The violet high sky (Task 16h): strength, brightness kept (× the sky's own), from and to which height (dir.y) it
@@ -140,6 +147,17 @@ const BGLOW_ROSE = vec3(1.0, 0.6, 0.78).div(0.2126 * 1.0 + 0.7152 * 0.6 + 0.0722
 /** Before dawn's pale lobe toward the coming sun (s39), unit brightness. */
 const DAWN_WHITE = vec3(0.95, 0.92, 1.0).div(0.2126 * 0.95 + 0.7152 * 0.92 + 0.0722 * 1.0);
 /** Before dawn's low bank on the dome (s39; the render's ~#2c3170), unit brightness, linear light. */
+/** Sunrise's sky (s40; the Sunrise render): peach low toward the sun, rose through the middle, mauve overhead. Unit
+ * brightness, linear light. `?srs=peach,rose,mauve,lift` while tuning (each 0..1 how far toward the hue). */
+const SR_PEACH = vec3(1.0, 0.62, 0.45).div(0.2126 * 1.0 + 0.7152 * 0.62 + 0.0722 * 0.45);
+const SR_ROSE = vec3(0.95, 0.5, 0.58).div(0.2126 * 0.95 + 0.7152 * 0.5 + 0.0722 * 0.58);
+const SR_MAUVE = vec3(0.55, 0.38, 0.66).div(0.2126 * 0.55 + 0.7152 * 0.38 + 0.0722 * 0.66);
+const SRS = (() => {
+  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('srs') ?? '');
+  const [a, b, c, d] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
+  const f = (v: number | undefined, dflt: number) => (Number.isFinite(v) ? (v as number) : dflt);
+  return [f(a, 0.6), f(b, 0.55), f(c, 0.5), f(d, 0.15)] as const;
+})();
 const DAWN_BAND_HUE = vec3(0.05, 0.055, 0.11).div(0.2126 * 0.05 + 0.7152 * 0.055 + 0.0722 * 0.11);
 /** Violet at unit brightness, linear light (the render's overhead: ~#6a4a9a). */
 const VIOLET_HUE = vec3(0.141, 0.069, 0.325).div(0.2126 * 0.141 + 0.7152 * 0.069 + 0.0722 * 0.325);
@@ -150,7 +168,7 @@ const VIOLET_HUE = vec3(0.141, 0.069, 0.325).div(0.2126 * 0.141 + 0.7152 * 0.069
  */
 const RAYS: number[] = [2, 0.11, 0.25, 0.65, 0.004];
 /** Golden's share of the rays' strength, and how much higher they reach there (`?rg=a,b` while tuning, s34). */
-const RAYS_GOLDEN: number[] = [0.8, 0];
+const RAYS_GOLDEN: number[] = [1.15, 0.8]; // s40: [0.8, 0] read faint against the render's fan
 {
   const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('rays') ?? '');
   q.split(',').forEach((v, i) => {
@@ -325,6 +343,28 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
     });
     return out;
   });
+  // s40 (finish plan §3 IX; the Sunrise render): the sky pink-peach, warmest low toward the sun, mauve overhead; ours a
+  // pale grey lilac. Hue only, at the pixel's own brightness (a little darker overhead, lifted low toward the sun); on
+  // the dome's own pixels (§4.6), the mirror reflects it. Sunrise and its rides (HourPreset.sunrise, `?srl=0` off).
+  const sunriseSkyFn = Fn(([c, dir]: [V3, V3]) => {
+    const out = vec3(0).toVar();
+    out.assign(c);
+    If(u.sunrise.greaterThan(0.001), () => {
+      const k = u.sunrise;
+      const lc = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      const flat = normalize(vec3(dir.x, 0, dir.z).add(vec3(0.0001, 0, 0)));
+      const toward = smoothstep(-0.2, 0.9, dot(flat, sunFlat));
+      const y = dir.y.max(0);
+      const low = smoothstep(0.35, 0.0, y);
+      const high = smoothstep(0.12, 0.6, y);
+      const lowHue = mix(SR_ROSE, SR_PEACH, toward);
+      const hue = mix(mix(SR_ROSE, lowHue, low), SR_MAUVE, high);
+      const amt = mix(mix(float(SRS[1]), mix(float(SRS[1]), float(SRS[0]), toward), low), float(SRS[2]), high).mul(k);
+      const gain = float(1).add(low.mul(toward).mul(SRS[3])).sub(high.mul(0.12)).mul(k).add(float(1).sub(k));
+      out.assign(mix(c, hue.mul(lc), amt).mul(gain));
+    });
+    return out;
+  });
   // s36 (Task 18e, "the sky's vertical streaks"): the photos are 8-bit JPEGs, and along the compass the clear sky
   // changes so slowly that it climbs one level per ~8 texels, a staircase whose steps the decode's curve sharpens into
   // vertical lines (worst in Dusk's pale low sky; measured in dusk-clear.jpg: a sawtooth of period 8). The dome's
@@ -355,7 +395,7 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
     // cards tint toward the glow by their own branch, 19c). The mirror reflects the dome, so the water keeps it.
     if (row === undefined) {
       const v = violetFn(glowed, dir) as unknown as V3;
-      return smooth ? (dawnBandFn(archGlow(v, dir, 1), dir) as unknown as V3) : v;
+      return smooth ? (sunriseSkyFn(dawnBandFn(archGlow(v, dir, 1), dir), dir) as unknown as V3) : v;
     }
     // the haze too at Before dawn (s39): the far sea fades into the bank's dark, not a pale line under it
     return dawnBandFn(archGlow(glowed, dir, BGLOW[4]), dir) as unknown as V3;
@@ -393,6 +433,17 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
     .mul(low)
     .mul(smoothstep(-0.04, 0.01, dir.y));
   col = col.add(u.keyColor.mul(aureole));
+  if (GSUN[0] > 0 || GSUN[1] > 0) {
+    const gs = cosSun
+      .pow(9000)
+      .mul(GSUN[0])
+      .add(cosSun.pow(700).mul(GSUN[1]))
+      .mul(u.grade)
+      .mul(isSun)
+      .mul(u.road)
+      .mul(smoothstep(-0.02, 0.01, dir.y));
+    col = col.add(mix(u.keyColor, vec3(1, 0.95, 0.85), 0.6).mul(gs));
+  }
 
   // Crepuscular rays (Task 16g, s34; reference book §light): a low sun behind cloud past the horizon throws a fan of
   // light and shadow beams across the hazy sky, radiating from the sun, strongest 3-30° from it, gone by ~60°. Each beam

@@ -349,7 +349,7 @@ export function createTerrain(
   sky: Sky,
   cut?: { x: number; y: number; rx: number; ry: number },
   fresh?: FreshWater,
-  light?: Pick<LightUniforms, 'keyDir' | 'keyColor' | 'keyStrength' | 'moonStrength' | 'baked' | 'dawnRose'>,
+  light?: Pick<LightUniforms, 'keyDir' | 'keyColor' | 'keyStrength' | 'moonStrength' | 'baked' | 'dawnRose' | 'sunrise'>,
   /** the base grid already built (in slices, `baseGeometrySteps`); otherwise it is built here at once */
   baseGeo?: BufferGeometry,
   /** the ground's close-up detail (prep_ground.py: R rock, G grass, B sand); none: the colour map alone */
@@ -406,7 +406,16 @@ export function createTerrain(
   // hours the turf greys toward a cool blue, keeping a third of its own green (Midnight's hills read as daylight turf).
   const moonlit = light ? smoothstep(0.0, 4.0, light.moonStrength) : float(0);
   const greyGround = vec3(dot(ground, vec3(0.2126, 0.7152, 0.0722))).mul(vec3(0.8, 0.92, 1.25));
-  material.colorNode = mix(mix(ground, greyGround, moonlit.mul(0.62)), ground.mul(vec3(0.42, 0.45, 0.56)), wetBeach);
+  // s40 (the Sunrise render: the bay under the eye dark, deep water mirroring the sky; ours showed the sand's pale bed and
+  // its dark flecks through the shallows from 35 m up): at Sunrise the bed under water goes dark and even, its detail
+  // fading with depth. The water's own shader is untouched (D48). Sunrise and its rides (HourPreset.sunrise).
+  const bed = light ? light.sunrise.mul(smoothstep(-0.05, -0.7, z)).mul(0.85) : float(0);
+  const bedDark = vec3(dot(ground, vec3(0.2126, 0.7152, 0.0722)).mul(0.4)).mul(vec3(0.85, 0.8, 1.0));
+  material.colorNode = mix(
+    mix(mix(ground, greyGround, moonlit.mul(0.62)), ground.mul(vec3(0.42, 0.45, 0.56)), wetBeach),
+    bedDark,
+    bed,
+  );
   // Wet sand near the waterline mirrors the sky, only near the camera (s02: far sheen drew white lines on every shore).
   const wet = smoothstep(0.42, 0.31, z).mul(smoothstep(-0.4, 0.0, z));
   const v = normalize(cameraPosition.sub(positionWorld));

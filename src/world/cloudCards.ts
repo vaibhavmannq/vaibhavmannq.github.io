@@ -143,6 +143,34 @@ const ROSE_UNIT = vec3(1.0, 0.6, 0.78).div(0.2126 * 1.0 + 0.7152 * 0.6 + 0.0722 
 const INDIGO_UNIT = vec3(0.04, 0.045, 0.14).div(0.2126 * 0.04 + 0.7152 * 0.045 + 0.0722 * 0.14);
 const DAWN_ROSE_UNIT = vec3(0.75, 0.33, 0.36).div(0.2126 * 0.75 + 0.7152 * 0.33 + 0.0722 * 0.36);
 const SILVER_UNIT = vec3(0.79, 0.81, 0.9).div(0.2126 * 0.79 + 0.7152 * 0.81 + 0.0722 * 0.9);
+/** Sunrise's clouds (s40; the Sunrise render): lit side peach-cream, warmest toward the sun; shade mauve, darker than the
+ * sky. Unit brightness, linear light. `?src=lift,shade,flat` while tuning. */
+const SR_CREAM = vec3(1.0, 0.78, 0.62).div(0.2126 * 1.0 + 0.7152 * 0.78 + 0.0722 * 0.62);
+const SR_PINK = vec3(0.98, 0.56, 0.62).div(0.2126 * 0.98 + 0.7152 * 0.56 + 0.0722 * 0.62);
+const SR_SHADE = vec3(0.5, 0.32, 0.5).div(0.2126 * 0.42 + 0.7152 * 0.28 + 0.0722 * 0.5);
+export const SR_CLOUD = (() => {
+  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('src') ?? '');
+  const [a, b, c] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
+  const f = (v: number | undefined, dflt: number) => (Number.isFinite(v) ? (v as number) : dflt);
+  return { lift: f(a, 1.45), shade: f(b, 0.72), flat: f(c, 0.5) };
+})();
+/** Golden's clouds (s40; the Golden render: puffs lit gold-white, brighter than the gold sky, shaded violet-grey; ours
+ * read as muddy brown lumps). `?gcl=lift,shade,amount` (`?gcl=0,0,0` the look before). */
+const GD_LIT = vec3(1.0, 0.9, 0.76).div(0.2126 * 1.0 + 0.7152 * 0.86 + 0.0722 * 0.66);
+const GD_BANK = vec3(0.3, 0.25, 0.36).div(0.2126 * 0.3 + 0.7152 * 0.2 + 0.0722 * 0.4);
+const GD_SHADE = vec3(0.46, 0.36, 0.48).div(0.2126 * 0.42 + 0.7152 * 0.3 + 0.0722 * 0.48);
+/** Golden's sun bank's height on its card (s35: 0.32, a sliver; s40: the render's bank is a mass ~5° tall). */
+const GD_BANK_H = Number.isFinite(GD_CLOUD_Q()[3]) ? (GD_CLOUD_Q()[3] as number) : 0.5;
+function GD_CLOUD_Q(): number[] {
+  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('gcl') ?? '');
+  return q.split(',').map((v) => (v === '' ? Number.NaN : Number(v))).map((v) => (Number.isFinite(v) ? v : Number.NaN));
+}
+export const GD_CLOUD = (() => {
+  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('gcl') ?? '');
+  const [a, b, c] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
+  const f = (v: number | undefined, dflt: number) => (Number.isFinite(v) ? (v as number) : dflt);
+  return { lift: f(a, 1.25), shade: f(b, 0.72), amount: f(c, 0.85) };
+})();
 /** `?dcl=0`: Before dawn's and First light's clouds as before (s39; no branch built). */
 const DAWN_ON = (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('dcl')) !== '0';
 
@@ -549,8 +577,49 @@ export function createCloudCards(
     });
     return out;
   });
+  // Sunrise's clouds by the hour (s40; the Sunrise render): stratocumulus lit from below by a low sun, pink-peach on the
+  // side turned to it and on the thin base, mauve cores darker than the sky. Ratios on the card's own light (19c's rule).
+  const sunriseBodyFn = Fn(([c, d, wr, base, g, skyL]: [V3, V3, F, F, F, F]) => {
+    const out = vec3(0).toVar();
+    out.assign(c);
+    If(u.sunrise.greaterThan(0.001), () => {
+      const k = u.sunrise;
+      const l = lum(out);
+      const toward = smoothstep(-0.3, 0.95, dot(normalize(vec3(d.x, 0, d.z)), sunFlat));
+      const lit = smoothstep(0.15, 0.65, wr.mul(0.6).add(g.mul(0.6))).max(base.mul(0.9));
+      const litHue = mix(SR_PINK, SR_CREAM, toward);
+      // lit parts brighter than the sky behind them, shaded cores darker (the render's contrast)
+      const litC = litHue.mul(l.mul(SR_CLOUD.lift).max(skyL.mul(float(1.05).add(toward.mul(0.35)))));
+      const shadeC = SR_SHADE.mul(l.mul(SR_CLOUD.shade).min(skyL.mul(0.78)));
+      out.assign(mix(out, mix(shadeC, litC, lit), k));
+    });
+    return out;
+  });
+  // Golden's clouds (s40; the Golden render): the lit side gold-white and brighter than the sky behind it, the shade a
+  // violet-grey darker than it; the sun bank keeps its own violet. Golden's weight (HourPreset.grade), its own branch.
+  const goldenBodyFn = Fn(([c, d, wr, base, g, skyL, sb]: [V3, V3, F, F, F, F, F]) => {
+    const out = vec3(0).toVar();
+    out.assign(c);
+    If(u.grade.greaterThan(0.001), () => {
+      const k = u.grade.mul(GD_CLOUD.amount).mul(float(1).sub(sb));
+      const l = lum(out);
+      // the sun bank (and the low clouds the violet reaches) a muted dark violet, not a saturated purple
+      out.assign(mix(out, GD_BANK.mul(l.mul(0.8)), u.grade.mul(GD_CLOUD.amount).mul(sb.max(smoothstep(0.14, 0.03, d.y).mul(0.85)))));
+      const toward = smoothstep(0.3, 0.97, dot(d, key));
+      // high clouds are seen from beneath, where a sun on the horizon lights their bases gold (not slate lumps)
+      const lit = smoothstep(0.3, 0.75, wr.mul(0.75).add(g.mul(0.3)))
+        .max(base.mul(0.6))
+        .max(smoothstep(0.12, 0.45, d.y).mul(g.mul(0.4).add(0.45)));
+      const litC = GD_LIT.mul(l.mul(GD_CLOUD.lift).max(skyL.mul(float(1.0).add(toward.mul(0.5)))));
+      const shadeC = GD_SHADE.mul(l.mul(GD_CLOUD.shade).min(skyL.mul(0.8)));
+      out.assign(mix(out, mix(shadeC, litC, lit), k));
+    });
+    return out;
+  });
   const tinted = bclOn ? (blueBodyFn(body, dir, wrap, cloudBase) as unknown as V3) : body;
-  const col = mix(DAWN_ON ? (dawnBodyFn(tinted, dir, wrap, cloudBase) as unknown as V3) : tinted, sky, info.z);
+  const dawned = DAWN_ON ? (dawnBodyFn(tinted, dir, wrap, cloudBase) as unknown as V3) : tinted;
+  const golded = GD_CLOUD.amount > 0 ? (goldenBodyFn(dawned, dir, wrap, cloudBase, g, lum(sky), isSunBank) as unknown as V3) : dawned;
+  const col = mix(sunriseBodyFn(golded, dir, wrap, cloudBase, g, lum(sky)) as unknown as V3, sky, info.z);
   material.colorNode = col;
   const blueA = bclOn ? (blueAlphaFn(a, dir) as unknown as F) : a;
   material.opacityNode = (DAWN_ON ? (dawnAlphaFn(blueA, dir) as unknown as F) : blueA)
@@ -652,9 +721,11 @@ export function createCloudCards(
         const z = pos[i * 3 + 2] as number;
         const d = Math.sqrt(dist2[i] as number);
         const k = d > DRAW_MAX ? DRAW_MAX / d : 1;
-        const worldW = b.size * grow * k;
+        const worldW = b.size * grow * k * (b.bank || b.sunBank ? 1 : 1 + 0.35 * u.sunrise.value);
         // far banks are seen nearly edge-on: flattened to a quarter, as distance flattens real clouds
-        const worldH = ((worldW * card.h) / Math.max(card.w, 1e-3)) * (b.bank ? 0.28 : b.sunBank ? 0.32 : 1);
+        // Sunrise's stratocumulus (s40): the field cards flattened into streaks, wider
+        const srFlat = b.bank || b.sunBank ? 1 : 1 + (SR_CLOUD.flat - 1) * u.sunrise.value;
+        const worldH = ((worldW * card.h) / Math.max(card.w, 1e-3)) * (b.bank ? 0.28 : b.sunBank ? GD_BANK_H : srFlat);
         const cr = crops[b.card % meta.cards.length];
         const [u0, u1, v0, v1] = cr ?? [0, 1, 0, 1];
         // as drawn: mirrored ones flipped

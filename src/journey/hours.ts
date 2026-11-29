@@ -53,7 +53,9 @@ export const SHADOW_FLOOR: Record<StopId, RGB> = {
  * the sky they stand against.
  */
 export const SKY_FILL: Record<StopId, number> = {
-  golden: 1,
+  // s40 (finish plan §3 I: the right view nearly black; the sky's light, not the floor, D59): the bright gold dome lights
+  // the shaded beach and grass under the cliff; the silhouettes against the sun keep their dark. `?gfill=1` before.
+  golden: 1.8,
   sunset: 1,
   // s35b, Task 18c (the Dusk render: the headlands near-black against the glow): 1 and 0.6 tried (`?df=1,0.4`); it
   // darkens toward the blacks the owner rules on (D56, D59), so s22's 2 stays until he judges the shots
@@ -63,7 +65,10 @@ export const SKY_FILL: Record<StopId, number> = {
   midnight: 1,
   beforedawn: 1,
   firstlight: 1,
-  sunrise: 1,
+  // s40 (the Sunrise render: the sun low on the right, the headlands backlit, dark with form): less of the dome's light
+  // on the land (light, not the floor: D59's floor is untouched); `?srl=0` the look before
+  sunrise:
+    (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('srl')) === '0' ? 1 : 0.35,
 };
 
 /**
@@ -77,6 +82,8 @@ export const SKY_FILL: Record<StopId, number> = {
  */
 // s35b, Task 18c: 0.4 tried (the arch darker); held at 0.5 until the owner judges it (`?df=,0.4`)
 export const FOG_TRIM: Partial<Record<StopId, number>> = { dusk: 0.5 };
+// s40 (finish plan §3 IX; the Sunrise render: the arch and stacks crisp and dark on a clear far sea): Sunrise's fog at 0.4
+if (new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('srl') !== '0') FOG_TRIM.sunrise = 0.4;
 
 /**
  * Long slow ripples on the mirror (s35b, Task 18f; owner: "yes for ripples"; the Dusk render: rings of ripple that
@@ -128,6 +135,25 @@ if (BLUE_CLOUD_LOOK.strength === 0) BLUE_CLOUDS.bluehour = 0;
 const DAWN_CLOUDS_ON = (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('dcl')) !== '0';
 export const DAWN_BANK: Partial<Record<StopId, number>> = DAWN_CLOUDS_ON ? { beforedawn: 1 } : {};
 export const DAWN_ROSE: Partial<Record<StopId, number>> = DAWN_CLOUDS_ON ? { firstlight: 1 } : {};
+/**
+ * Sunrise's own look (s40, finish plan §3 IX; the Sunrise render: pink-peach streaked stratocumulus lit from below, a
+ * crisp far sea, the land backlit by a sun low on the right). A per-hour weight on the cards, the sky and the land; Sunrise
+ * and its rides. `?srl=0` the look before (nothing built).
+ */
+export const SUNRISE_ON = (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('srl')) !== '0';
+export const SUNRISE_LOOK: Partial<Record<StopId, number>> = SUNRISE_ON ? { sunrise: 1 } : {};
+// s40 tuning (temporary): ?gfill= Golden's sky fill
+{
+  const v = Number.parseFloat(typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('gfill') ?? ''));
+  if (Number.isFinite(v)) SKY_FILL.golden = v;
+}
+// s40 tuning (temporary): ?srt=fogTrim,skyFill,mist for Sunrise
+{
+  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('srt') ?? '');
+  const [f, k] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
+  if (Number.isFinite(f)) FOG_TRIM.sunrise = f as number;
+  if (Number.isFinite(k)) SKY_FILL.sunrise = k as number;
+}
 // s35b Task 18 tuning (temporary): ?df=skyFill,fogTrim for Dusk
 {
   const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('df') ?? '');
@@ -277,6 +303,7 @@ function preset(id: StopId): HourPreset {
     blueClouds: BLUE_CLOUDS[id] ?? 0,
     dawnBank: DAWN_BANK[id] ?? 0,
     dawnRose: DAWN_ROSE[id] ?? 0,
+    sunrise: SUNRISE_LOOK[id] ?? 0,
     nightWalls: NIGHT_WALLS[id] ?? 0,
   };
 }
@@ -406,6 +433,7 @@ export function blendHours(a: HourPreset, b: HourPreset, w: number): HourPreset 
     blueClouds: lerp(a.blueClouds, b.blueClouds, w),
     dawnBank: lerp(a.dawnBank, b.dawnBank, w),
     dawnRose: lerp(a.dawnRose, b.dawnRose, w),
+    sunrise: lerp(a.sunrise, b.sunrise, w),
     nightWalls: lerp(a.nightWalls, b.nightWalls, w),
   };
 }

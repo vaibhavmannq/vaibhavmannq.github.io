@@ -1,4 +1,4 @@
-import { cameraPosition, densityFogFactor, fog, positionWorld } from 'three/tsl';
+import { cameraPosition, densityFogFactor, dot, fog, normalize, positionWorld, smoothstep, vec3 } from 'three/tsl';
 import { PerspectiveCamera, Scene, TextureLoader, Vector3 } from 'three/webgpu';
 import { fetchBinary, fetchJson, loadManifest } from '../assets/loader';
 import type { Manifest } from '../assets/manifest';
@@ -1075,9 +1075,17 @@ export async function boot(): Promise<App> {
   // mirror pass shows it because it renders this scene. Zero at every hour but First light and Sunrise.
   const mist = createMist();
   const haze = densityFogFactor(light.fogDensity);
+  // s40 (Sunrise, finish plan §3 IX): Sunrise's fog is thinner (the arch and stacks crisp, hours.ts FOG_TRIM), so the
+  // land kilometres out toward the sun showed as a flat plain. Looking toward a low sun the haze scatters forward and
+  // far land goes into the glow (the render's right edge); away from it the air stays clear (the stacks, on the left).
+  // Sunrise only (its weight is 0 everywhere else: the same fog).
+  const toPx = positionWorld.sub(cameraPosition);
+  const sunFlat = normalize(vec3(light.keyDir.x, 0, light.keyDir.z).add(vec3(0.0001, 0, 0)));
+  const towardSun = smoothstep(0.2, 0.8, dot(normalize(vec3(toPx.x, 0, toPx.z).add(vec3(0.0001, 0, 0))), sunFlat));
+  const far = smoothstep(500, 2600, toPx.length()).mul(towardSun).mul(light.sunrise).mul(0.92);
   scene.fogNode = fog(
     sky.horizonAt(positionWorld.sub(cameraPosition)),
-    haze.oneMinus().mul(mist.factor.oneMinus()).oneMinus(),
+    haze.oneMinus().mul(mist.factor.oneMinus()).mul(far.oneMinus()).oneMinus(),
   );
   app.addPart(sky, 'sky');
   // Task 12 (s32, D58): the clouds, real cumulus cut from photos, standing in the world, lit by our sun; both textures
