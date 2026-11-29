@@ -4,7 +4,7 @@ Read this file first, then `docs/handover/DECISIONS.md`, then the newest file in
 That is the whole ritual: three files, ten minutes, and you know exactly what to do. Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-11-29, end of session s39 (see `docs/handover/sessions/2026-11-29-s39-before-dawn-first-light.md`). **The
+Last updated: 2026-11-29, end of session s40 (see `docs/handover/sessions/2026-11-29-s40-sunrise-golden.md`). **The
 remaining Phase 3 plan is `docs/superpowers/plans/2026-11-29-phase3-finish.md`: read it before anything else after the
 three files.** **After the three files of the ritual, also read
 `docs/superpowers/specs/2026-11-11-world-design-amendment-1.md` and `docs/handover/research/README.md`.**
@@ -424,9 +424,16 @@ no borrowed set pieces (no towers, piano, etc.).
   cave's look (`?cv=old`), smooth stones, corner vines (`?vn=old`); First light's thin mist (`?fm=1`), a wet rippled
   beach, far stacks on the left (`?fst=0`), no pebbles (`?fp=1`). **Before dawn ~53, First light ~68: not 85**; the cave
   sits 35 m up, so the render's near sea cannot show without moving it (owner's call). Carry lists in the log. Owner (D66): the thin mist kept.
-- **Next: s40 = IX · Sunrise and I · Golden** per `docs/superpowers/plans/2026-11-29-phase3-finish.md`
-  (§3, §4 mistakes not to repeat, §6 close). Phase 3 to finish in s40–s44 (s44 also takes Night's, Midnight's, Before
-  dawn's and First light's carry lists).
+- **s40 (2026-11-29): IX · Sunrise and I · Golden** (log `sessions/2026-11-29-s40-sunrise-golden.md`; ledger R279).
+  Audit ~43 / ~53. Sunrise's own look by a new hour weight (`?srl=0`): pink-peach sky, streaked stratocumulus lit peach
+  with mauve cores, thinner fog with a haze toward the sun, backlit land (sky fill 0.35), a dark bed under the bay.
+  Golden: gold-white lit clouds with violet-grey shade and lit bases overhead (`?gcl=0,0,0`), cover 0.28 (`?gcv=0.4`), a
+  muted taller sun bank, a larger sun core (`?gsun=0,0`), stronger rays (`?rg=0.8,0`), sky fill 1.8 (`?gfill=1`). Darker
+  olive moss everywhere. **Sunrise ~55, Golden ~66: not 85**; carry lists in the log. Owner away: phone sheets in
+  `.superpowers/w100/s40/phone/`.
+- **Next: s41 = II · Sunset and III · Dusk** per `docs/superpowers/plans/2026-11-29-phase3-finish.md`
+  (§3, §4 mistakes not to repeat, §6 close). Phase 3 to finish in s41–s44 (s44 also takes Night's, Midnight's, Before
+  dawn's, First light's, Sunrise's and Golden's carry lists).
   - Still open from before: mid at Dusk/Sunrise and the mid rides on this laptop; the headland pack fetched at every
     start; `horizon.spec.ts` (pre-existing); the Firefox smoke timing.
   - First visits: measure with `QUIET_COLD=1` (`.superpowers/quiet-browser.mjs`; a second Chrome with no shader disk

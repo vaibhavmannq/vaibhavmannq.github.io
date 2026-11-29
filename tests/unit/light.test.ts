@@ -97,7 +97,11 @@ describe('the sky lights the land after sunset (plan M8 Task 7, s22: Dusk)', () 
   it('doubles the sky fill at Dusk only, where the sun is set but the dome still bright', () => {
     expect(HOURS.dusk.key.strength).toBe(0);
     expect(HOURS.dusk.skyFill).toBe(2);
-    for (const h of Object.values(HOURS)) if (h.id !== 'dusk') expect(h.skyFill, h.id).toBe(1);
+    // s40: Golden's shaded side lit by its bright dome (1.8), Sunrise's land backlit (0.35); every other hour 1
+    expect(HOURS.golden.skyFill).toBe(1.8);
+    expect(HOURS.sunrise.skyFill).toBe(0.35);
+    for (const h of Object.values(HOURS))
+      if (!['dusk', 'golden', 'sunrise'].includes(h.id)) expect(h.skyFill, h.id).toBe(1);
   });
 
   it('blends through the flights and reaches the light values', () => {
