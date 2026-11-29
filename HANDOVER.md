@@ -430,7 +430,7 @@ no borrowed set pieces (no towers, piano, etc.).
   Golden: gold-white lit clouds with violet-grey shade and lit bases overhead (`?gcl=0,0,0`), cover 0.28 (`?gcv=0.4`), a
   muted taller sun bank, a larger sun core (`?gsun=0,0`), stronger rays (`?rg=0.8,0`), sky fill 1.8 (`?gfill=1`). Darker
   olive moss everywhere. **Sunrise ~55, Golden ~66: not 85**; carry lists in the log. Owner away: phone sheets in
-  `.superpowers/w100/s40/phone/`.
+  `.superpowers/w100/s40/phone/`. Owner (D67): "looks better than before"; the new defaults kept.
 - **Next: s41 = II · Sunset and III · Dusk** per `docs/superpowers/plans/2026-11-29-phase3-finish.md`
   (§3, §4 mistakes not to repeat, §6 close). Phase 3 to finish in s41–s44 (s44 also takes Night's, Midnight's, Before
   dawn's, First light's, Sunrise's and Golden's carry lists).

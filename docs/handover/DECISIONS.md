@@ -444,3 +444,9 @@ carry list (R277).
 (thin mist 0.3, the new default, vs the s22 mist at full strength, `?fm=1`), he chose "A new default". The thin mist stays;
 its switch stays until Phase 4 tidies switches. Sunrise's leftover mist follows it (0.35 of First light's). Praise is not
 the bar (finish plan §4.2): First light stays ~68 % with its carry list (R278).
+
+**D67 · 2026-11-29 · (owner, end of s40) Sunrise and Golden: the new looks kept.** Back on the laptop, after opening
+`/#sunrise` and `/#golden` on :4181: "looks better than before". Sunrise's look (`?srl=0`) and Golden's clouds, cover, sun,
+rays and sky fill (`?gcl=0,0,0 ?gcv=0.4 ?gsun=0,0 ?rg=0.8,0 ?gfill=1`) and the darker moss stay the defaults; the
+switches stay until Phase 4 tidies switches. Praise is not the bar (finish plan §4.2): Sunrise stays ~55 %, Golden ~66 %
+with their carry lists (R279).

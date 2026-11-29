@@ -82,3 +82,7 @@ the lock and three retries: the quiet Chrome sometimes fails to start right afte
 ## Next
 s41 = II · Sunset and III · Dusk per the plan. The owner's A/B (query before the `#`): `/?srl=0#sunrise`,
 `/?gcl=0,0,0&gcv=0.4&gsun=0,0&rg=0.8,0&gfill=1#golden` (all of Golden's at once), each piece alone as listed above.
+
+## After the close (D67)
+The owner, back on the laptop, opened Sunrise and Golden on :4181: "looks better than before". The new defaults stay;
+the ratings and carry lists are unchanged.
