@@ -4,7 +4,9 @@ Read this file first, then `docs/handover/DECISIONS.md`, then the newest file in
 That is the whole ritual: three files, ten minutes, and you know exactly what to do. Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-11-28, session s36 (see `docs/handover/sessions/2026-11-28-s36-dusk-wall-and-sky.md`). **After the three files of the ritual, also read
+Last updated: 2026-11-29, end of session s36 (see `docs/handover/sessions/2026-11-28-s36-dusk-wall-and-sky.md`). **The
+remaining Phase 3 plan is `docs/superpowers/plans/2026-11-29-phase3-finish.md`: read it before anything else after the
+three files.** **After the three files of the ritual, also read
 `docs/superpowers/specs/2026-11-11-world-design-amendment-1.md` and `docs/handover/research/README.md`.**
 The owner switches accounts and models between sessions: always start fresh from these files, never resume.
 
@@ -405,9 +407,11 @@ no borrowed set pieces (no towers, piano, etc.).
 - **Brutal re-rating (R275, owner: no subagents from here):** Golden ~69, Sunset ~70, Dusk ~60, Blue hour ~64, Night ~46
   (earlier numbers were 12–20 points generous). Off by default after the review: Blue hour's near rocks (`?bn=1`),
   Night's brown walls (`?nw=1`), Night's fireflies (`?ff=1`).
-- **Next:** the phone (all five places, after a cool-down with the tab blank); IV → V's resolution dip at low (R274);
-  the owner's test of Dusk's, Blue hour's and Night's switches; Night's next round (the falls' skirt again, the corona's
-  cut top, the water: the owner's), then VI · Midnight. Phase 3: Sunset and Golden done on looks (2 of 9 places), 0 of 17 formally closed.
+- **Owner, end of s36 (D63):** not the renders' blacks (`today` stays; renders guide composition, shapes, light, mood);
+  no subagents; brutal full-size ratings (R275, corrected): Golden ~69, Sunset ~72, Dusk ~63, Blue hour ~63, Night ~48,
+  Midnight ~53; VII–IX not re-rated.
+- **Next: s37 = V · Night** per `docs/superpowers/plans/2026-11-29-phase3-finish.md` (§3 Night, §4 mistakes not to
+  repeat, §6 close). Phase 3 to finish in s37–s44.
   - Still open from before: mid at Dusk/Sunrise and the mid rides on this laptop; the headland pack fetched at every
     start; `horizon.spec.ts` (pre-existing); the Firefox smoke timing.
   - First visits: measure with `QUIET_COLD=1` (`.superpowers/quiet-browser.mjs`; a second Chrome with no shader disk

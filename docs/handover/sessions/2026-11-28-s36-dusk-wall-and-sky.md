@@ -69,3 +69,10 @@ Dusk: straight 76, left 70, right 70, up 68, down 72 → **~71 %** (from ~68). W
 Judged and merged the paused branches: Blue hour's boulders; Night's lanterns, walls/blacks, reeds/stones/fireflies;
 the falls rejected (off by default). Night ~65 %. Sweep level, cold rides as the old build except IV → V's resolution
 dip (carried), world:test and vitest pass. Pushed.
+
+## End of s36 (2026-11-29)
+- Owner: no subagents; brutal re-rating at full size (R275); not the renders' blacks (D63; Blue hour's and Night's darker
+  floors back to `today`, switches kept). Rejected and off by default: Blue hour's near rocks (`?bn=1`), Night's brown
+  walls (`?nw=1`), Night's fireflies (`?ff=1`).
+- The remaining Phase 3 plan, with every lesson of this session: `docs/superpowers/plans/2026-11-29-phase3-finish.md`.
+- Next session: s37, V · Night (the walls first).
