@@ -17,7 +17,8 @@ A place is done at **≥ 85 % by the brutal rating**:
   cool-down, cold rides with no new late pipelines, `world:test` and vitest green.
 
 Today (s36 end, R275 corrected): Golden ~69, Sunset ~72, Dusk ~63, Blue hour ~63, Night ~48, Midnight ~53 (from stills),
-s37: **Night ~63** (R276; carry list in the s37 log). s38: **Midnight ~64** (R277; audit ~45; carry list in the s38 log). Before dawn / First light / Sunrise **not re-rated** (s22 said ~75–78 on the old, generous bar: expect ~55–65).
+s37: **Night ~63** (R276; carry list in the s37 log). s38: **Midnight ~64** (R277; audit ~45; carry list in the s38 log). s39: **Before dawn ~53** (audit ~33), **First light ~68** (audit ~37) (R278; carry lists in the s39 log). Sunrise **not
+re-rated** (s22 said ~75–78 on the old, generous bar).
 
 ## 2. Schedule (one place or pair per session; every session ends with its close and a push)
 
