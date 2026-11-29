@@ -42,13 +42,12 @@ import { createArch, createRockMaterial, decodeArch, type RimKey } from '../worl
 import { type AuroraData, createAurora } from '../world/aurora';
 import { loadBakedMaps, nearTapsFor } from '../world/baked';
 import { BOWL, bowlPrisms, createBowl, fallsLayout, ledgePlants, rimTrees } from '../world/bowl';
-import { shellGeometrySteps, shellLedgePlants, shellTop, wallKind } from '../world/wallShell';
 import { capInstances } from '../world/caps';
 import { caveLightSliced, caveLure, createCave, decodeCave, fungiLightSliced } from '../world/cave';
 import { caveFloorSite, floorGeometry, fungiClusters, scatterFloor } from '../world/caveFloor';
 import { createCliffs, decodeCliffs } from '../world/cliffs';
 import { type CardMeta, cardAtlasTexture, cloudMapTexture, createCloudCards, fillCloudMap } from '../world/cloudCards';
-import { createCloudSea } from '../world/cloudSea';
+import { createCloudSea, DECK_OUTER, deckOld } from '../world/cloudSea';
 import { coronaCurves, coronaShot } from '../world/corona';
 import { COVE_SEEN_FROM } from '../world/cove';
 import { cragPrisms, createCrags, edgeScrub } from '../world/crags';
@@ -112,6 +111,7 @@ import { STIR_SPACING, stir, waterHit } from '../world/stir';
 import { baseGeometrySteps, createTerrain } from '../world/terrain';
 import { scatterTussocks } from '../world/tussocks';
 import { createVines, vineLeaves } from '../world/vines';
+import { shellGeometrySteps, shellLedgePlants, shellTop, wallKind } from '../world/wallShell';
 import { createWaterfall } from '../world/waterfall';
 import { installBench } from './bench';
 import { detectCapabilities } from './capabilities';
@@ -397,7 +397,11 @@ async function loadBase(
   const nightFalls = SHOTS.night.falls;
   const shell =
     nightFalls && wallKind() === 'shell'
-      ? await runSliced(shellGeometrySteps({ x: nightFalls.x, y: nightFalls.yLip }, { x: SHOTS.night.cam[0], y: SHOTS.night.cam[1] }), SLICE_MS, yieldTask)
+      ? await runSliced(
+          shellGeometrySteps({ x: nightFalls.x, y: nightFalls.yLip }, { x: SHOTS.night.cam[0], y: SHOTS.night.cam[1] }),
+          SLICE_MS,
+          yieldTask,
+        )
       : null;
   if (SHOTS.night.falls)
     parts.push([
@@ -426,7 +430,11 @@ async function loadBase(
   parts.push(['ridge', createRidge(underRidge, ridgeSite, meta.heights, terrain.material)]);
   // its ranges fading with distance (plan M6 Task 4)
   // the far plain under the ranges starts where the deck's box ends (the deck reaches north to -100, below)
-  const deckBox = mid.cloudsea ? [mid.cloudsea.box[0], mid.cloudsea.box[1], mid.cloudsea.box[2], -100] : undefined;
+  const deckBox = mid.cloudsea
+    ? deckOld()
+      ? [mid.cloudsea.box[0], mid.cloudsea.box[1], mid.cloudsea.box[2], -100]
+      : DECK_OUTER
+    : undefined;
   parts.push(['peaks', createPeaks({ x: ridgeSite.x, y: ridgeSite.y, z: mid.eyeZ }, ridgeSite.yaw, light, deckBox)]);
   await yieldTask(); // the lantern room may draw between build steps (R216)
   // in slices: one block, it froze the lantern room ~0.3 s (s29 Task 7b)
@@ -435,9 +443,10 @@ async function loadBase(
   // Sunset's tussocks along the sea's edge and over its hill (plan Task 16e, s33)
   // and Dusk's over the plateau to the right of its gaze (s36, Task 18d)
   const sunsetTussocks = scatterTussocks(surface);
-  const duskTussocks = typeof location !== 'undefined' && new URLSearchParams(location.search).get('dt') === '0'
-    ? new Float32Array(0)
-    : scatterTussocks(surface, 'dusk');
+  const duskTussocks =
+    typeof location !== 'undefined' && new URLSearchParams(location.search).get('dt') === '0'
+      ? new Float32Array(0)
+      : scatterTussocks(surface, 'dusk');
   const tussocks = new Float32Array(sunsetTussocks.length + duskTussocks.length);
   tussocks.set(sunsetTussocks);
   tussocks.set(duskTussocks, sunsetTussocks.length);
@@ -471,7 +480,12 @@ async function loadBase(
   const { night, midnight } = SHOTS;
   if (auroraData && night.aurora && midnight.aurora) {
     // Night's curtains are the corona made here (plan M5 Task 3); Midnight keeps the baked ones
-    const aurora = createAurora({ ...auroraData, night: coronaCurves() }, coronaShot(night.aurora), midnight.aurora, auroraActive);
+    const aurora = createAurora(
+      { ...auroraData, night: coronaCurves() },
+      coronaShot(night.aurora),
+      midnight.aurora,
+      auroraActive,
+    );
     // s37, the owner's call (finish plan §3 Night 6; D48): `?lr=0` keeps the aurora out of the water's mirror (the lowered
     // curtain lies in Night's lagoon as a bright green island); off by default
     if (new URLSearchParams(location.search).get('lr') === '0')
@@ -485,7 +499,14 @@ async function loadBase(
     const deck = { ...midnight.cloudsea, box: [bx0, bx1, by0, -100] as typeof midnight.cloudsea.box };
     parts.push([
       'cloud',
-      createCloudSea(deck, heightMap, meta.heights, light, { x: mid.cam[0], y: mid.cam[1], z: mid.eyeZ }),
+      createCloudSea(
+        deck,
+        heightMap,
+        meta.heights,
+        light,
+        { x: mid.cam[0], y: mid.cam[1], z: mid.eyeZ },
+        deckOld() ? undefined : DECK_OUTER,
+      ),
     ]);
   }
   await yieldTask(); // the lantern room may draw between build steps (R216)

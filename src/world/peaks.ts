@@ -1,4 +1,20 @@
-import { attribute, cameraPosition, dot, max, mix, normalize, positionWorld, pow, smoothstep, uniform, vec3 } from 'three/tsl';
+import {
+  attribute,
+  cameraPosition,
+  dot,
+  float,
+  fwidth,
+  max,
+  mix,
+  mx_noise_float,
+  normalize,
+  positionWorld,
+  pow,
+  smoothstep,
+  uniform,
+  vec2,
+  vec3,
+} from 'three/tsl';
 import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshBasicNodeMaterial } from 'three/webgpu';
 import { STOP_IDS } from '../journey/types';
 import type { LightUniforms } from './light';
@@ -33,6 +49,10 @@ export const PEAK_SPAN = 95;
 /** the ranges' feet, metres: below the cloud deck's lowest level, so the deck hides them */
 export const PEAK_FOOT = 120;
 const COLUMNS = 600;
+const ramp = (x: number, a: number, b: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 
 /** Pure: the height of a range's top at arc fraction t (0..1). Ridged noise gives sharp peaks; seeded per layer. */
 export function peakTop(layer: PeakLayer, index: number, t: number): number {
@@ -74,24 +94,97 @@ export function boxExit(eye: { x: number; y: number }, dx: number, dy: number, b
   return hi > lo ? hi : 0;
 }
 
-export function peakGeometry(eye: { x: number; y: number }, yawDeg: number, box?: readonly number[]) {
+/**
+ * s38 (finish plan §3 VI, Task 21f; render `midnight_hybrid_vivid`, owner `night-sky` 3 and 6): the old four ranges of
+ * ridged noise read as saw teeth and their nearest islands as witch hats. Instead: a few low rounded islands in the
+ * deck, one low dark range, one dominant soft peak on a broad massif (the render's), a faint far range beyond its
+ * flanks. Heights of the far two are given as angles above the eye, so the frame holds whatever the distance.
+ */
+export interface MassifLayer {
+  dist: number;
+  /** 0 near (almost black navy) .. 1 far (a little darker than the sky) */
+  shade: number;
+  /** the top at arc fraction t (0..1) for an eye at eyeZ, metres above sea */
+  top: (t: number, eyeZ: number) => number;
+}
+const deg = (a: number) => (a * Math.PI) / 180;
+/** arc fraction t to the azimuth offset from the view's yaw, degrees (positive: right of centre) */
+const offsetOf = (t: number) => -PEAK_SPAN + 2 * PEAK_SPAN * t;
+/** the dominant peak's bearing, degrees right of the view's yaw (the render: just left of the moon, near the centre) */
+export const MASSIF_PEAK = 1.5;
+/** Pure: the massif's top in degrees above the eye at offset a (degrees from the yaw). */
+export function massifDeg(a: number): number {
+  const x = a - MASSIF_PEAK;
+  const broad = 2.6 + 1.6 * (coastFbm(a * 0.035 + 4.1, 2.7, 3) - 0.5) * 2;
+  const peak = 7.6 * Math.exp(-((Math.abs(x) / 11) ** 1.35));
+  const shoulders = 2.2 * Math.exp(-(((x + 17) / 7) ** 2)) + 1.6 * Math.exp(-(((x - 19) / 9) ** 2));
+  const rough = (coastFbm(a * 0.9 + 2.2, 6.1, 3) - 0.5) * 0.35;
+  // the massif falls away beyond the view's flanks, so the far range shows past it
+  const flank = 1 - ramp(Math.abs(a), 42, 75);
+  return (broad + peak + shoulders) * flank + rough - 1.2 * (1 - flank);
+}
+export const MASSIF_LAYERS: readonly MassifLayer[] = [
+  // low rounded islands, most of the arc under the deck (mist 2: dark humps standing out of it, soft feet)
+  {
+    dist: 1600,
+    shade: 0,
+    top: (t) => {
+      const s = Math.min(1, Math.max(0, (coastFbm(t * 5 + 1.7, 0.4, 3) - 0.47) / 0.22));
+      return 150 + 95 * s ** 1.4 + (coastFbm(t * 40 + 3, 1.9, 2) - 0.5) * 6;
+    },
+  },
+  // one low dark range, gently rolling (the render's low headland under the peak)
+  {
+    dist: 3400,
+    shade: 0.3,
+    top: (t) => 205 + 120 * coastFbm(t * 3.2 + 8.8, 5.5, 4) ** 1.3 + (coastFbm(t * 30 + 1, 3.3, 2) - 0.5) * 8,
+  },
+  { dist: 9500, shade: 0.72, top: (t, z) => z + 9500 * Math.tan(deg(massifDeg(offsetOf(t)))) },
+  // faint and far, only past the massif's flanks
+  {
+    dist: 13000,
+    shade: 1,
+    top: (t, z) => z + 13000 * Math.tan(deg(1.6 + 2.2 * coastFbm(t * 4 + 2.5, 9.1, 4) ** 1.5)),
+  },
+];
+
+/** Pure: is the old saw-tooth look asked for (`?mpk=old`)? */
+export const peaksOld = (search: string): boolean => new URLSearchParams(search).get('mpk') === 'old';
+
+export function peakGeometry(
+  eye: { x: number; y: number; z?: number },
+  yawDeg: number,
+  box?: readonly number[],
+  old = true,
+) {
   const position: number[] = [];
   const layer: number[] = [];
   const below: number[] = [];
   const index: number[] = [];
-  PEAK_LAYERS.forEach((L, li) => {
+  const eyeZ = eye.z ?? 286;
+  const layers: { dist: number; shade: number; top: (t: number) => number; wander: number }[] = old
+    ? PEAK_LAYERS.map((L, li) => ({
+        dist: L.dist,
+        shade: li / (PEAK_LAYERS.length - 1),
+        top: (t: number) => peakTop(L, li, t),
+        wander: 0.12,
+      }))
+    : MASSIF_LAYERS.map((L) => ({ dist: L.dist, shade: L.shade, top: (t: number) => L.top(t, eyeZ), wander: 0.05 }));
+  layers.forEach((L, li) => {
     const base = position.length / 3;
     for (let c = 0; c <= COLUMNS; c++) {
       const t = c / COLUMNS;
       const az = ((yawDeg - PEAK_SPAN + 2 * PEAK_SPAN * t) * Math.PI) / 180;
       // a slightly wandering line, not a circle
-      const d = L.dist * (1 + 0.12 * (coastFbm(t * 4 + li * 9, 3.3, 2) - 0.5));
+      const d = L.dist * (1 + L.wander * (coastFbm(t * 4 + li * 9, 3.3, 2) - 0.5));
       const x = eye.x + d * Math.sin(az);
       const y = eye.y + d * Math.cos(az);
-      const top = peakTop(L, li, t);
-      for (const z of [PEAK_FOOT, top]) {
+      // s38: the new ranges' feet at the deck's line: below it they stood as pale walls where low land thins the deck
+      const foot = old ? PEAK_FOOT : PLAIN_Z - 6;
+      const top = Math.max(foot + 1, L.top(t));
+      for (const z of [foot, top]) {
         position.push(x, z, -y);
-        layer.push(li / (PEAK_LAYERS.length - 1));
+        layer.push(L.shade);
         below.push(top - z);
       }
     }
@@ -105,12 +198,13 @@ export function peakGeometry(eye: { x: number; y: number }, yawDeg: number, box?
   // surface: from a little above the eye the ribbons' feet showed as stripes with sky between them.
   if (box) {
     const base = position.length / 3;
-    const far = PEAK_LAYERS[PEAK_LAYERS.length - 1]!.dist * 1.2;
+    const far = layers[layers.length - 1]!.dist * 1.2;
     for (let c = 0; c <= COLUMNS; c++) {
       const az = ((yawDeg - PEAK_SPAN + (2 * PEAK_SPAN * c) / COLUMNS) * Math.PI) / 180;
       const dx = Math.sin(az);
       const dy = Math.cos(az);
-      const near = Math.max(300, boxExit(eye, dx, dy, box) - 120);
+      // s38: under the whole of the deck's wider fade at the eye (450 m), or the sea shows dark through it
+      const near = Math.max(300, boxExit(eye, dx, dy, box) - (old ? 120 : 520));
       for (const d of [near, far]) {
         position.push(eye.x + d * dx, PLAIN_Z, -(eye.y + d * dy));
         layer.push(1);
@@ -132,11 +226,6 @@ export function peakGeometry(eye: { x: number; y: number }, yawDeg: number, box?
 
 const MIDNIGHT = STOP_IDS.indexOf('midnight');
 
-const ramp = (x: number, a: number, b: number) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-
 /**
  * Pure (M8.5 #10): how much of the ranges shows with the camera at (x, y, z) in coast metres. They are ribbons built
  * round Midnight's eye, true only from there: the rides in and out climb ~120 m over it and pass 300-700 m from it,
@@ -155,7 +244,8 @@ export function createPeaks(
   /** the cloud deck's box (coast x0, x1, y0, y1): the far plain starts where it ends */
   box?: readonly number[],
 ): WorldPart {
-  const d = peakGeometry(eye, yawDeg, box);
+  const old = typeof location !== 'undefined' && peaksOld(location.search);
+  const d = peakGeometry(eye, yawDeg, box, old);
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(d.position, 3));
   geometry.setAttribute('layer', new BufferAttribute(d.layer, 1));
@@ -183,14 +273,26 @@ export function createPeaks(
   // Their feet stand in the deck: where the box's lumps end, the far deck is a flat white plain (research "The sea of
   // cloud": far away the lumps merge into a plain to the horizon), so each range fades into its colour at the deck's
   // height (sampled s19: the deck's far edge sRGB about 121, 135, 163).
-  const plain = vec3(0.12, 0.135, 0.19);
-  const inDeck = smoothstep(240, 190, positionWorld.y);
+  const plainNear = vec3(0.12, 0.135, 0.19);
+  // s38: the plain darkens with distance to the horizon (it read as one pale band behind the deck), and keeps a broad
+  // silver lobe under the moon (the deck's road carried on)
+  const flat = vec3(positionWorld.x.sub(eye.x), 0, positionWorld.z.add(eye.y));
+  // on 1/distance, which is close to the height on screen, so the fade runs evenly up the band, not all at its foot
+  const distant = float(1).sub(smoothstep(0.22, 1.1, float(2300).div(flat.length())));
+  const road = pow(max(dot(normalize(flat), vec3(u.moonDir.x, 0, u.moonDir.z).normalize()), 0), 24);
+  const plainNew = mix(vec3(0.038, 0.048, 0.095), vec3(0.02, 0.03, 0.07), distant).add(
+    vec3(0.025, 0.028, 0.04).mul(road).mul(float(1).sub(distant)),
+  );
+  const plain = old ? plainNear : plainNew;
+  const inDeck = smoothstep(old ? 240 : 225, 190, positionWorld.y);
   material.colorNode = mix(body.add(moon.mul(rim)), plain, inDeck);
   material.opacityNode = presence;
   const mesh = new Mesh(geometry, material);
   mesh.name = 'peaks';
   mesh.frustumCulled = false;
   mesh.layers.set(EYE_ONLY_LAYER);
+  // s38: after the aurora (0) so the massif stands in front of its curtains, as the render's peak does; before the cards
+  if (!old) mesh.renderOrder = 0.25;
   mesh.visible = false;
   return {
     object: mesh,

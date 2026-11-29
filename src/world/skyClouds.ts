@@ -27,6 +27,10 @@ export interface CloudWeather {
   lean: number;
 }
 
+function midnightCards(): boolean {
+  return typeof location !== 'undefined' && new URLSearchParams(location.search).get('mcl') === '1';
+}
+
 export const CLOUD_WEATHER: Record<StopId, CloudWeather> = {
   // scattered fair-weather cumulus
   golden: { cover: 0.4, opacity: 0.95, lean: 0 },
@@ -36,7 +40,8 @@ export const CLOUD_WEATHER: Record<StopId, CloudWeather> = {
   bluehour: { cover: 0.46, opacity: 0.88, lean: 0.14 },
   // the aurora rules: a few thin moonlit clouds
   night: { cover: 0.08, opacity: 0.55, lean: 0 },
-  midnight: { cover: 0.06, opacity: 0.5, lean: 0 },
+  // s38 (Task 21h): the render's midnight sky is clear; the few cards read as dark smudges over the aurora (`?mcl=1`)
+  midnight: { cover: midnightCards() ? 0.06 : 0, opacity: 0.5, lean: 0 },
   // broken to overcast
   beforedawn: { cover: 0.78, opacity: 0.95, lean: 0 },
   firstlight: { cover: 0.72, opacity: 0.93, lean: 0 },

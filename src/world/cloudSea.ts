@@ -59,6 +59,16 @@ const CREST_SHARE = 0.26;
 /** Valley fog lies under an inversion and moves slower than the ridge wind above it (reference book §4: slow), so the deck drifts at this share of the wind. */
 export const DECK_WIND_SHARE = 0.4;
 
+/**
+ * s38: Midnight's deck carried out west and south (coast x0, x1, y0, y1) on a 24 m grid beyond its 8 m box, so the
+ * billows run on toward the far peaks; past it the far plain (peaks.ts) only where the deck is a thin line on screen.
+ */
+export const DECK_OUTER = [-3600, 380, -3600, 1400] as const;
+
+/** Pure: is the old deck asked for (`?deck=old`)? */
+export const deckOld = (search = typeof location === 'undefined' ? '' : location.search): boolean =>
+  new URLSearchParams(search).get('deck') === 'old';
+
 /** The highest the deck can reach, metres. */
 export const cloudTop = (cfg: CloudShot): number => cfg.z + TOP_SHARE * cfg.amp;
 
@@ -72,17 +82,43 @@ export function deckWeight(hourCloud: number, cameraZ: number, cfg: CloudShot): 
   return hourCloud * t * t * (3 - 2 * t);
 }
 
-/** A flat grid over the box (x0, x1, y0, y1 in coast coordinates), in three.js axes at height 0. */
-export function cloudGrid(box: CloudShot['box'], stepM: number): BufferGeometry {
+/**
+ * Pure: the grid's lines along one axis: every `stepM` over [a, b], then every `outerStep` out to [oa, ob] (s38: the
+ * deck carried far out, coarse where it is small on screen; one grid, so no T-junctions between the two).
+ */
+export function gradedLines(a: number, b: number, stepM: number, oa = a, ob = b, outerStep = stepM): number[] {
+  const out: number[] = [];
+  const outer = Math.max(1, Math.ceil((a - oa) / outerStep));
+  if (oa < a) for (let i = 0; i < outer; i++) out.push(oa + ((a - oa) * i) / outer);
+  const n = Math.floor((b - a) / stepM);
+  for (let i = 0; i <= n; i++) out.push(a + i * stepM);
+  const last = a + n * stepM;
+  if (ob > last) {
+    const m = Math.max(1, Math.ceil((ob - last) / outerStep));
+    for (let i = 1; i <= m; i++) out.push(last + ((ob - last) * i) / m);
+  }
+  return out;
+}
+
+/** A flat grid over the box (x0, x1, y0, y1 in coast coordinates), in three.js axes at height 0; coarser out to `outer`. */
+export function cloudGrid(
+  box: CloudShot['box'],
+  stepM: number,
+  outer?: readonly number[],
+  outerStep = 24,
+): BufferGeometry {
   const [x0, x1, y0, y1] = box;
-  const nx = Math.floor((x1 - x0) / stepM) + 1;
-  const ny = Math.floor((y1 - y0) / stepM) + 1;
+  const [ox0, ox1, oy0, oy1] = (outer ?? box) as [number, number, number, number];
+  const xs = gradedLines(x0, x1, stepM, Math.min(ox0, x0), Math.max(ox1, x1), outerStep);
+  const ys = gradedLines(y0, y1, stepM, Math.min(oy0, y0), Math.max(oy1, y1), outerStep);
+  const nx = xs.length;
+  const ny = ys.length;
   const pos = new Float32Array(nx * ny * 3);
   for (let j = 0; j < ny; j++)
     for (let i = 0; i < nx; i++) {
       const k = (j * nx + i) * 3;
-      pos[k] = x0 + i * stepM;
-      pos[k + 2] = -(y0 + j * stepM);
+      pos[k] = xs[i] as number;
+      pos[k + 2] = -(ys[j] as number);
     }
   const index = new Uint32Array((nx - 1) * (ny - 1) * 6);
   let n = 0;
@@ -111,6 +147,8 @@ export function createCloudSea(
   u: LightUniforms,
   /** M8.5 #10: Midnight's eye; away from it the box's edges are feathered wide and broken by noise */
   eye?: { x: number; y: number; z: number },
+  /** s38: the deck carried out to this box (x0, x1, y0, y1) on a coarser grid; its edges fade there */
+  outer?: readonly number[],
 ): WorldPart {
   /** How far the wind has carried the deck, coast metres (reference book §2: the cloud deck drifts with the one wind). */
   const carried = uniform(new Vector2());
@@ -118,6 +156,7 @@ export function createCloudSea(
   const detail = uniform(1);
   /** metres over which the box's edges fade: 150 at Midnight's eye (its view is built on it), 700 away from it */
   const edgeWidth = uniform(150);
+  const eyeEdge = deckOld() ? 150 : 450;
   const [x0, x1, y0, y1] = cfg.box;
 
   /** Height above the deck's level at coast (x, y): a long swell plus sharper crests, both drifting. */
@@ -175,11 +214,15 @@ export function createCloudSea(
   // 8 m), each lit on its side toward the moon; gone where a lump is under about two pixels (no far shimmer).
   // Shaded from the noise's height (round bright tops, shadow pooling between), not |noise|, whose zero lines s09 saw
   // as dark veins (marble, not cotton).
+  // s38 (finish plan §3 VI, 21e; `?deck=old`): at 1920 the 10 m and 4 m lumps read as crumpled foil, not the render's
+  // soft cotton; 20 m and 8 m with the finer set weaker, a gentler side toward the moon and softer creases
+  const soft = !deckOld();
+  const [bigM, smallM, smallW] = soft ? [20, 8, 0.25] : [10, 4, 0.35];
   const lumpAt = (p: V2): F =>
     // s19 (plan M6 Task 5; owner cloud-sea 3: lumps much smaller and more numerous): 10 m and 4 m (were 16 and 6.7)
-    mx_noise_float(p.mul(1 / 10))
-      .mul(0.65)
-      .add(mx_noise_float(p.mul(1 / 4).add(vec2(5.2, 1.3))).mul(0.35))
+    mx_noise_float(p.mul(1 / bigM))
+      .mul(1 - smallW)
+      .add(mx_noise_float(p.mul(1 / smallM).add(vec2(5.2, 1.3))).mul(smallW))
       .mul(0.5)
       .add(0.5);
   const lp = wxy.sub(carried);
@@ -192,19 +235,41 @@ export function createCloudSea(
     If(detail.greaterThan(0.5), () => {
       f.assign(
         lump
-          .sub(lumpAt(lp.add(toMoon.mul(2.5))))
-          .mul(4)
+          .sub(lumpAt(lp.add(toMoon.mul(soft ? 5 : 2.5))))
+          .mul(soft ? 2.6 : 4)
           .clamp(-1, 1),
       );
     });
     return f;
   })();
-  const lumps = smoothstep(4, 1.2, pixel);
+  const lumps = soft ? smoothstep(8, 2.4, pixel) : smoothstep(4, 1.2, pixel);
   // plan M8 Task 7: deeper blue shadow between the lumps (owner cloud-sea 3: bright tops, dark gaps)
-  const crease = mix(float(0.85), smoothstep(0.2, 0.62, lump).mul(0.72).add(0.28), lumps);
+  // s38: far off, where the small lumps fade, big soft heaps (about 90 m) keep the deck from going flat (it read as a lake)
+  // (high tier only, a uniform branch as `facing`: one more noise read per deck pixel cost ~1 ms at low)
+  const bigLump = soft
+    ? Fn(() => {
+        const b = float(0.5).toVar();
+        If(detail.greaterThan(0.5), () => {
+          b.assign(
+            mx_noise_float(lp.mul(1 / 90).add(vec2(2.3, 8.1)))
+              .mul(0.5)
+              .add(0.5),
+          );
+        });
+        return b;
+      })()
+    : float(0.5);
+  const farFlat = soft ? smoothstep(0.15, 0.85, bigLump).mul(0.4).add(0.66) : float(0.85);
+  const crease = mix(
+    farFlat,
+    soft ? smoothstep(0.12, 0.72, lump).mul(0.62).add(0.38) : smoothstep(0.2, 0.62, lump).mul(0.72).add(0.28),
+    lumps,
+  );
   const shade = crease.mul(float(1).add(facing.mul(0.35).mul(lumps)));
   // the valleys between the big swells sit in shadow (m2-references §2.2)
-  const valley = smoothstep(cfg.z - cfg.amp * 0.35, cfg.z + cfg.amp * 0.45, positionWorld.y);
+  const valleyNear = smoothstep(cfg.z - cfg.amp * 0.35, cfg.z + cfg.amp * 0.45, positionWorld.y);
+  // s38: far off the swells' valleys read as dark stripes edge-on (the deck carried out); they fade to an even mid
+  const valley = soft ? mix(valleyNear, float(0.7), smoothstep(700, 2200, toCam.length())) : valleyNear;
   const shadowTint = vec3(0.5, 0.58, 0.9);
   const lit = mix(float(0.5), float(1), valley.mul(shade).clamp(0, 1.3));
   const base = mix(vec3(...cfg.low), vec3(...cfg.high), tops)
@@ -248,20 +313,24 @@ export function createCloudSea(
   const hu = vec2(wxy.x.sub(meta.x0).div(gx1 - meta.x0), wxy.y.sub(meta.y0).div(gy1 - meta.y0));
   const inside = step(0, hu.x).mul(step(hu.x, 1)).mul(step(0, hu.y)).mul(step(hu.y, 1));
   const ground = mix(float(-30), texture(heights, hu).r, inside);
-  const thick = positionWorld.y.sub(ground).div(Math.max(cfg.feather, 1)).clamp(0, 1).pow(0.7);
+  // s38: a wider feather far off, so low land under the carried-out deck shows as soft dark islands, not cut stripes
+  const feather = soft
+    ? mix(float(Math.max(cfg.feather, 1)), float(45), smoothstep(600, 2500, toCam.length()))
+    : float(Math.max(cfg.feather, 1));
+  const thick = positionWorld.y.sub(ground).div(feather).clamp(0, 1).pow(0.7);
   // M8.5 #10 (owner: "cloud lines"): from the rides, high over the deck, its straight box edge read as a cut. Away from
   // Midnight's eye the edge fades over up to 700 m and wanders by noise, so the deck ends in broken banks.
   const ragged = mx_noise_float(lp.mul(1 / 260))
     .mul(0.5)
     .add(0.5)
-    .mul(edgeWidth.sub(150));
+    .mul(edgeWidth.sub(eyeEdge));
   const border = min(min(wxy.x.sub(x0), float(x1).sub(wxy.x)), min(wxy.y.sub(y0), float(y1).sub(wxy.y)))
     .sub(ragged)
     .div(edgeWidth)
     .clamp(0, 1);
   material.opacityNode = thick.mul(border).mul(weight);
 
-  const geometry = cloudGrid(cfg.box, CLOUD_STEP);
+  const geometry = cloudGrid(cfg.box, CLOUD_STEP, outer);
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = 2;
@@ -276,8 +345,10 @@ export function createCloudSea(
       carried.value.y += wy * DECK_WIND_SHARE * f.dtS;
       const far = Math.hypot(f.pose.position[0] - cx, f.pose.position[2] - cz) > 4000;
       weight.value = deckWeight(f.hour.cloud, f.pose.position[1], cfg);
+      // s38: at the eye a wider fade (450 m, 150 with `?deck=old`), so the deck thins into the far plain, no cut
       edgeWidth.value = eye
-        ? 150 + 550 * (1 - peakPresence(eye, f.pose.position[0], -f.pose.position[2], f.pose.position[1]))
+        ? eyeEdge +
+          (700 - eyeEdge) * (1 - peakPresence(eye, f.pose.position[0], -f.pose.position[2], f.pose.position[1]))
         : 150;
       mesh.visible = weight.value > 0.001 && !far;
     },

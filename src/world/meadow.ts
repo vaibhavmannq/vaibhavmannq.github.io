@@ -41,6 +41,7 @@ import { mulberry32 } from '../shared/random';
 import { GUST_TIMES, gustAt } from './gust';
 import { FILL_SHARE, HEMI_INTENSITY, type LightUniforms } from './light';
 import type { WorldPart } from './part';
+import { moorOn } from './ridge';
 import { COVE_STOPS, PLANT, PLANT_STRIDE, type Plants, swayAmplitude } from './scatter';
 import { TUSSOCK_KIND } from './tussocks';
 
@@ -503,6 +504,11 @@ export function createMeadow(plants: Plants, light: LightUniforms): Meadow {
   const gustFront = uniform(0);
   const gustTimesS = GUST_TIMES;
   const sunsetAt = STOP_IDS.indexOf('sunset');
+  /** s38 (Task 21b, `?mh=0` off): at Midnight the nearest plants keep more of their colour (the render's gold grass,
+   *  pink thrift; D59: colour must not vanish); the far moor stays grey-violet */
+  const midnightAt = STOP_IDS.indexOf('midnight');
+  const nearColour = uniform(0);
+  const nearColourOn = moorOn() ? 1 : 0;
   /** where the wind blows TO, three.js x, z (unit) */
   const windTo = uniform(new Vector2(0, 1));
   /** each mesh's own share (plantWeight), read per object so all of them share one material (D13) */
@@ -656,7 +662,15 @@ export function createMeadow(plants: Plants, light: LightUniforms): Meadow {
     .mul(float(1).sub(step(2.5, kind)))
     .mul(step(0.3, part))
     .mul(float(1).sub(isEye));
-  const shaded = varying(vec4(mix(seen, vec3(grey).mul(vec3(0.8, 0.92, 1.25)), moonlit.mul(0.5)), thriftHead));
+  const nearEye = nearColour.mul(smoothstep(14, 5, positionWorld.distance(cameraPosition))).mul(step(kind, 4.5));
+  // near grass at Midnight: warmer and a little brighter (the render's olive-gold bank), less of the Purkinje grey
+  const warmed = seen.mul(mix(vec3(1), vec3(1.55, 1.35, 0.85), nearEye.mul(float(1).sub(step(1.5, kind)))));
+  const shaded = varying(
+    vec4(
+      mix(warmed, vec3(grey).mul(vec3(0.8, 0.92, 1.25)), moonlit.mul(0.5).mul(float(1).sub(nearEye.mul(0.6)))),
+      thriftHead,
+    ),
+  );
   const q = positionWorld.div(0.007);
   const cell = q.floor();
   const fromCentre = q.fract().sub(0.5).length();
@@ -747,6 +761,7 @@ export function createMeadow(plants: Plants, light: LightUniforms): Meadow {
       const g = gustAt(f.timeS, gustTimesS);
       const [ex, , ez] = f.pose.position;
       gustAmp.value = GUST_ON * g.amp * plantWeight(f.state, sunsetAt) * smoothstepJS(1.5, 2, w.beaufort);
+      nearColour.value = nearColourOn * plantWeight(f.state, midnightAt);
       gustFront.value = ex * windTo.value.x + ez * windTo.value.y + g.front;
     },
     setTier(t: TierSettings) {

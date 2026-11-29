@@ -526,6 +526,9 @@ export function createCaps(grove: GrovePart, instances: Float32Array): WorldPart
  */
 export const LONE_MIDNIGHT = { model: 2, x: 586.1, y: -958.0, scale: 3.5, turnDeg: 200, tiltDeg: 6 } as const;
 
+/** The lone tree's crown (s38): half of its clumps of 0.3 m in the model (about 1 m at its scale of 3.5), each 0.9. */
+export const LONE_CROWN: CrownTrim = { minZ: 0, keep: 0.5, scale: 0.9, cell: 0.3 };
+
 export function createLoneTree(grove: GrovePart, groundAt: HeightAt): WorldPart {
   const t = LONE_MIDNIGHT;
   const tilt = (t.tiltDeg * Math.PI) / 180;
@@ -541,7 +544,11 @@ export function createLoneTree(grove: GrovePart, groundAt: HeightAt): WorldPart 
     0,
     (t.turnDeg * Math.PI) / 180,
   ]);
-  const g = bakeGrove({ instances, protos: grove.protos }, groundAt);
+  // s38 (finish plan §3 VI, Task 21d; `?mt=0` the old dense crown): the crown read as one black blob; whole clumps
+  // dropped (Sunset's method, s35) so the aurora and sky show between them and the limbs read, with a faint wood rim
+  const thin = typeof location === 'undefined' || new URLSearchParams(location.search).get('mt') !== '0';
+  const protos = thin ? grove.protos.map((p, k) => (k === t.model ? trimCrown(p, LONE_CROWN) : p)) : grove.protos;
+  const g = bakeGrove({ instances, protos, woodRim: thin ? WOOD_RIM : 0 }, groundAt);
   const geometry = groveGeometry(g);
   const mesh = new Mesh(geometry, grove.material);
   mesh.name = 'lonetree';

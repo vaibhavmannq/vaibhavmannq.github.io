@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RIDGE_R, ridgeGeometry, ridgeHeight, scatterRidge } from '../../src/world/ridge';
+import { RIDGE_R, ridgeGeometry, ridgeHeight, scatterRidge, THRIFT_KNOLL } from '../../src/world/ridge';
 import { PLANT, PLANT_STRIDE } from '../../src/world/scatter';
 
 // A stand-in for the 8 m grid at Midnight: a crest along y at x = 600 whose sides fall away steeply (s19 ground-scan:
@@ -10,7 +10,8 @@ const fwd = (d: number) =>
   [site.x + d * Math.sin((site.yaw * Math.PI) / 180), site.y + d * Math.cos((site.yaw * Math.PI) / 180)] as const;
 
 describe('ridgeHeight (plan M6 Task 2)', () => {
-  const h = ridgeHeight(live, site);
+  // the shoulder's shape without the moor's knoll and bank (s38, `?mh=0`); the knoll is checked below
+  const h = ridgeHeight(live, site, false);
   it('stands the eye on its own ground', () => {
     expect(Math.abs(h(site.x, site.y) - site.ground)).toBeLessThan(0.05);
   });
@@ -37,6 +38,29 @@ describe('ridgeHeight (plan M6 Task 2)', () => {
   });
 });
 
+describe('the moor (s38, Task 21b)', () => {
+  it("raises the thrift's knoll low centre ahead, about its height over the bare shoulder", () => {
+    const bare = ridgeHeight(live, site, false);
+    const moor = ridgeHeight(live, site, true);
+    const [x, y] = fwd(THRIFT_KNOLL.ahead);
+    const lift = moor(x, y) - bare(x, y);
+    expect(lift).toBeGreaterThan(THRIFT_KNOLL.height * 0.7);
+    expect(lift).toBeLessThan(THRIFT_KNOLL.height * 1.3);
+    expect(Math.abs(moor(site.x, site.y) - site.ground)).toBeLessThan(0.05);
+  });
+  it('scatters heather clumps, a grass bank and thrift, none at the eye', () => {
+    const h = ridgeHeight(live, site, true);
+    const p = scatterRidge(h, site, 5, true);
+    const rows = Array.from({ length: p.length / PLANT_STRIDE }, (_, i) =>
+      p.slice(i * PLANT_STRIDE, (i + 1) * PLANT_STRIDE),
+    );
+    expect(rows.filter((r) => r[5] === PLANT.heather).length).toBeGreaterThan(800);
+    expect(rows.filter((r) => r[5] === PLANT.tall).length).toBeGreaterThan(300);
+    expect(rows.filter((r) => r[5] === PLANT.pink).length).toBeGreaterThan(60);
+    for (const r of rows) expect(Math.hypot((r[0] as number) - site.x, (r[1] as number) - site.y)).toBeGreaterThan(1.2);
+  });
+});
+
 describe('ridgeGeometry', () => {
   it('is a disc of 1 m cells around the eye, in three.js axes, with UVs onto the colour map', () => {
     const meta = { x0: -2000, y0: -2000, step: 8, nx: 501, ny: 501 };
@@ -54,9 +78,9 @@ describe('ridgeGeometry', () => {
   });
 });
 
-describe('scatterRidge', () => {
-  const h = ridgeHeight(live, site);
-  const p = scatterRidge(h, site, 5);
+describe('scatterRidge (the old carpet, `?mh=0`)', () => {
+  const h = ridgeHeight(live, site, false);
+  const p = scatterRidge(h, site, 5, false);
   const rows = Array.from({ length: p.length / PLANT_STRIDE }, (_, i) =>
     p.slice(i * PLANT_STRIDE, (i + 1) * PLANT_STRIDE),
   );
@@ -72,6 +96,6 @@ describe('scatterRidge', () => {
     }
   });
   it('is the same every visit', () => {
-    expect(Array.from(scatterRidge(h, site, 5).slice(0, 40))).toEqual(Array.from(p.slice(0, 40)));
+    expect(Array.from(scatterRidge(h, site, 5, false).slice(0, 40))).toEqual(Array.from(p.slice(0, 40)));
   });
 });

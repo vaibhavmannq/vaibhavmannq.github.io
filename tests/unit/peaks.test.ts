@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { boxExit, PEAK_FOOT, PEAK_LAYERS, PLAIN_Z, peakGeometry, peakPresence, peakTop } from '../../src/world/peaks';
+import {
+  boxExit,
+  MASSIF_LAYERS,
+  MASSIF_PEAK,
+  massifDeg,
+  PEAK_FOOT,
+  PEAK_LAYERS,
+  PLAIN_Z,
+  peakGeometry,
+  peakPresence,
+  peakTop,
+} from '../../src/world/peaks';
 
 describe('peaks (plan M6 Task 4)', () => {
   it('stand farther and higher layer by layer, each within its own band', () => {
@@ -60,5 +71,28 @@ describe('peaks off the eye (M8.5 #10)', () => {
       const d = Math.hypot((g.position[i] as number) - eye.x, -(g.position[i + 2] as number) - eye.y);
       expect(d).toBeGreaterThanOrEqual(299);
     }
+  });
+});
+
+describe('the massif (s38, Task 21f)', () => {
+  it('has one dominant peak near the gaze, well above every other top in view', () => {
+    const at = (a: number) => massifDeg(a);
+    let best = -1e9;
+    let bestA = 0;
+    for (let a = -60; a <= 60; a += 0.5)
+      if (at(a) > best) {
+        best = at(a);
+        bestA = a;
+      }
+    expect(Math.abs(bestA - MASSIF_PEAK)).toBeLessThan(4);
+    expect(best).toBeGreaterThan(9);
+    for (let a = -60; a <= 60; a += 0.5) if (Math.abs(a - MASSIF_PEAK) > 12) expect(at(a)).toBeLessThan(best - 3);
+  });
+  it('builds fewer, rounder layers whose feet sit at the deck line', () => {
+    const g = peakGeometry({ x: 600, y: -950, z: 285.9 }, -95, undefined, false);
+    let minY = 1e9;
+    for (let i = 1; i < g.position.length; i += 3) minY = Math.min(minY, g.position[i] as number);
+    expect(minY).toBeGreaterThan(PLAIN_Z - 10);
+    expect(MASSIF_LAYERS.length).toBe(4);
   });
 });

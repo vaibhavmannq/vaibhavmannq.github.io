@@ -7,7 +7,7 @@ import { SHOTS } from '../../src/journey/shots';
 import { STOPS } from '../../src/journey/stops';
 import { buildTrack, frameAt } from '../../src/journey/timeline';
 import { STOP_IDS } from '../../src/journey/types';
-import { CLOUD_STEP, cloudGrid, cloudTop, deckWeight } from '../../src/world/cloudSea';
+import { CLOUD_STEP, cloudGrid, cloudTop, deckWeight, gradedLines } from '../../src/world/cloudSea';
 
 const cfg = SHOTS.midnight.cloudsea;
 if (!cfg) throw new Error('shots.json has no sea of cloud');
@@ -64,5 +64,18 @@ describe('the sea of cloud (spec §9.10)', () => {
       }
     }
     expect(low).toEqual([]);
+  });
+});
+
+describe('gradedLines (s38: the deck carried out on a coarser grid)', () => {
+  it('runs fine over the box and coarse out to the outer box, in order, ending on both edges', () => {
+    const xs = gradedLines(-1600, 380, 8, -3600, 380, 24);
+    expect(xs[0]).toBe(-3600);
+    expect(xs[xs.length - 1]).toBe(380);
+    for (let i = 1; i < xs.length; i++) expect((xs[i] as number) - (xs[i - 1] as number)).toBeGreaterThan(0);
+    for (let i = 1; i < xs.length; i++) expect((xs[i] as number) - (xs[i - 1] as number)).toBeLessThanOrEqual(24.01);
+    expect(xs.filter((x) => x >= -1600).length).toBe(249);
+    const ys = gradedLines(-2200, -100, 8, -3600, 1400, 24);
+    expect(ys[ys.length - 1]).toBeCloseTo(1400);
   });
 });
