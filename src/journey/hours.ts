@@ -146,7 +146,8 @@ export const BLUE_SILHOUETTE = (() => {
   const rim = Number.isFinite(r) ? Math.max(0, r as number) : dark;
   // s36: the floor at 0.4 by default (the arch and stacks near-black as the render; shots `bh-sheet.jpg`): the owner's
   // blacks call (D56/D59), so `?bh=0` is the look before and `?bh=1,1,1` keeps the floor as it was
-  const floor = Number.isFinite(f) ? Math.max(0, f as number) : dark === 0 ? 1 : 0.4;
+  // s36, owner (D59 reconfirmed): not the renders' blacks; the floor stays `today` by default (`?bh=1,1,0.4` the darker try)
+  const floor = Number.isFinite(f) ? Math.max(0, f as number) : 1;
   return { dark, rim, floor };
 })();
 if (BLUE_SILHOUETTE.dark === 0 && BLUE_SILHOUETTE.rim === 0) SILHOUETTE.bluehour = 0;
@@ -189,7 +190,7 @@ NIGHT_WALLS.night = NIGHT_WALL_LOOK.strength;
 export const NIGHT_BLACKS = (() => {
   const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('nb');
   const v = q === null || q === '' ? Number.NaN : Number(q);
-  return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.6; // s36: 0.6 (Blue hour's 0.4 floor) from the shots
+  return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0; // s36, owner (D59 reconfirmed): `today` by default; `?nb=0.6` the darker try
 })();
 if (NIGHT_BLACKS !== 0) SHADOW_FLOOR.night = SHADOW_FLOOR.night.map((c) => c * (1 - NIGHT_BLACKS)) as RGB;
 

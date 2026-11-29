@@ -421,3 +421,10 @@ flying in the distance": the skein is gone, the gulls kept. On Dusk (asked by s3
 flowers on the right slope yes ("flowers are always welcomed"), the new lanterns kept, ripples on the water yes. He ran a
 second session (s35b) beside this one to use more of the session allowance; they shared the laptop by a lock file and
 messages, s35b's branch merged at the close.
+
+**D63 · 2026-11-29 · (owner, s36) Not the renders' blacks; no subagents.** "are we aiming for all black renders? If yes
+we moved ahead from that and decided for not exactly the black from render as it defeats the point of our work we have
+done to create good contrast and add colour to the world": D59's `today` blacks stand everywhere; the renders are the
+reference for composition, shapes, light and mood, never for black levels (Blue hour's and Night's darker floors are
+switches only). Also: "don't use subagents after this and review everything subagents has done ... BE BRUTAL": work
+inline; ratings at full 1920 × 1080 against the render, flaws first (R275).
