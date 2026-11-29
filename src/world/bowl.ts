@@ -61,6 +61,32 @@ export function fallsKind(): FallsKind {
   const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('falls');
   return q === 'plunge' || q === 'shoulder' || q === 'old' ? q : FALLS_DEFAULT;
 }
+/**
+ * s37 Task 20d (`?nf=`; Night draft gaps 3 and 9; research m85 §3; owner `waterfall` 5, Abiqua): the plunge 1.5x wider
+ * (five ropes, centred on the alcove), brighter low than high; a skirt of spray ~3x the foot across and ~25 % of the
+ * drop tall, the frame's brightest white; slow rings on the water from the foot; a low mist band along the walls' foot
+ * across the frame. All in the falls' one mesh and material (no new shader to pre-build, R38). `?nf=0` is today's
+ * plunge; `?nf=1,skirt,rings,band` scales the last three (default 1 each; 0 drops one). Plunge only: `?falls=shoulder`
+ * and `?falls=old` ignore it.
+ */
+export interface NightFalls {
+  on: boolean;
+  skirt: number;
+  rings: number;
+  band: number;
+}
+export function nightFalls(): NightFalls {
+  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('nf') ?? '');
+  const [o, s, r, b] = q.split(',').map((v) => (v.trim() === '' ? Number.NaN : Number(v)));
+  const k = (v: number | undefined) => (Number.isFinite(v) ? Math.max(0, v as number) : 1);
+  return { on: o !== 0, skirt: k(s), rings: k(r), band: k(b) };
+}
+/** Under `?nf`: the alcove's front rows are stumps this far round each side (degrees; was ALCOVE_HALF + 6), the lip
+ * row stands to the rim this far (was ALCOVE_HALF), and no drum lies this close (was 7): the wider sheet falls clear. */
+export const NF_STUMP = 14.5;
+export const NF_LIP = 9.5;
+const NF_DRUMS = 12;
+const wideFalls = (kind: FallsKind, nf: boolean) => nf && kind === 'plunge';
 /** The shoulder: the alcove's three front rows under the fall's right third (azimuths), broken at these heights. */
 export const SHOULDER = { az: [2.2, 7.5] as const, tops: [15.8, 16.4, 17.0] as const };
 /** In the new falls the alcove's front rows are stumps at the water elsewhere, so the sheet falls clear. */
@@ -193,7 +219,9 @@ function setTop(row: number, az: number, rim: number, s: WallSet, jit: number): 
 export function bowlPrisms(
   clear: readonly { x: number; y: number; r: number }[] = [],
   kind: FallsKind = fallsKind(),
+  nf: boolean = nightFalls().on,
 ): Prism[] {
+  const wide = wideFalls(kind, nf);
   const r = mulberry32(BOWL.seed);
   const rs = mulberry32(BOWL.seed * 7 + 3); // the sets: their own stream, so every prism stays where it was
   let setNo = 0;
@@ -230,7 +258,7 @@ export function bowlPrisms(
       const inAlcove = off < ALCOVE_HALF;
       // the new falls are 10 m wide at the foot: their stumps reach a little past the alcove (s26: tall colonnade cut
       // the sheet's lower corners)
-      const ledge = row < LEDGE.length && (inAlcove || (kind !== 'old' && off < ALCOVE_HALF + 6));
+      const ledge = row < LEDGE.length && (inAlcove || (kind !== 'old' && off < (wide ? NF_STUMP : ALCOVE_HALF + 6)));
       // (one draw of r() in every branch, so every other prism of the bowl stays where it was)
       let top =
         ledge || (kind === 'old' && inAlcove)
@@ -244,7 +272,7 @@ export function bowlPrisms(
         top = struck
           ? (SHOULDER.tops[row] as number) + (top - (LEDGE[row] as number))
           : STUMP[0] + (STUMP[1] - STUMP[0]) * (top - (LEDGE[row] as number) + 0.1) * 5;
-      } else if (inAlcove && row === LEDGE.length && kind !== 'old') top = rim; // the lip: the fall leaves this row's top
+      } else if ((wide ? off < NF_LIP : inAlcove) && row === LEDGE.length && kind !== 'old') top = rim; // the lip: the fall leaves this row's top
       const lean = rad(wallLean(az) + (r() - 0.5) * 1.2);
       const out_ = [Math.sin(rad(az)), Math.cos(rad(az))];
       const x = BOWL.x + out_[0] * rr;
@@ -288,7 +316,7 @@ export function bowlPrisms(
   let placed = 0;
   while (placed < BOWL.drums) {
     const az = r() * 360;
-    if (Math.abs(wrap(az - FALLS_AZ)) < 7) continue;
+    if (Math.abs(wrap(az - FALLS_AZ)) < (wide ? NF_DRUMS : 7)) continue;
     const out_ = r() ** 1.6 * 7.5;
     const rr = wallRadius(az) - 0.4 - out_;
     const crest = 2.6 * (1 - out_ / 7.5) - 0.7;
@@ -349,19 +377,41 @@ export interface Strand {
   rows: FallRow[];
   seed: number;
   after?: number;
+  /** `?nf`: the strand leans with the wall's curve (coast y per metre east across it), so its edges stay in front */
+  tilt?: number;
+}
+
+/** `?nf`: one strip of the low mist band along the walls' foot (coast axes; s = metres along / 22, fade 0..1). */
+export interface MistStrip {
+  h: number;
+  pts: { x: number; y: number; s: number; fade: number }[];
 }
 
 export interface FallsLayout {
   kind: FallsKind;
+  /** `?nf` (s37 Task 20d): the wide plunge with its skirt, rings and mist band */
+  wide: boolean;
   strands: Strand[];
   /** where the water lands: the boiling foam's disc */
   pool: { x: number; y: number; r: number };
   /** mist sources: the pool, and the strike (shoulder) or the ledge (old) (centre, half-width across, depth, height) */
   mists: { x: number; y: number; z: number; w: number; d: number }[];
   /** the white skirt of spray at the foot (Abiqua: ~3 x the fall's foot across, ~25 % of the drop high) */
-  skirt: { x: number; y: number; r0: number; r1: number; h: number } | null;
+  skirt: {
+    x: number;
+    y: number;
+    r0: number;
+    r1: number;
+    h: number;
+    /** `?nf`: the curtain's base and top lines (SKIRT_SEGMENTS + 1 points each, coast xy), in place of the round */
+    arc?: { base: [number, number][]; top: [number, number][] };
+  } | null;
   /** the shoulder strike, where there is one */
   strike: { x: number; y: number; z: number } | null;
+  /** `?nf`: how far the rings on the water spread from the foot (the foam disc's outer radius, pool radii; 1 = none) */
+  rings: number;
+  /** `?nf`: the low mist band along the walls' foot */
+  band: MistStrip[];
 }
 
 export const FALL_ROWS = 40;
@@ -434,12 +484,133 @@ const ROPES: readonly (readonly [number, number, number, number, number, boolean
 /** The lip's forward speed (m/s): the sheet clears the alcove's stumps and lands ~2.6 m out. */
 const THROW = 0.95;
 
+/** One row of a free-falling rope, `z` metres up, its lip at (x0, yLip) on the rim. */
+function ropeRow(x0: number, x1: number, w0: number, w1: number, rim: number, yLip: number, z: number): FallRow {
+  const d = rim - z;
+  const t = Math.sqrt((2 * d) / G);
+  const f = d / rim;
+  // s26 look: straight ropes made a rectangle curtain; each sways and necks a little down the drop (its own phase)
+  const sway = 0.15 * Math.sin(d * 0.31 + x0 * 1.7) * Math.min(1, d / 4);
+  const neck = 1.08 + 0.07 * Math.sin(d * 0.47 + x0 * 2.3) * Math.min(1, d / 4);
+  return {
+    x: x0 + (x1 - x0) * f + sway,
+    y: yLip - THROW * t,
+    z,
+    w: (w0 + (w1 - w0) * f) * neck,
+    fall: t,
+    white: clamp01((d - 0.5) / 4),
+  };
+}
+
+/** Points along the `?nf` skirt's base and top lines (waterfall.ts SKIRT_SEGMENTS + 1). */
+export const SKIRT_POINTS = 24;
+
+/**
+ * `?nf` (s37 Task 20d): five ropes of uneven width centred on the alcove, ~12.5 m at the lip and ~15 m at the foot
+ * (1.5x today's 8.3 and 10; Abiqua's 0.25 and 0.36 x the drop would be 9 and 13 m). The ride to Midnight passes the
+ * left edge (tested >= 1.5 m). No thin stray strand (R197).
+ */
+const ROPES_WIDE: readonly (readonly [number, number, number, number, number])[] = [
+  [-324.6, -325.2, 1.1, 1.5, 1],
+  [-322.3, -322.6, 1.3, 1.7, 2],
+  [-319.8, -319.8, 1.2, 1.8, 3],
+  [-317.4, -317.1, 1.2, 1.6, 4],
+  [-314.8, -313.9, 1.4, 1.9, 6],
+];
+
+/** Pure: where the wall's line `out` metres behind its inner face crosses an x (coast) near the falls. */
+function wallYAt(x: number, out: number): number {
+  let az = 0;
+  for (let i = 0; i < 5; i++) {
+    const rr = wallRadius(az) + out;
+    az = (Math.asin(Math.max(-1, Math.min(1, (x - BOWL.x) / rr))) * 180) / Math.PI;
+  }
+  return BOWL.y + Math.cos(rad(az)) * (wallRadius(az) + out);
+}
+
+/**
+ * Pure: the `?nf` falls. The wider sheet reaches past the alcove's middle, where the wall curves toward the lagoon, so
+ * each rope's lip follows the lip row's face (a chord, which lies in front of the curve) instead of one straight line.
+ * The skirt is a curtain ~3x the foot across, 25 % of the drop tall (Abiqua), bowed toward the lagoon and kept in front
+ * of the wall's foot; the shader shapes it into a mound. The mist band: two strips round the walls' foot.
+ */
+function wideLayout(): FallsLayout {
+  const step = BOWL.spacing * 0.87;
+  const col = (BOWL.size[0] + BOWL.size[1]) / 2;
+  const rim = wallHeight(FALLS_AZ) - 0.1;
+  const lipY = (x: number) => wallYAt(x, step * LEDGE.length) - col - 0.3;
+  const strands: Strand[] = [];
+  let footY = 0;
+  let footW = Number.POSITIVE_INFINITY;
+  let footE = Number.NEGATIVE_INFINITY;
+  for (const [x0, x1, w0, w1, seed] of ROPES_WIDE) {
+    const yW = lipY(x0 - w0 * 1.25);
+    const yE = lipY(x0 + w0 * 1.25);
+    const yC = Math.min((yW + yE) / 2, lipY(x0));
+    const rows: FallRow[] = [];
+    for (let i = 0; i <= FALL_ROWS; i++) rows.push(ropeRow(x0, x1, w0, w1, rim, yC, rim * (1 - i / FALL_ROWS)));
+    const foot = rows[FALL_ROWS] as FallRow;
+    footY += foot.y / ROPES_WIDE.length;
+    footW = Math.min(footW, foot.x - foot.w);
+    footE = Math.max(footE, foot.x + foot.w);
+    strands.push({ rows, seed, tilt: (yE - yW) / (2.5 * w0) });
+  }
+  const px = (footW + footE) / 2;
+  // the skirt: 3x the foot across (Abiqua), the base 1 m in front of the foot or the front row's face, bowed 1.6 m
+  // toward the lagoon in the middle; the top 0.6x as wide and 1.5 m farther out (the spray billows forward)
+  const half = 1.5 * (footE - footW);
+  const front = (x: number) => wallYAt(x, 0) - col;
+  const base: [number, number][] = [];
+  const top: [number, number][] = [];
+  for (let k = 0; k <= SKIRT_POINTS; k++) {
+    const s = k / SKIRT_POINTS - 0.5;
+    const at = (x: number, out: number): [number, number] => [
+      x,
+      Math.min(front(x), footY) - 1.0 - 1.6 * (1 - 4 * s * s) - 1.4 * 4 * s * s - out,
+    ];
+    base.push(at(px + 2 * s * half, 0));
+    top.push(at(px + 2 * s * half * 0.6, 1.5));
+  }
+  // the band: over the water along the walls' foot, all round but the falls (the skirt is there), faded in by 30°
+  const band: MistStrip[] = [];
+  for (const [off, h, s0] of [
+    [2.4, 2.8, 0],
+    [5.6, 3.9, 7.3],
+  ] as const) {
+    const pts: MistStrip['pts'] = [];
+    let s: number = s0;
+    for (let az = 16; az <= 344; az += 2) {
+      const rr = wallRadius(az) - col - off;
+      const x = BOWL.x + Math.sin(rad(az)) * rr;
+      const y = BOWL.y + Math.cos(rad(az)) * rr;
+      const prev = pts[pts.length - 1];
+      if (prev) s += Math.hypot(x - prev.x, y - prev.y) / 22;
+      pts.push({ x, y, s, fade: smooth((Math.abs(wrap(az - FALLS_AZ)) - 16) / 14) });
+    }
+    band.push({ h, pts });
+  }
+  return {
+    kind: 'plunge',
+    wide: true,
+    strands,
+    pool: { x: px, y: footY - 1.2, r: 10 },
+    mists: [
+      { x: px, y: footY - 0.8, z: 0.6, w: 19, d: 9 },
+      { x: px, y: footY - 0.2, z: 2.4, w: 12, d: 2.5 },
+    ],
+    skirt: { x: px, y: footY, r0: half, r1: half, h: 0.25 * rim, arc: { base, top } },
+    strike: null,
+    rings: 2.5,
+    band,
+  };
+}
+
 /**
  * Pure: the falls (research/m85-night-falls-and-walls.md §3). `plunge` and `shoulder` are one body of water from the rim
  * to the lagoon; in `shoulder` the right third strikes the broken columns at ~16 m, bursts white, kicks out and falls
  * on wider with its speed restarted. `old` is M5's two tiers.
  */
-export function fallsLayout(kind: FallsKind = fallsKind()): FallsLayout {
+export function fallsLayout(kind: FallsKind = fallsKind(), nf: boolean = nightFalls().on): FallsLayout {
   if (kind === 'old') {
     const o = oldRibbons();
     const strands = o.ribbons.map((rb) => {
@@ -458,29 +629,16 @@ export function fallsLayout(kind: FallsKind = fallsKind()): FallsLayout {
       }
       return { rows, seed: rb.seed };
     });
-    return { kind, strands, pool: o.pool, mists: o.mists, skirt: null, strike: null };
+    return { kind, wide: false, strands, pool: o.pool, mists: o.mists, skirt: null, strike: null, rings: 1, band: [] };
   }
+  if (wideFalls(kind, nf)) return wideLayout();
   const R = wallRadius(FALLS_AZ);
   const step = BOWL.spacing * 0.87;
   const col = (BOWL.size[0] + BOWL.size[1]) / 2;
   const yLip = BOWL.y + R + step * LEDGE.length - col - 0.3;
   const rim = wallHeight(FALLS_AZ) - 0.1;
-  const free = (x0: number, x1: number, w0: number, w1: number, z: number): FallRow => {
-    const d = rim - z;
-    const t = Math.sqrt((2 * d) / G);
-    const f = d / rim;
-    // s26 look: straight ropes made a rectangle curtain; each sways and necks a little down the drop (its own phase)
-    const sway = 0.15 * Math.sin(d * 0.31 + x0 * 1.7) * Math.min(1, d / 4);
-    const neck = 1.08 + 0.07 * Math.sin(d * 0.47 + x0 * 2.3) * Math.min(1, d / 4);
-    return {
-      x: x0 + (x1 - x0) * f + sway,
-      y: yLip - THROW * t,
-      z,
-      w: (w0 + (w1 - w0) * f) * neck,
-      fall: t,
-      white: clamp01((d - 0.5) / 4),
-    };
-  };
+  const free = (x0: number, x1: number, w0: number, w1: number, z: number): FallRow =>
+    ropeRow(x0, x1, w0, w1, rim, yLip, z);
   const strands: Strand[] = [];
   let strike: FallsLayout['strike'] = null;
   for (const [x0, x1, w0, w1, seed, struck] of ROPES) {
@@ -515,6 +673,9 @@ export function fallsLayout(kind: FallsKind = fallsKind()): FallsLayout {
   const px = (ROPES[0][1] + ROPES[3][1]) / 2;
   return {
     kind,
+    wide: false,
+    rings: 1,
+    band: [],
     strands,
     pool: { x: px, y: yFoot - 1.0, r: 8 },
     mists: [
@@ -780,13 +941,17 @@ const RIM_TREES: readonly (readonly [number, number, number])[] = [
  * line, most near the falls (the spray zone), as grove instances (10 floats each, z the column's top). At Night's light
  * the shelf barely reads as rock; plants on it draw the line.
  */
-export function ledgePlants(prisms: readonly Prism[]): Float32Array {
+export function ledgePlants(
+  prisms: readonly Prism[],
+  wide: boolean = wideFalls(fallsKind(), nightFalls().on),
+): Float32Array {
   const r = mulberry32(BOWL.seed + 17);
   const used = new Set<number>();
   const out: number[] = [];
-  // near the falls first (up to 10), then the rest of the wall the stop faces (up to 16 in all)
+  // near the falls first (up to 10), then the rest of the wall the stop faces (up to 16 in all); under `?nf` the near
+  // ones start past the wide sheet's stumps at the water, and more of them are kept
   for (const [lo, hi, cap, keep] of [
-    [10, 32, 10, 0.6],
+    wide ? [NF_STUMP + 1, 34, 10, 0.9] : [10, 32, 10, 0.6],
     [32, 62, 16, 0.25],
   ] as const)
     for (const p of prisms) {
