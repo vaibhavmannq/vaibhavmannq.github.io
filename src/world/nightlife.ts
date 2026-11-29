@@ -162,7 +162,7 @@ export function nightFliesOn(search: string): boolean {
 }
 
 /** The clumped reeds at the high tier (D54: low draws a share of every clump, never fewer clumps). */
-export const CLUMP_BLADES = 1500;
+export const CLUMP_BLADES = 800; // s37 (finish plan §3 Night 2): sparser (was 1500)
 /** The share of CLUMP_BLADES each tier draws: low a complete picture first, denser up the tiers. */
 export function reedShare(grass: number): number {
   return Math.min(1, Math.max(0.5, grass));
@@ -246,7 +246,7 @@ export function reedClumps(n = CLUMP_BLADES): Float32Array {
       const dir = a + (r() - 0.5) * 0.8;
       const lean = 0.08 + 0.55 * e ** 1.3 + 0.12 * r();
       // a pixel or more wide wherever it stands (far blades a little wider, no shimmer)
-      const width = (0.011 + 0.005 * r()) * Math.max(1, dist / 4.5);
+      const width = (0.0075 + 0.0035 * r()) * Math.max(1, dist / 4.5); // s37: thinner (was 0.011 + 0.005)
       blades.push({ rank: r(), v: [x, y, h, dir, lean, r(), width] });
     }
   });
@@ -456,10 +456,12 @@ export function createNightLife(
   if (newReeds) {
     // Task 20f (render: teal blades lit along their upper half against black water): dark at the root, a dim teal up
     // the blade, a little brighter at the tip; every blade its own strength (never one even sheet)
-    const lit = smoothstep(0.12, 0.85, along);
-    const teal = vec3(0.05, 0.3, 0.26)
+    // s37 (finish plan §3 Night 2; R275: "bright gamey cyan blades"): dark teal stems, only the upper third catching the
+    // light and the tip a little brighter
+    const lit = smoothstep(0.5, 0.95, along);
+    const teal = vec3(0.03, 0.15, 0.13)
       .mul(lit)
-      .add(vec3(0.05, 0.2, 0.15).mul(smoothstep(0.82, 0.98, along)));
+      .add(vec3(0.1, 0.42, 0.32).mul(smoothstep(0.84, 0.99, along)));
     // s36 shots (`s36/nn/on-0.png`): at Night's exposure the blades read as bright cartoon cyan; the render's are dark
     // teal lit only along their upper half: their light × REED_LIGHT (`?nrb=` while tuning)
     rm.colorNode = vec3(0.004, 0.009, 0.01)

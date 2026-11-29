@@ -7,7 +7,7 @@ const curves = coronaCurves();
 
 describe("Night's corona (plan M5 Task 3; book §5; owner aurora 3, 9)", () => {
   it('is one line per curtain, the size the aurora part takes', () => {
-    expect(curves.length).toBe(3);
+    expect(curves.length).toBe(4);
     for (const c of curves) expect(c.length).toBe(CORONA_SAMPLES * 3);
   });
 

@@ -30,12 +30,16 @@ interface Curtain {
 
 /** The curtains, nearest and brightest first. */
 export const CURTAINS: readonly Curtain[] = [
-  // the main fold, its foot over the falls and the far rim, its rays climbing overhead
-  { az: [-78, 34], el: [21, 27], fold: [9, 1.5], reach: 0.88, brightness: 1 },
-  // a second fold higher up, mostly seen when the visitor looks up, and in pieces in the frame's top
-  { az: [-52, 58], el: [33, 38], fold: [7, 2.2], reach: 0.8, brightness: 0.6 },
+  // the main fold, its foot over the falls and the far rim; s37 (finish plan §3 Night 4; the render: one long curtain
+  // inside the frame's upper third, its bright foot ~19° up, its rays ~10° long): lower and shorter, so the fold's
+  // brightest part sits inside the frame instead of two blobs cut by its top (was el 21-27, reach 0.88)
+  { az: [-74, 30], el: [16.5, 19.5], fold: [10, 1.3], reach: 0.3, brightness: 1 },
+  // a second fold higher up, seen when the visitor looks up (s37: dimmer, so the frame's top is not two blobs)
+  { az: [-52, 58], el: [33, 38], fold: [7, 2.2], reach: 0.55, brightness: 0.45 },
   // the low band over the open west side (Amendment 1 §5), lying in the lagoon's mirror
   { az: [-86, -12], el: [9, 12], fold: [4, 1.2], reach: 0.3, brightness: 0.7 },
+  // s37: the render's second, lower curtain over the right of the frame, behind the falls
+  { az: [-4, 44], el: [9.5, 12.5], fold: [5, 1], reach: 0.2, brightness: 0.7 },
 ];
 
 const rad = (d: number) => (d * Math.PI) / 180;

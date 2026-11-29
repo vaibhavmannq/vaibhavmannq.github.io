@@ -90,7 +90,7 @@ describe("Night's fireflies and reeds (plan M5 Task 4; book §6; owner fireflies
       expect(bearing < 0 || d < 6).toBe(true); // far ones only on the buttress's (left) side
       if (d < 5) corners++;
       else buttress++;
-      expect(r[i * 7 + 6]).toBeGreaterThan(0.01);
+      expect(r[i * 7 + 6]).toBeGreaterThan(0.007); // s37: thinner blades (finish plan §3 Night 2)
     }
     expect(corners).toBeGreaterThan(CLUMP_BLADES * 0.5);
     expect(buttress).toBeGreaterThan(CLUMP_BLADES * 0.2);

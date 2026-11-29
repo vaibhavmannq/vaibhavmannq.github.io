@@ -870,16 +870,49 @@ export function bowlGeometry(prisms: readonly Prism[], fallsAt: { x: number; y: 
   return { position, normal, light, moss, column, index };
 }
 
+/** Two meshes' per-vertex values as one (one draw). */
+function joinGeometry(a: BowlGeometryData, b: BowlGeometryData | null): BowlGeometryData {
+  if (!b) return a;
+  const cat = <T extends Float32Array | Uint32Array>(x: T, y: T, make: (n: number) => T): T => {
+    const o = make(x.length + y.length);
+    o.set(x);
+    o.set(y, x.length);
+    return o;
+  };
+  const f = (n: number) => new Float32Array(n);
+  const base = a.position.length / 3;
+  const index = new Uint32Array(a.index.length + b.index.length);
+  index.set(a.index);
+  for (let i = 0; i < b.index.length; i++) index[a.index.length + i] = (b.index[i] as number) + base;
+  return {
+    position: cat(a.position, b.position, f),
+    normal: cat(a.normal, b.normal, f),
+    light: cat(a.light, b.light, f),
+    moss: cat(a.moss, b.moss, f),
+    column: cat(a.column, b.column, f),
+    index,
+  };
+}
+
 /** Night's bowl as a world part: one mesh, one draw, the shared rock material; drawn only near the lagoon. */
 export function createBowl(
   material: MeshStandardNodeMaterial,
   fallsAt: { x: number; y: number },
   camera: { x: number; y: number },
   roundStones = false,
+  /** s37: the shell walls (wallShell.ts shellGeometry), drawn in this mesh in place of the standing prisms */
+  shell: BowlGeometryData | null = null,
 ): WorldPart {
   // no drum within 4.5 m of the stop's eye (s18: one filled the lower left of the frame)
-  const prisms = bowlPrisms([{ ...camera, r: 4.5 }]);
-  const d = bowlGeometry(roundStones ? roundNear(prisms, camera) : prisms, fallsAt);
+  // s37: with the shell walls no drum within 14 m (R275 brutal review: the rounded stones there read as smooth black
+  // beans in the straight, left and down views)
+  const all = bowlPrisms([{ ...camera, r: shell ? 14 : 4.5 }]);
+  // s37: the shell walls keep only the fallen drums of the prisms (the heap at the foot)
+  const prisms = shell ? all.filter((p) => p.kind === 2) : all;
+  const d = joinGeometry(
+    bowlGeometry(roundStones ? roundNear(prisms, camera) : prisms, fallsAt),
+    shell,
+  );
   const n = d.position.length / 3;
   const position = new Float32Array(n * 3);
   const normal = new Float32Array(n * 3);
@@ -902,13 +935,17 @@ export function createBowl(
   geometry.computeBoundingSphere();
   const mesh = new Mesh(geometry, material);
   mesh.name = 'bowl';
-  mesh.visible = false;
+  // s37 (finish plan §4.7): processed from load and hidden by an empty draw range, so its buffers (the shell's are
+  // ~6 MB) are never set up mid-ride
+  mesh.frustumCulled = false;
+  const count = d.index.length;
+  geometry.setDrawRange(0, 0);
   return {
     object: mesh,
     update(f) {
       // only at Night and on the flights in and out (s18 census: from 1.8 km it cost Dusk, Midnight and Before dawn a
       // material each without being seen)
-      mesh.visible = f.state.a === NIGHT || f.state.b === NIGHT;
+      geometry.setDrawRange(0, f.state.a === NIGHT || f.state.b === NIGHT ? count : 0);
     },
     setTier() {},
     dispose() {
@@ -972,7 +1009,7 @@ export function ledgePlants(
 }
 
 /** Pure: grove instances (10 floats each, z the rim's top) for the rim's trees, a little behind the back row. */
-export function rimTrees(): Float32Array {
+export function rimTrees(topAt?: (az: number) => number): Float32Array {
   const back = BOWL.rows * BOWL.spacing * 0.87 + 1.4;
   const out: number[] = [];
   RIM_TREES.forEach(([az, size, model], i) => {
@@ -983,7 +1020,7 @@ export function rimTrees(): Float32Array {
       model,
       BOWL.x + Math.sin(rad(az)) * r,
       BOWL.y + Math.cos(rad(az)) * r,
-      wallHeight(az) - 0.6,
+      topAt ? topAt(az) - 0.9 : wallHeight(az) - 0.6, // s37: on the shell's top (wallShell.ts shellTop)
       scale,
       scale,
       scale,

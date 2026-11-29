@@ -42,6 +42,7 @@ import { createArch, createRockMaterial, decodeArch, type RimKey } from '../worl
 import { type AuroraData, createAurora } from '../world/aurora';
 import { loadBakedMaps, nearTapsFor } from '../world/baked';
 import { BOWL, bowlPrisms, createBowl, fallsLayout, ledgePlants, rimTrees } from '../world/bowl';
+import { shellGeometrySteps, shellLedgePlants, shellTop, wallKind } from '../world/wallShell';
 import { capInstances } from '../world/caps';
 import { caveLightSliced, caveLure, createCave, decodeCave, fungiLightSliced } from '../world/cave';
 import { caveFloorSite, floorGeometry, fungiClusters, scatterFloor } from '../world/caveFloor';
@@ -392,7 +393,12 @@ async function loadBase(
   ];
   // Night's fireflies and glowing reeds (plan M5 Task 4)
   parts.push(['nightlife', createNightLife(reducedMotion)]);
-  // Night's bowl of basalt columns (plan M5 Task 1): made here, no download.
+  // Night's bowl of basalt columns (plan M5 Task 1): made here, no download. s37: its layered stone walls in slices
+  const nightFalls = SHOTS.night.falls;
+  const shell =
+    nightFalls && wallKind() === 'shell'
+      ? await runSliced(shellGeometrySteps({ x: nightFalls.x, y: nightFalls.yLip }, { x: SHOTS.night.cam[0], y: SHOTS.night.cam[1] }), SLICE_MS, yieldTask)
+      : null;
   if (SHOTS.night.falls)
     parts.push([
       'bowl',
@@ -401,6 +407,8 @@ async function loadBase(
         { x: SHOTS.night.falls.x, y: SHOTS.night.falls.yLip },
         { x: SHOTS.night.cam[0], y: SHOTS.night.cam[1] },
         nightReedsOn(location.search), // Task 20f: the drums near the eye rounded (?nr=0 keeps them boxy)
+        // s37: layered stone walls in place of the prisms (`?wall=columns` the prisms)
+        shell,
       ),
     ]);
   // The cove's grass and flowers (plan M3 Task 1): made here from the base heights, no download.
@@ -641,8 +649,8 @@ async function loadBase(
         // trees along Night's rim (plan M8 Task 7), each standing on the rim's top
         // and shrubs on the colonnade's ledge (M8.5 #9), in the same draw; out of the lagoon's mirror (R203, s27: its
         // soft reflection looks the same without them, which cost 0.8 ms at low)
-        const ledge = ledgePlants(bowlPrisms());
-        const rim = new Float32Array([...rimTrees(), ...ledge]);
+        const ledge = wallKind() === 'shell' ? shellLedgePlants() : ledgePlants(bowlPrisms());
+        const rim = new Float32Array([...rimTrees(wallKind() === 'shell' ? shellTop : undefined), ...ledge]);
         const rimZ = new Map<string, number>();
         for (let i = 0; i < rim.length; i += 10) rimZ.set(`${rim[i + 1]},${rim[i + 2]}`, rim[i + 3] as number);
         const onRim = (x: number, y: number) => rimZ.get(`${x},${y}`) ?? 0;
