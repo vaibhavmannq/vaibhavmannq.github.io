@@ -70,9 +70,11 @@ const FLOOR_MIN = luminance([0x10, 0x12, 0x3a].map((v) => toLinear(v / 255)));
 describe('shadows keep colour (plan M2.5 Task 4; owner-references §14.4, §17)', () => {
   it('no hour’s shadow floor is darker than #10123a in linear light', () => {
     // D56 ("judge what looks good - rules can be bent"): Blue hour's floor at 0.4 under `?bh=` (s36, Task 19d: the
-    // arch and stacks as the render's near-black silhouettes), the owner's A/B; every other hour keeps the rule
+    // arch and stacks as the render's near-black silhouettes) and Night's at 0.5 under `?nb=` (s37, Task 20c: the right
+    // wall and the near shore near-black as the render), the owner's A/B; every other hour keeps the rule
     for (const h of Object.values(HOURS))
-      if (h.id !== 'bluehour') expect(luminance(shadowFloor(h)), h.id).toBeGreaterThanOrEqual(FLOOR_MIN);
+      if (h.id !== 'bluehour' && h.id !== 'night')
+        expect(luminance(shadowFloor(h)), h.id).toBeGreaterThanOrEqual(FLOOR_MIN);
   });
 
   it('the floor is tinted, not grey', () => {

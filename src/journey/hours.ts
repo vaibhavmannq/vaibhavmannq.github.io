@@ -153,6 +153,45 @@ if (BLUE_SILHOUETTE.dark === 0 && BLUE_SILHOUETTE.rim === 0) SILHOUETTE.bluehour
 if (BLUE_SILHOUETTE.floor !== 1)
   SHADOW_FLOOR.bluehour = SHADOW_FLOOR.bluehour.map((c) => c * BLUE_SILHOUETTE.floor) as RGB;
 
+/**
+ * Night's walls as dark rock (s37, Task 20b; the Night render: dark brown basalt with soft horizontal banding, moss only
+ * in a line low at the water, the falls the brightest thing; Abiqua, owner `waterfall` 5). Ours read as a lit green
+ * fence (s36 `night-high/now-R.png`: walls sRGB ~(19, 49, 38), the render's (30, 25, 21)): the aurora's green ambient
+ * (light.ts AURORA_AMBIENT, 5x green over red) lights every face, the moss spills down the high faces, and every prism
+ * shows its own tone. A per-hour weight on the shared rock material (arch.ts): the lit colour of dry rock re-toned to the
+ * render's brown at its own brightness x `dark`, banded; moss kept only low at the water and on the tops (the tier line,
+ * the rim); the prisms' tones and joints faded with distance. Night only, through its rides.
+ * `?nw=strength,dark,band,moss` for the owner's A/B: `?nw=0` the look before (nothing built); `strength` 0..1 (default
+ * 1); `dark` the dry rock's brightness against today's (default 0.8); `band` the bands' depth (default 0.25); `moss` x
+ * the aurora's olive light on the moss line at the water (default 1).
+ */
+export const NIGHT_WALLS: Partial<Record<StopId, number>> = { night: 1 };
+export const NIGHT_WALL_LOOK = (() => {
+  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('nw') ?? '');
+  const [s, d, b, m] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
+  const strength = Number.isFinite(s) ? Math.min(1, Math.max(0, s as number)) : 1;
+  const dark = Number.isFinite(d) ? Math.max(0, d as number) : 0.8;
+  const band = Number.isFinite(b) ? Math.min(0.9, Math.max(0, b as number)) : 0.25;
+  const moss = Number.isFinite(m) ? Math.max(0, m as number) : 1;
+  return { strength, dark, band, moss };
+})();
+NIGHT_WALLS.night = NIGHT_WALL_LOOK.strength;
+
+/**
+ * Night's blacks (s37, Task 20c; the owner's call, D56/D59, as Blue hour's `?bh=` floor at 0.4): the render is 45 %
+ * near-black (the right wall and the near shore black); ours ~20 %, and the right wall (s36 `now-R`, sRGB ~(16, 32, 40))
+ * is the hour's floor itself, (15, 25, 38). `?nb=` the share of Night's floor taken away (sRGB): `?nb=0` the look
+ * before, `?nb=0.6` Blue hour's 0.4, `?nb=1` none; default 0.5 (the floor alone (8, 13, 19)). The floor only lifts
+ * pixels under 4x its own luminance, so the falls, lanterns, corona and its mirror keep their colour; only Night, through
+ * its rides (Midnight keeps its own).
+ */
+export const NIGHT_BLACKS = (() => {
+  const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('nb');
+  const v = q === null || q === '' ? Number.NaN : Number(q);
+  return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5;
+})();
+if (NIGHT_BLACKS !== 0) SHADOW_FLOOR.night = SHADOW_FLOOR.night.map((c) => c * (1 - NIGHT_BLACKS)) as RGB;
+
 export const MIST: Record<StopId, number> = {
   golden: 0,
   sunset: 0,
@@ -213,6 +252,7 @@ function preset(id: StopId): HourPreset {
     silhouette: SILHOUETTE[id] ?? 0,
     archGlow: ARCH_GLOW[id] ?? 0,
     blueClouds: BLUE_CLOUDS[id] ?? 0,
+    nightWalls: NIGHT_WALLS[id] ?? 0,
   };
 }
 
@@ -339,5 +379,6 @@ export function blendHours(a: HourPreset, b: HourPreset, w: number): HourPreset 
     silhouette: lerp(a.silhouette, b.silhouette, w),
     archGlow: lerp(a.archGlow, b.archGlow, w),
     blueClouds: lerp(a.blueClouds, b.blueClouds, w),
+    nightWalls: lerp(a.nightWalls, b.nightWalls, w),
   };
 }
