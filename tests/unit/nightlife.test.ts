@@ -147,7 +147,8 @@ describe("Night's fireflies and reeds (plan M5 Task 4; book §6; owner fireflies
   it('switches: ?nr=0 and ?ff=0 keep M5 reeds and fireflies', () => {
     expect(nightReedsOn('')).toBe(true);
     expect(nightReedsOn('?nr=0')).toBe(false);
-    expect(nightFliesOn('?x=1')).toBe(true);
+    expect(nightFliesOn('?x=1')).toBe(false); // s36 brutal review: off by default
+    expect(nightFliesOn('?ff=1')).toBe(true);
     expect(nightFliesOn('?ff=0&nr=0')).toBe(false);
   });
 

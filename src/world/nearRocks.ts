@@ -51,7 +51,8 @@ const SPREAD = 0.35;
 
 /** `?bn=0` leaves Blue hour's near rocks out (today's Blue hour). */
 export function nearRocksOn(search: string): boolean {
-  return new URLSearchParams(search).get('bn') !== '0';
+  // s36 brutal review (owner): flat slabs with LED-strip spark lines, worse than none: off by default, `?bn=1`
+  return new URLSearchParams(search).get('bn') === '1';
 }
 
 /** Pure: the rocks in coast axes on the ground as drawn. */

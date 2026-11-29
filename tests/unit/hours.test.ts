@@ -32,9 +32,8 @@ describe('hour presets from coast.py (spec §9.1)', () => {
   });
 
   it('give only Night its dark walls, fading through its rides (Task 20b)', () => {
-    for (const id of STOP_IDS) expect(HOURS[id].nightWalls).toBe(id === 'night' ? 1 : 0);
-    expect(blendHours(HOURS.bluehour, HOURS.night, 0.25).nightWalls).toBeCloseTo(0.25, 9);
-    expect(blendHours(HOURS.night, HOURS.midnight, 0.75).nightWalls).toBeCloseTo(0.25, 9);
+    // s36 brutal review: off by default (`?nw=1` on); no hour carries the weight
+    for (const id of STOP_IDS) expect(HOURS[id].nightWalls).toBe(0);
   });
 
   it("lower Night's shadow floor by 0.6 by default (s36), Midnight keeping its own (Task 20c, `?nb=`)", () => {

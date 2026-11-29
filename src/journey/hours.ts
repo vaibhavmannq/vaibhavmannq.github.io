@@ -169,7 +169,8 @@ export const NIGHT_WALLS: Partial<Record<StopId, number>> = { night: 1 };
 export const NIGHT_WALL_LOOK = (() => {
   const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('nw') ?? '');
   const [s, d, b, m] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
-  const strength = Number.isFinite(s) ? Math.min(1, Math.max(0, s as number)) : 1;
+  // s36 brutal review: brown made the prism walls read as a wooden picket fence: off by default, `?nw=1`
+  const strength = Number.isFinite(s) ? Math.min(1, Math.max(0, s as number)) : 0;
   const dark = Number.isFinite(d) ? Math.max(0, d as number) : 0.7; // s36 shots `s36/nw`: 0.8,0.25 read as a fence of planks; 0.7,0.35 nearer the render
   const band = Number.isFinite(b) ? Math.min(0.9, Math.max(0, b as number)) : 0.35;
   const moss = Number.isFinite(m) ? Math.max(0, m as number) : 1;

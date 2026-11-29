@@ -157,7 +157,8 @@ export function nightReedsOn(search: string): boolean {
 }
 /** Task 20g (gap 6): `?ff=0` keeps M5's fireflies (2–3 px specks); otherwise warm bokeh discs near the lens, trails far. */
 export function nightFliesOn(search: string): boolean {
-  return new URLSearchParams(search).get('ff') !== '0';
+  // s36 brutal review: hard-edged discs like soap bubbles, too big and too many: off by default, `?ff=1`
+  return new URLSearchParams(search).get('ff') === '1';
 }
 
 /** The clumped reeds at the high tier (D54: low draws a share of every clump, never fewer clumps). */

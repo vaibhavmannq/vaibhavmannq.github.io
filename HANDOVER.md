@@ -402,6 +402,9 @@ no borrowed set pieces (no towers, piano, etc.).
 - **s36 after the pause (R274):** Blue hour's box blocks → boulders; Night begun with agents: paper lanterns, brown
   walls and deeper blacks (`?nw= ?nb=`), reed clumps, stones, firefly discs (`?nr=0 ?ff=0 ?nrb=`, `?pl=old`); the wide
   falls rejected (`?nf=1`). Night ~54 → ~65 %. Speed level; world:test, vitest pass.
+- **Brutal re-rating (R275, owner: no subagents from here):** Golden ~69, Sunset ~70, Dusk ~60, Blue hour ~64, Night ~46
+  (earlier numbers were 12–20 points generous). Off by default after the review: Blue hour's near rocks (`?bn=1`),
+  Night's brown walls (`?nw=1`), Night's fireflies (`?ff=1`).
 - **Next:** the phone (all five places, after a cool-down with the tab blank); IV → V's resolution dip at low (R274);
   the owner's test of Dusk's, Blue hour's and Night's switches; Night's next round (the falls' skirt again, the corona's
   cut top, the water: the owner's), then VI · Midnight. Phase 3: Sunset and Golden done on looks (2 of 9 places), 0 of 17 formally closed.

@@ -108,6 +108,7 @@ describe("Blue hour's near rocks (Task 19g)", () => {
     expect(nearRocksInPlay({ kind: 'flight', a: 3, b: 4, t: 0.3 })).toBe(true);
     expect(nearRocksInPlay({ kind: 'stop', a: 4, b: 4, t: 0 })).toBe(false);
     expect(nearRocksOn('?bn=0')).toBe(false);
-    expect(nearRocksOn('')).toBe(true);
+    expect(nearRocksOn('')).toBe(false); // s36 brutal review: off by default
+    expect(nearRocksOn('?bn=1')).toBe(true);
   });
 });
