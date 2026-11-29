@@ -80,7 +80,7 @@ import { blacksMode, createLightUniforms, type LightUniforms, lightValues } from
 import { createMeadow, EYE_ONLY_LAYER, PLANT_STOPS } from '../world/meadow';
 import { createMist } from '../world/mist';
 import { createNearRocks, nearRocksOn } from '../world/nearRocks';
-import { createNightLife, nightLure, nightWeight } from '../world/nightlife';
+import { createNightLife, nightLure, nightReedsOn, nightWeight } from '../world/nightlife';
 import type { WorldFrame, WorldPart } from '../world/part';
 import { joinedShare, openingParts, PART_STOPS, partOrder } from '../world/partOrder';
 import {
@@ -400,6 +400,7 @@ async function loadBase(
         rock,
         { x: SHOTS.night.falls.x, y: SHOTS.night.falls.yLip },
         { x: SHOTS.night.cam[0], y: SHOTS.night.cam[1] },
+        nightReedsOn(location.search), // Task 20f: the drums near the eye rounded (?nr=0 keeps them boxy)
       ),
     ]);
   // The cove's grass and flowers (plan M3 Task 1): made here from the base heights, no download.

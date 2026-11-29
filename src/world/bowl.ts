@@ -86,6 +86,25 @@ export interface Prism {
   /** M8.5 #9: its top cut at this slant (radians), falling toward slantAz (radians round its axis) */
   slant?: number;
   slantAz?: number;
+  /** Task 20f: a drum near Night's eye drawn as a rounded, weathered stone (its axis, length and radius kept) */
+  round?: boolean;
+}
+
+/** Task 20f (gap 10): drums this near Night's eye (m) are drawn rounded (`?nr=0` keeps them flat-faced). */
+export const ROUND_NEAR = 18;
+/** A rounded stone's rings round its axis (end to end, poles apart) and its sides. */
+const STONE_LAT = 6;
+const STONE_LON = 10;
+const STONE_VERTS = STONE_LON * (STONE_LAT - 1) + 2;
+const STONE_TRIS = 2 * STONE_LON + 2 * STONE_LON * (STONE_LAT - 2);
+
+/** Pure: the prisms with every fallen drum within `r` m of (x, y) marked round (the rest untouched). */
+export function roundNear(prisms: readonly Prism[], at: { x: number; y: number }, r = ROUND_NEAR): Prism[] {
+  return prisms.map((p) =>
+    p.kind === 2 && Math.hypot(p.x + (p.dx * p.length) / 2 - at.x, p.y + (p.dy * p.length) / 2 - at.y) < r
+      ? { ...p, round: true }
+      : p,
+  );
 }
 
 /** How much of the rim each row reaches, front to back (a stepped foot, tall sets, the rim), and the set's size. */
@@ -532,6 +551,11 @@ export function bowlGeometry(prisms: readonly Prism[], fallsAt: { x: number; y: 
   let verts = 0;
   let tris = 0;
   for (const p of prisms) {
+    if (p.round) {
+      verts += STONE_VERTS;
+      tris += STONE_TRIS;
+      continue;
+    }
     verts += 24 + 6 + (p.kind === 2 ? 6 : 0);
     tris += 12 + 4 + (p.kind === 2 ? 4 : 0);
   }
@@ -597,6 +621,51 @@ export function bowlGeometry(prisms: readonly Prism[], fallsAt: { x: number; y: 
       column[v * 2 + 1] = cy * CELL_SCALE + z * 0.03;
       v++;
     };
+    if (p.round) {
+      // Task 20f (gap 10; owner cave 2, 5: boulders rounded by water): a lumpy ellipsoid round the drum's axis, its ends
+      // rounded off, smooth normals so it lights as one rounded mass, not a box; a little moss where it faces up
+      const half = p.length / 2 + p.radius * 0.25;
+      const across = p.radius * 1.12;
+      const c0 = [p.x + ax[0] * (p.length / 2), p.y + ax[1] * (p.length / 2), p.z + ax[2] * (p.length / 2)];
+      const lr = mulberry32(Math.floor(Math.abs(cx * 131 + cy * 71) * 10) % 2147483647);
+      const lump = Array.from({ length: STONE_LON * (STONE_LAT - 1) }, () => 0.85 + 0.3 * lr());
+      const first = v;
+      const vert = (th: number, ph: number, bump: number) => {
+        const ct = Math.cos(th);
+        const st = Math.sin(th) * bump;
+        const cp = Math.cos(ph + p.spin);
+        const sp = Math.sin(ph + p.spin);
+        const q = [0, 1, 2].map(
+          (i) =>
+            (c0[i] as number) +
+            (ax[i] as number) * half * ct +
+            ((u[i] as number) * cp + (w[i] as number) * sp) * across * st,
+        );
+        const n0 = [0, 1, 2].map(
+          (i) => ((ax[i] as number) * ct) / half + (((u[i] as number) * cp + (w[i] as number) * sp) * st) / across,
+        );
+        const nl = Math.hypot(n0[0] as number, n0[1] as number, n0[2] as number) || 1;
+        const n = n0.map((x) => x / nl);
+        put(q, n, Math.max(0, (n[2] as number) - 0.3) * 0.5);
+      };
+      vert(0, 0, 1);
+      for (let j = 1; j < STONE_LAT; j++)
+        for (let i = 0; i < STONE_LON; i++)
+          vert((j * Math.PI) / STONE_LAT, (i * 2 * Math.PI) / STONE_LON, lump[(j - 1) * STONE_LON + i] as number);
+      vert(Math.PI, 0, 1);
+      const last = first + STONE_VERTS - 1;
+      const at = (j: number, i: number) => first + 1 + (j - 1) * STONE_LON + (i % STONE_LON);
+      for (let i = 0; i < STONE_LON; i++) {
+        index.set([first, at(1, i), at(1, i + 1)], t * 3);
+        index.set([last, at(STONE_LAT - 1, i + 1), at(STONE_LAT - 1, i)], t * 3 + 3);
+        t += 2;
+        for (let j = 1; j < STONE_LAT - 1; j++) {
+          index.set([at(j, i), at(j + 1, i + 1), at(j, i + 1), at(j, i), at(j + 1, i), at(j + 1, i + 1)], t * 3);
+          t += 2;
+        }
+      }
+      continue;
+    }
     for (let k = 0; k < 6; k++) {
       const a0 = ring(k, 0);
       const a1 = ring(k + 1, 0);
@@ -643,9 +712,11 @@ export function createBowl(
   material: MeshStandardNodeMaterial,
   fallsAt: { x: number; y: number },
   camera: { x: number; y: number },
+  roundStones = false,
 ): WorldPart {
   // no drum within 4.5 m of the stop's eye (s18: one filled the lower left of the frame)
-  const d = bowlGeometry(bowlPrisms([{ ...camera, r: 4.5 }]), fallsAt);
+  const prisms = bowlPrisms([{ ...camera, r: 4.5 }]);
+  const d = bowlGeometry(roundStones ? roundNear(prisms, camera) : prisms, fallsAt);
   const n = d.position.length / 3;
   const position = new Float32Array(n * 3);
   const normal = new Float32Array(n * 3);
