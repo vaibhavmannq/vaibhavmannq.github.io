@@ -17,6 +17,8 @@ const INLINED = new Set(['manifest.json', 'base/base.json', 'sky/sky.json']);
 const STAGE_A = new Set(['sky/golden.jpg', 'stills/golden.webp', 'stills/poster.webp']);
 /** export_parts.py `_keep_old_stacks` (STACKS_KEEP_OLD=1): the A/B copy, described by base.json's `stacksOld`. */
 const STACKS_OLD = `${HEADLAND_PACK}stacks-old.bin`;
+/** s42: the arch before its rounded opening (`?arch=old`), described by base.json's `archOld`; outside the files list. */
+const ARCH_OLD = `${HEADLAND_PACK}arch-old.bin`;
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -53,7 +55,7 @@ const files: FileEntry[] = walk(world)
   // sound loads only after the visitor turns it on (plan M8 Task 9), outside the speed bar and the place budgets
   .filter((path) => !path.startsWith('sound/'))
   // the stacks before Task 19e's reshape load only on the owner's `?stacks=old` A/B: outside the place budget
-  .filter((path) => path !== STACKS_OLD)
+  .filter((path) => path !== STACKS_OLD && path !== ARCH_OLD)
   .sort()
   .map((path) => {
     const bytes = readFileSync(join(world, path));
@@ -79,6 +81,7 @@ const manifest: Manifest = {
     arch: base.arch,
     stacks: base.stacks,
     stacksOld: base.stacksOld,
+    archOld: base.archOld,
     cliffs: base.cliffs,
     grove: base.grove,
     patches: base.patches,

@@ -19,7 +19,7 @@ A place is done at **≥ 85 % by the brutal rating**:
 Today (s36 end, R275 corrected): Golden ~69, Sunset ~72, Dusk ~63, Blue hour ~63, Night ~48, Midnight ~53 (from stills),
 s37: **Night ~63** (R276; carry list in the s37 log). s38: **Midnight ~64** (R277; audit ~45; carry list in the s38 log). s39: **Before dawn ~53** (audit ~33), **First light ~68** (audit ~37) (R278; carry lists in the s39 log). s40: **Sunrise ~55** (audit ~43), **Golden ~66**
 (audit ~53) (R279; carry lists in the s40 log). s41: **Sunset ~60** (audit ~57), **Dusk ~60** (audit ~58) (R280; carry
-lists in the s41 log).
+lists in the s41 log). s42: **Blue hour ~62** (audit ~58) (R281; the plankton open, see the s42 log).
 
 ## 2. Schedule (one place or pair per session; every session ends with its close and a push)
 

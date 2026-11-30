@@ -4,7 +4,7 @@ Read this file first, then `docs/handover/DECISIONS.md`, then the newest file in
 That is the whole ritual: three files, ten minutes, and you know exactly what to do. Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-11-29, end of session s41 (see `docs/handover/sessions/2026-11-29-s41-sunset-dusk.md`). **The
+Last updated: 2026-11-30, end of session s42 (see `docs/handover/sessions/2026-11-30-s42-blue-hour.md`). **The
 remaining Phase 3 plan is `docs/superpowers/plans/2026-11-29-phase3-finish.md`: read it before anything else after the
 three files.** **After the three files of the ritual, also read
 `docs/superpowers/specs/2026-11-11-world-design-amendment-1.md` and `docs/handover/research/README.md`.**
@@ -439,9 +439,14 @@ no borrowed set pieces (no towers, piano, etc.).
   near blur tighter (`?nb=0.7,2.8`), Dusk's turf violet (`?dkt=0`). **Sunset ~62, Dusk ~61: not 85.** Sunset ~+1.0 ms at
   low (mostly the grade, `?ssgr=0`): open. What holds them is the
   cards' resolution, the sun road (water, D48) and Dusk's glow (afterglow off, his); carry lists in the log.
-- **Next: s42 = IV · Blue hour; start the rides** per `docs/superpowers/plans/2026-11-29-phase3-finish.md`
-  (§3, §4 mistakes not to repeat, §6 close). Phase 3 to finish in s42–s44 (s44 also takes every place's carry list;
-  the cloud atlas's resolution is shared by Golden, Sunset, Dusk and Sunrise).
+- **s42 (2026-11-30): IV · Blue hour** (same conversation as s41, after "continue"; log
+  `sessions/2026-11-30-s42-blue-hour.md`; ledger R281). Audit ~58. The arch's opening rounded (seen from every cove hour;
+  `?arch=old`), the stacks tapered to rounded tops (`?stacks=old`), Blue hour's cards without marbled edges
+  (`?bhe=1,0`); light re-baked. **Blue hour ~62: not 85.** Open: the flats and waterline plankton sparks do not show
+  (cause unknown; the log lists six tests and the next step).
+- **Next: s43 = the rides; Blue hour's plankton first** per `docs/superpowers/plans/2026-11-29-phase3-finish.md`
+  (§3, §4 mistakes not to repeat, §6 close). Phase 3 to finish in s43–s44 (s44 also takes every place's carry list;
+  the cloud sources are shared by Golden, Sunset, Dusk and Sunrise: new CC0 skies at 16K+ are the lever).
   - Still open from before: mid at Dusk/Sunrise and the mid rides on this laptop; the headland pack fetched at every
     start; `horizon.spec.ts` (pre-existing); the Firefox smoke timing.
   - First visits: measure with `QUIET_COLD=1` (`.superpowers/quiet-browser.mjs`; a second Chrome with no shader disk

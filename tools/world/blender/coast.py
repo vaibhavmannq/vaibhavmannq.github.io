@@ -605,7 +605,11 @@ ARCH_SEA = dict(s=26.0, rs=6.5, rq=8.0, top=53.0, waist=1.0, bulge=0.92, lean=-3
 # the span's centreline runs from s0 (inside the block) to s1 (inside the thin leg), from z0 to z1 and rising by
 # `rise` between; its half thickness thins from half0 to half1, with haunches (thicker downward only) at each end;
 # its half depth along the hole axis
-ARCH_SPAN = dict(s0=-24.0, s1=24.0, z0=48.0, z1=45.0, rise=3.0, half0=6.5, half1=4.5, haunch0=12.0, haunch1=6.0, depth=7.0)
+# s42 (finish plan §3 IV; every render's arch is a rounded horseshoe; from Blue hour ours read as a square doorway, a flat
+# lintel on two posts): a higher rise, deeper haunches reaching further along the span (`hw`, the share of the span from
+# each end; 0.3 before) and a softer curve into the legs (`hp`; 2 before). The s41 values: rise 3, haunches 12 and 6.
+ARCH_SPAN = dict(s0=-24.0, s1=24.0, z0=48.0, z1=45.0, rise=6.0, half0=6.5, half1=4.5, haunch0=22.0, haunch1=13.0, depth=7.0,
+                 hw=0.46, hp=1.4)
 ARCH_OPEN = (-1.0, 22.0)         # the opening's centre along the spine and its mid-height (its top is ~44 m)
 ARCH_FOOT = 1.2                  # the feet flare to this much of the leg's width at the waterline (a talus apron)
 ARCH_SKIRT = -4.0                # the rock runs on below the flats (ankle-deep water on ground ~-0.25 m): no floating foot
@@ -899,12 +903,14 @@ WEDGE_SLOPE = (56.0, 59.0)   # the slope of a large / a small wedge's sloping si
 # A blunt stack (Task 19e): its body rounds in from BLUNT_SHOULDER of its height to BLUNT_TOP of its width at the top
 # (a quarter-round shoulder, not a cut edge), and Blender smooths its upper part (BLUNT_SMOOTH: iterations, and the
 # share of its height above which it smooths) so the shoulders stay round after the voxel remesh.
-BLUNT_SHOULDER, BLUNT_TOP = 0.72, 0.62
+# s42 (finish plan §3 IV; the Blue hour render: stacks that taper hard to narrow rounded tops; ours read from Blue hour as
+# tombstone slabs, sheer and square): the shoulders round in from 0.65 of the height to half the width, over a 25 % taper
+BLUNT_SHOULDER, BLUNT_TOP = 0.65, 0.5
 BLUNT_SMOOTH = (12, 0.55)
 # per form: the section's superellipse exponent (2 round, higher boxier), its elongation along the facing, and how
 # much it tapers to the top (a share of its radius)
-STACK_SECTIONS = dict(spire=(2.4, 1.5, 0.2), wedge=(2.8, 1.1, 0.15), block=(3.6, 1.3, 0.08), broken=(2.6, 1.25, 0.2),
-                      blunt=(2.4, 1.2, 0.1), stump=(2.2, 1.2, 0.0), reef=(2.0, 1.5, 0.0), shelf=(2.0, 1.0, 0.0))
+STACK_SECTIONS = dict(spire=(2.4, 1.5, 0.2), wedge=(2.8, 1.1, 0.15), block=(3.0, 1.3, 0.16), broken=(2.6, 1.25, 0.2),
+                      blunt=(2.2, 1.2, 0.25), stump=(2.2, 1.2, 0.0), reef=(2.0, 1.5, 0.0), shelf=(2.0, 1.0, 0.0))
 CUT_TOP = ("block", "broken", "wedge", "reef", "shelf", "spire", "blunt")   # forms whose top is a cut surface (the solid runs on higher)
 
 def _sec(k):
@@ -1833,7 +1839,7 @@ def arch_parts():
         parts.append(_tube(rings))
     sp = ARCH_SPAN; a, ux, uy = _superellipse(72, 2.6); rings = []
     for t in np.linspace(0, 1, 96):
-        end = max(0.0, 1 - min(t, 1 - t) / 0.3) ** 2                 # 1 where the span runs into a leg
+        end = max(0.0, 1 - min(t, 1 - t) / sp["hw"]) ** sp["hp"]     # 1 where the span runs into a leg
         e = (sp["haunch0"] if t < 0.5 else sp["haunch1"]) * end       # the haunch: thicker downward only
         zc = sp["z0"] + (sp["z1"] - sp["z0"]) * t + sp["rise"] * math.sin(math.pi * t) - e / 2
         half = sp["half0"] + (sp["half1"] - sp["half0"]) * t + e / 2; b = sp["depth"] + 3.0 * end

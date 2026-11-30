@@ -88,6 +88,8 @@ export interface Manifest {
     stacks?: StacksMeta;
     /** The stacks before Task 19e's reshape (stacks-old.bin), loaded only on `?stacks=old`; outside the files list. */
     stacksOld?: StacksMeta;
+    /** The arch before s42's rounded opening (arch-old.bin), loaded only on `?arch=old`; outside the files list. */
+    archOld?: ArchMeta;
     cliffs?: CliffsMeta;
     grove?: GroveMeta;
     /** finer ground near places (plan world-to-100 Task 10): bake_base.py --patches */

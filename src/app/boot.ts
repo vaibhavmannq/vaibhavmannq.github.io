@@ -292,7 +292,11 @@ async function loadBase(
   const dressingMeta = app.manifest.base.dressing;
   const auroraMeta = app.manifest.base.aurora;
   const caveMeta = app.manifest.base.cave;
-  const archMeta = app.manifest.base.arch;
+  // `?arch=old` (s42, the owner's A/B): the arch before its rounded opening, when the build carries it
+  const archMeta =
+    new URLSearchParams(location.search).get('arch') === 'old' && app.manifest.base.archOld
+      ? app.manifest.base.archOld
+      : app.manifest.base.arch;
   // `?stacks=old`: the stacks before Task 19e's reshape, for the owner's A/B (when the build carries them)
   const stacksMeta = stacksMetaFor(location.search, app.manifest.base);
   const cliffsMeta = app.manifest.base.cliffs;

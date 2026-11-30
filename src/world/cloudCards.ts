@@ -197,6 +197,9 @@ export const DK_CLOUD = (() => {
   const [dark, lift, thick, amount, through] = tune('dkc', [0.5, 1.15, 2, 1, 0]);
   return { dark, lift, thick, amount, through } as Record<'dark' | 'lift' | 'thick' | 'amount' | 'through', number>;
 })();
+/** Blue hour's cards (s42): the thin-rim light's share and the thin parts' thickening, as Sunset's and Dusk's (the marbled
+ * contour lines). `?bhe=through,thick` (`?bhe=1,0` the cards before). */
+const BH_EDGE = tune('bhe', [0, 2]);
 /** `?dcl=0`: Before dawn's and First light's clouds as before (s39; no branch built). */
 const DAWN_ON = (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('dcl')) !== '0';
 
@@ -501,7 +504,9 @@ export function createCloudCards(
         .mul(
           float(1)
             .sub(u.sunsetLook.mul(1 - SS_CLOUD.through))
-            .sub(u.duskLook.mul(1 - DK_CLOUD.through)),
+            .sub(u.duskLook.mul(1 - DK_CLOUD.through))
+            .sub(u.blueClouds.mul(1 - BH_EDGE[0]))
+            .max(0),
         ),
     )
     .add(under);
@@ -695,9 +700,12 @@ export function createCloudCards(
   const ssDkAlphaFn = Fn(([al]: [F]) => {
     const out = float(0).toVar();
     out.assign(al);
-    If(u.sunsetLook.add(u.duskLook).greaterThan(0.001), () => {
+    If(u.sunsetLook.add(u.duskLook).add(u.blueClouds.mul(BH_EDGE[1])).greaterThan(0.001), () => {
       const part = out.mul(float(1).sub(out));
-      const t = u.sunsetLook.mul(SS_CLOUD.thick).add(u.duskLook.mul(DK_CLOUD.thick));
+      const t = u.sunsetLook
+        .mul(SS_CLOUD.thick)
+        .add(u.duskLook.mul(DK_CLOUD.thick))
+        .add(u.blueClouds.mul(BH_EDGE[1]));
       out.assign(out.add(part.mul(t).mul(smoothstep(0.02, 0.12, out))).clamp(0, 1));
     });
     return out;
@@ -711,7 +719,7 @@ export function createCloudCards(
   const golded = GD_CLOUD.amount > 0 ? (goldenBodyFn(dawned, dir, wrap, cloudBase, g, lum(sky), isSunBank) as unknown as V3) : dawned;
   const col = mix(sunriseBodyFn(golded, dir, wrap, cloudBase, g, lum(sky)) as unknown as V3, sky, info.z);
   material.colorNode = col;
-  const a2 = SUNSET_ON || DUSK_ON ? (ssDkAlphaFn(a) as unknown as F) : a;
+  const a2 = SUNSET_ON || DUSK_ON || BH_EDGE[1] > 0 ? (ssDkAlphaFn(a) as unknown as F) : a;
   const blueA = bclOn ? (blueAlphaFn(a2, dir) as unknown as F) : a2;
   material.opacityNode = (DAWN_ON ? (dawnAlphaFn(blueA, dir) as unknown as F) : blueA)
     .mul(info.y)
