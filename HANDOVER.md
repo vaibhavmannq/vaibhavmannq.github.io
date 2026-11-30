@@ -444,7 +444,10 @@ no borrowed set pieces (no towers, piano, etc.).
   `?arch=old`), the stacks tapered to rounded tops (`?stacks=old`), Blue hour's cards without marbled edges
   (`?bhe=1,0`); light re-baked. **Blue hour ~62: not 85.** Open: the flats and waterline plankton sparks do not show
   (cause unknown; the log lists six tests and the next step).
-- **Next: s43 = the rides; Blue hour's plankton first** per `docs/superpowers/plans/2026-11-29-phase3-finish.md`
+- **s43 begun (2026-11-30): the rides' gaze** (log `sessions/2026-11-30-s43-rides.md`; R282): the gaze follows a smoothed
+  path direction with longer hand-overs (`?gzw=0`, `?gzh=`); gaze max on the long rides 232–707 → 65–234 °/s. Open: the
+  bends at speed, the dead stretches, the phone.
+- **Next: finish s43 (the rides; Blue hour's plankton first)** per `docs/superpowers/plans/2026-11-29-phase3-finish.md`
   (§3, §4 mistakes not to repeat, §6 close). Phase 3 to finish in s43–s44 (s44 also takes every place's carry list;
   the cloud sources are shared by Golden, Sunset, Dusk and Sunrise: new CC0 skies at 16K+ are the lever).
   - Still open from before: mid at Dusk/Sunrise and the mid rides on this laptop; the headland pack fetched at every

@@ -26,6 +26,7 @@ export const COVE_SEEN_ON: ReadonlySet<FlightKey> = new Set<FlightKey>([
   'golden>sunset',
   'sunset>dusk',
   'dusk>bluehour',
+  'bluehour>night', // s43: the softer gaze hand-over turns toward the cove two thirds of the way (COVE_SPAN)
   'night>midnight', // M5: over the falls' lip the camera looks north to the coast
   'midnight>beforedawn',
   'beforedawn>firstlight',
@@ -33,4 +34,4 @@ export const COVE_SEEN_ON: ReadonlySet<FlightKey> = new Set<FlightKey>([
 ]);
 
 /** Flights that draw them only over part of their length (plan M3 Global Constraints: hidden from the far third on). */
-export const COVE_SPAN: Partial<Record<FlightKey, readonly [number, number]>> = { 'dusk>bluehour': [0, 2 / 3] };
+export const COVE_SPAN: Partial<Record<FlightKey, readonly [number, number]>> = { 'dusk>bluehour': [0, 2 / 3], 'bluehour>night': [0.55, 0.85] };

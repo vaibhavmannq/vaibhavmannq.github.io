@@ -145,7 +145,8 @@ export const SIDEWAYS: ReadonlySet<FlightKey> = new Set<FlightKey>([
  * passes overhead instead of out of frame.
  */
 export const LOOK_UP: Partial<Record<FlightKey, { at: [number, number]; deg: number; radius: number }>> = {
-  'bluehour>night': { at: [-1173.0, 1217.3], deg: 30, radius: 55 },
+  // s42: 30° over 55 m was a 0.2 s head-flick at ~200 m/s (journey report: pitch 218 °/s); 24° eased over 140 m
+  'bluehour>night': { at: [-1173.0, 1217.3], deg: 24, radius: 140 },
 };
 
 /** Pure: how far a flight's gaze tilts up at coast position (x, y), degrees. */

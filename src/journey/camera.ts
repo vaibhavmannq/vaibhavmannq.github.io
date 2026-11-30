@@ -41,6 +41,40 @@ function stopAt(i: number): Stop {
   return stop;
 }
 
+/** The gaze's window along a flight (s42), a share of the flight: `?gzw=` (0: the instantaneous tangent). */
+export const GAZE_WINDOW = (() => {
+  const v = Number.parseFloat(typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('gzw') ?? ''));
+  return Number.isFinite(v) ? Math.max(0, v) : 0.12;
+})();
+
+/** The gaze hand-overs (s42): the first one's length (a share of the flight), the travel pitch's floor and ceiling,
+ * the last one's length. `?gzh=first,down,up,last`. */
+export const GAZE_HAND = (() => {
+  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('gzh') ?? '');
+  const v = q.split(',').map((x) => (x === '' ? Number.NaN : Number(x)));
+  const d = [0.42, 20, 10, 0.42];
+  return d.map((x, i) => (Number.isFinite(v[i]) ? (v[i] as number) : x));
+})();
+
+/** Pure: a flight's direction at `s` averaged over GAZE_WINDOW (weights 1-2-3-2-1 across it), unnormalised. */
+export function gazeTangent(points: readonly Vec3[], s: number, at: Vec3, window = GAZE_WINDOW): Vec3 {
+  if (window <= 0) return at;
+  const out: Vec3 = [0, 0, 0];
+  for (const [k, w] of [
+    [-2, 1],
+    [-1, 2],
+    [0, 3],
+    [1, 2],
+    [2, 1],
+  ] as const) {
+    const { tangent } = sampleFlight(points, s + (k * window) / 4);
+    out[0] += tangent[0] * w;
+    out[1] += tangent[1] * w;
+    out[2] += tangent[2] * w;
+  }
+  return out;
+}
+
 /** A drift of a few centimetres so a resting camera never looks frozen. */
 export function drift(timeS: number): Vec3 {
   return [0.03 * Math.sin(0.21 * timeS), 0.03 * Math.sin(0.17 * timeS + 1), 0.02 * Math.sin(0.13 * timeS + 2)];
@@ -84,10 +118,20 @@ export function poseAt(
       fov: fovFor(lerp(a.landscape.lens, b.landscape.lens, w), aspect),
     };
   }
-  const travelYaw = deg(Math.atan2(tangent[0], tangent[1]));
-  const travelPitch = Math.min(10, Math.max(-20, deg(Math.atan2(tangent[2], Math.hypot(tangent[0], tangent[1])))));
-  const w1 = smoothstep(0, 0.3, frame.t);
-  const w2 = smoothstep(0.7, 1, frame.t);
+  // s42 (finish plan §3 rides: "no gaze snap"; journey report: 232–707 °/s on III→IV … VI→VII where a path bends): the
+  // gaze follows the path's direction averaged over a window ahead and behind (a chase camera's lag), not its
+  // instantaneous tangent. `?gzw=0` the tangent as before.
+  const smoothT = gazeTangent(path.points, smootherstep(frame.t), tangent);
+  const travelYaw = deg(Math.atan2(smoothT[0], smoothT[1]));
+  const travelPitch = Math.min(
+    GAZE_HAND[2],
+    Math.max(-GAZE_HAND[1], deg(Math.atan2(smoothT[2], Math.hypot(smoothT[0], smoothT[1])))),
+  );
+  // s42: the hand-overs between a stop's own view and the travel direction were where every gaze whip sat (probe: t
+  // 0.21–0.25 and 0.77, the ride already fast); longer and softer (0.3 before), the travel pitch kept nearer level
+  // (−20 … 10° before). `?gzh=hand,down,up`.
+  const w1 = smootherstep(Math.min(1, frame.t / GAZE_HAND[0]));
+  const w2 = smootherstep(Math.max(0, (frame.t - 1 + GAZE_HAND[3]) / GAZE_HAND[3]));
   const yaw = shortestYaw(shortestYaw(yawFor(a, aspect), travelYaw, w1), yawFor(b, aspect), w2);
   const pitch =
     lerp(lerp(a.landscape.pitch, travelPitch, w1), b.landscape.pitch, w2) +
