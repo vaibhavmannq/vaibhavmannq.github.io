@@ -134,5 +134,22 @@ settings below):
   any side), or the deck carried east under the ride (changes Midnight's approved view, D65: the owner's call), or
   something near the lens on the glide (the plan's passages).
 - IV → V t 0.3–0.45: dark sea before the moon is up; the moon's reflection a disc.
-- The bends at speed: IV → V 180 °/s at t 0.28, V → VI 234 at t 0.26 (the hand-overs on the climbs out of the arch and
-  the falls).
+- The bends at speed: done below (Piece 3); what is left is listed there.
+
+## Piece 3: the bends at speed (R285)
+A probe (yaw and pitch rates per sample) put the peaks in two real turns, not in the gaze's smoothing: IV → V turns
+~110° in under a second at ~240 m/s after the arch (t 0.27–0.33), V → VI swings ~125° east over the falls' lip (t
+0.21–0.34) while its first hand-over is at its fastest. A wider gaze window barely helped (180 → 167; wide windows broke
+V → VI); rounding V → VI's corner with evenly spaced points did not either (reverted, the approved path past the bowl's
+walls kept).
+- **The rides slow through those bends** (camera.ts `SLOW_AT`, `flightProgress`; Amendment 1 §7 "slow at the
+  reveals"): the speed curve dips by up to half around the bend (1 − depth·(1−x²)³, smooth at its edges), renormalised
+  so the ride's length and time are unchanged; the rest of those rides ~5 % faster at the top. IV → V at t 0.3 ± 0.08
+  (depth 0.5), V → VI at t 0.27 ± 0.1 (0.55). `?fp=old` without.
+- Gaze max: IV → V 180 → 130 °/s, V → VI 234 → 158 °/s (old paths 191 / 234). No speed steps; jerk p95 IV → V
+  3 875 → 5 957 (under III → IV's band). Unit test `tests/unit/flightProgress.test.ts`.
+- Pacing at low: inconclusive under 0.75 GB free. Four runs: frames over 100 ms appeared on V → VI with the old rides
+  on the new build (333 ms) and with the new (333, 167), and on unchanged rides in the old build (IV → V 166, VI → VII
+  150 × 19). No change of the rides adds work to a frame (same parts, same shaders); to re-measure with memory free.
+- Still above the plan's line: 130–160 °/s at those two turns; the next lever is wider turns (the arch's turn is boxed
+  in by the broken block south of the arch) or a later first hand-over on V → VI.

@@ -457,7 +457,8 @@ no borrowed set pieces (no towers, piano, etc.).
   and run the audit after any shader change.**
 - **s43b, the dead stretches** (R284): IV → V skims the sea toward the moon (its light turned by half way), VI → VII
   crosses the moor low toward the dawn coast, `?fp=old` the old rides. V → VI carried: Midnight's ridge reads as a box
-  seen from below and the deck fades under the ride (world work). Open: the bends at speed (180–234 °/s).
+  seen from below and the deck fades under the ride (world work). The bends: the rides slow through them (R285), gaze
+  max 130–160 °/s (was 180–234).
 - **Next: finish s43 (the rides)** per `docs/superpowers/plans/2026-11-29-phase3-finish.md`
   (§3, §4 mistakes not to repeat, §6 close). Phase 3 to finish in s43–s44 (s44 also takes every place's carry list;
   the cloud sources are shared by Golden, Sunset, Dusk and Sunrise: new CC0 skies at 16K+ are the lever).

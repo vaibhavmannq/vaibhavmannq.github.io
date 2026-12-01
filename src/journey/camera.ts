@@ -59,11 +59,6 @@ export const GAZE_HAND = (() => {
 })();
 
 /**
- * Flights whose last hand-over ends this share of the flight before arriving (s43b): Midnight → Before dawn backs
- * into the cave, its path reversing at the mouth; the stop's view (north, the sea) is reached first, so the reversal
- * never turns the gaze (journey report: 505 °/s at t 0.80 with the hand-over half done).
- */
-/**
  * Rides whose travel pitch stays above this (degrees; s43b): Night → Midnight glides down from 412 m to the ridge,
  * and following its path the gaze looked down at dark slopes for ~6 s; near the horizon it keeps the moon, the stars
  * and the land's edge in view. `?fp=old` the rides before s43b.
@@ -73,10 +68,57 @@ export const PITCH_FLOOR: Partial<Record<string, number>> =
     ? {}
     : { 'night>midnight': -3 };
 
+/**
+ * Flights whose last hand-over ends this share of the flight before arriving (s43b): Midnight → Before dawn backs
+ * into the cave, its path reversing at the mouth; the stop's view (north, the sea) is reached first, so the reversal
+ * never turns the gaze (journey report: 505 °/s at t 0.80 with the hand-over half done).
+ */
 export const HAND_EARLY: Partial<Record<string, number>> =
   (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('fp')) === 'old'
     ? {}
     : { 'midnight>beforedawn': 0.15 };
+
+/**
+ * Rides that slow through a bend (s43b; Amendment 1 §7 "slow at the reveals"): around flight share `at` (± `width`/2)
+ * the camera's speed dips by up to `depth`, the time it takes given back over the rest of the ride (same length, same
+ * duration). Blue hour → Night's turn after the arch (110° in under a second at ~240 m/s, 180 °/s) and Night →
+ * Midnight's turn east above the falls (~200 °/s).
+ */
+export const SLOW_AT: Partial<Record<string, { at: number; width: number; depth: number }>> =
+  (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('fp')) === 'old'
+    ? {}
+    : {
+        'bluehour>night': { at: 0.3, width: 0.16, depth: 0.5 },
+        'night>midnight': { at: 0.27, width: 0.2, depth: 0.55 },
+      };
+
+const progressTables = new Map<string, Float64Array>();
+/** Pure: how far along its path (0..1) a ride is at flight share `t`: smootherstep, or slowed through SLOW_AT's bend. */
+export function flightProgress(key: string, t: number): number {
+  const slow = SLOW_AT[key];
+  if (!slow) return smootherstep(t);
+  let table = progressTables.get(key);
+  if (!table) {
+    const n = 1024;
+    table = new Float64Array(n + 1);
+    const speed = (x: number) => {
+      const b = (x - slow.at) / (slow.width / 2);
+      const dip = Math.abs(b) < 1 ? (1 - b * b) ** 3 : 0;
+      return 30 * x * x * (1 - x) * (1 - x) * (1 - slow.depth * dip);
+    };
+    for (let i = 1; i <= n; i++) {
+      const x0 = (i - 1) / n;
+      const x1 = i / n;
+      table[i] = (table[i - 1] as number) + ((speed(x0) + speed(x1)) / 2) * (x1 - x0);
+    }
+    const total = table[n] as number;
+    for (let i = 0; i <= n; i++) table[i] = (table[i] as number) / total;
+    progressTables.set(key, table);
+  }
+  const f = Math.min(1, Math.max(0, t)) * (table.length - 1);
+  const i = Math.min(table.length - 2, Math.floor(f));
+  return (table[i] as number) + ((table[i + 1] as number) - (table[i] as number)) * (f - i);
+}
 
 /** Pure: a flight's direction at `s` averaged over GAZE_WINDOW (weights 1-2-3-2-1 across it), unnormalised. */
 export function gazeTangent(points: readonly Vec3[], s: number, at: Vec3, window = GAZE_WINDOW): Vec3 {
@@ -130,7 +172,9 @@ export function poseAt(
     };
   }
   const b = stopAt(frame.b);
-  const { pos, tangent } = sampleFlight(path.points, smootherstep(frame.t));
+  const key = `${path.from}>${path.to}`;
+  const along = flightProgress(key, frame.t);
+  const { pos, tangent } = sampleFlight(path.points, along);
   if (SIDEWAYS.has(`${path.from}>${path.to}`)) {
     const w = smootherstep(frame.t);
     return {
@@ -143,7 +187,7 @@ export function poseAt(
   // s42 (finish plan §3 rides: "no gaze snap"; journey report: 232–707 °/s on III→IV … VI→VII where a path bends): the
   // gaze follows the path's direction averaged over a window ahead and behind (a chase camera's lag), not its
   // instantaneous tangent. `?gzw=0` the tangent as before.
-  const smoothT = gazeTangent(path.points, smootherstep(frame.t), tangent);
+  const smoothT = gazeTangent(path.points, along, tangent);
   const travelYaw = deg(Math.atan2(smoothT[0], smoothT[1]));
   const travelPitch = Math.min(
     GAZE_HAND[2],
