@@ -16,6 +16,7 @@ import {
   uniform,
   uniformArray,
   uv,
+  varying,
   vec2,
   vec3,
 } from 'three/tsl';
@@ -79,12 +80,22 @@ export const planktonStirs: Stirs = createStirs();
 
 /** How many sparks of each kind: the rock's waterline, the open flats, and STIR_SPARKS round each stir point. */
 export const FEET_MAX = 2400;
-export const FLATS = 1600;
+export const FLATS = 5000;
 export const STIR_SPARKS = 40;
 /** A near rock's ring spark (createPlankton's `ring`): breath level and swing, the crest's flare, size in pixels. */
 export const RING = { base: 0.52, swing: 0.22, flare: 1.1, px: [4, 8] as const };
 /** The flats' sparks repeat on a tile this wide (metres) round the eye, so they stay put in the world as it moves. */
 const TILE = 40;
+/**
+ * s43b: this many of the flats repeat on a smaller tile, NEAR_TILE wide, so the water 2–8 m from the eye holds sparks
+ * (from Blue hour's eye, 0.4 m over the water, the 40 m tile's sparks crowd into a band at the horizon).
+ */
+export const FLATS_NEAR = 2600;
+const NEAR_TILE = 16;
+/** A flats spark (s43b): its glow's floor and peak as it breathes, and the rare flash on top. */
+export const FLAT_GLOW = [0.3, 0.9, 0.8] as const;
+/** A flats spark's size in pixels, dim to bright (under ~4 px its soft core falls below a pixel at low and is lost). */
+export const FLAT_PX = [5, 8] as const;
 
 /**
  * Pure: the long ripple the sea draws first (sea.ts WAVES[0]), whose crests set when the waterline flares: direction
@@ -114,9 +125,11 @@ export function createPlankton(
   reduced = false,
   ring: Float32Array = new Float32Array(0),
 ): WorldPart {
+  const oldFlats = new URLSearchParams(globalThis.location?.search ?? '').get('pkf') === 'old';
   const nFar = Math.min(FEET_MAX, feet.length / 2);
   const nFeet = nFar + ring.length / 2;
-  const n = nFeet + FLATS + STIR_N * STIR_SPARKS;
+  const nFlats = oldFlats ? 1600 : FLATS;
+  const n = nFeet + nFlats + STIR_N * STIR_SPARKS;
   const r = mulberry32(475);
   // spark: (x, z) for the waterline (three.js axes), a seed, the kind (0 waterline, 1 flats, 2 stir) / stir index
   const spark = new Float32Array(n * 4);
@@ -137,12 +150,17 @@ export function createPlankton(
   }
   for (let i = nFar; i < nFeet; i++)
     spark.set([ring[(i - nFar) * 2] as number, -(ring[(i - nFar) * 2 + 1] as number), i + 1, -1], i * 4);
-  for (let i = 0; i < FLATS; i++) spark.set([0, 0, nFeet + i + 1, 1], (nFeet + i) * 4);
+  // the stirs, then the flats last, near ones first, so a lower tier draws fewer far flats by drawing fewer instances
+  // (s43b); each keeps the seed it had when the flats came before the stirs (the same places and clocks)
+  const nStir = STIR_N * STIR_SPARKS;
   for (let s = 0; s < STIR_N; s++)
     for (let k = 0; k < STIR_SPARKS; k++) {
-      const i = nFeet + FLATS + s * STIR_SPARKS + k;
-      spark.set([0, 0, i + 1, 2 + s], i * 4);
+      const j = s * STIR_SPARKS + k;
+      spark.set([0, 0, nFeet + nFlats + j + 1, 2 + s], (nFeet + j) * 4);
     }
+  // the kind 1.25 marks a near flats spark (FLATS_NEAR; none under `?pkf=old`)
+  for (let i = 0; i < nFlats; i++)
+    spark.set([0, 0, nFeet + i + 1, i < FLATS_NEAR && !oldFlats ? 1.25 : 1], (nFeet + nStir + i) * 4);
 
   const g = new InstancedBufferGeometry();
   g.setAttribute(
@@ -175,8 +193,9 @@ export function createPlankton(
   const cam = vec2(cameraPosition.x, cameraPosition.z);
 
   // where: the waterline's own point; a flats spark on its tile nearest the eye; a stir spark round its stir point
-  const o = vec2(h1, h2).mul(TILE);
-  const flatsAt = o.add(floor(cam.sub(o).div(TILE).add(0.5)).mul(TILE));
+  const tile = select(kindRaw.greaterThan(1.1), float(NEAR_TILE), float(TILE));
+  const o = vec2(h1, h2).mul(tile);
+  const flatsAt = o.add(floor(cam.sub(o).div(tile).add(0.5)).mul(tile));
   const sIdx = kindRaw.sub(2).max(0).toInt();
   const s = stirs.element(sIdx) as unknown as Node<'vec4'>;
   const age = nowS.sub(s.z);
@@ -218,12 +237,28 @@ export function createPlankton(
         .mul(RING.swing)
         .add(RING.base);
   const ringB = breathe.add(feetB.mul(RING.flare * (reduced ? 0 : 1)));
-  // a rare spark on the flats, each on its own 6–20 s clock, gone in a quarter second
+  // the flats (s43b): a faint glow that breathes on its own 4–9 s clock (the render's steady scatter of cyan points;
+  // a quarter-second flash every 6–20 s alone was lit ~2 % of the time and never showed), a rare flash on top
+  const fb = reduced
+    ? float(0.5)
+    : sin(
+        time
+          .mul(2 * Math.PI)
+          .div(h3.mul(5).add(4))
+          .add(h2.mul(6.283)),
+      )
+        .mul(0.5)
+        .add(0.5);
+  const glow = mix(float(FLAT_GLOW[0]), float(FLAT_GLOW[1]), fb.mul(fb)).mul(h5.mul(0.5).add(0.5));
+  const ownLight = reduced ? 0 : 1;
   const period = h3.mul(14).add(6);
   const tt = fract(time.div(period).add(h4)).mul(period);
-  const flatsB = exp(tt.div(-0.25))
-    .mul(h5.mul(0.5).add(0.5))
-    .mul(smoothstep(TILE * 0.5, TILE * 0.5 - 8, cam.sub(at).length()));
+  const flash = reduced ? float(0) : exp(tt.div(-0.35)).mul(FLAT_GLOW[2]);
+  const tileFade = smoothstep(tile.mul(0.5), tile.mul(0.5).sub(tile.mul(0.2)), cam.sub(at).length());
+  // `?pkf=old` (s43b): the flats before, the flash alone (gone under reduced motion), blue, 2.6–6 px
+  const flatsB = (oldFlats ? exp(tt.div(-0.25)).mul(h5.mul(0.5).add(0.5)).mul(ownLight) : glow.add(flash)).mul(
+    tileFade,
+  );
   // a stir: lit within 20 ms of the touch (book §6), spreading outward, gone in about 1.5 s
   const lag = h3.mul(0.12).add(rad.mul(0.08));
   const st = age.sub(lag);
@@ -236,12 +271,9 @@ export function createPlankton(
         .mul(reduced ? 0 : 0.2)
         .add(0.8),
     );
-  const ownLight = reduced ? 0 : 1;
-  const b = select(
-    isRing,
-    ringB,
-    select(isFeet, feetB.mul(ownLight), select(isFlats, flatsB.mul(ownLight), stirB)),
-  ).mul(strength) as F;
+  const b = select(isRing, ringB, select(isFeet, feetB.mul(ownLight), select(isFlats, flatsB, stirB))).mul(
+    strength,
+  ) as F;
 
   const m = new SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
   m.name = 'plankton.material';
@@ -251,16 +283,28 @@ export function createPlankton(
   const px = select(
     isRing,
     mix(float(RING.px[0]), float(RING.px[1]), saturate(b)),
-    mix(float(2.6), float(6), saturate(b)),
+    select(
+      isFlats.and(!oldFlats),
+      mix(float(FLAT_PX[0]), float(FLAT_PX[1]), saturate(b)),
+      mix(float(2.6), float(6), saturate(b)),
+    ),
   ).add(smoothstep(5, 0.8, dist).mul(6));
-  m.scaleNode = vec2(px.mul(dist).mul(pxAngle).mul(step(0.004, b)));
+  // a flats spark lies on the water, seen edge-on from a low eye: a little wider than tall (the render's points)
+  const sw = px.mul(dist).mul(pxAngle).mul(step(0.004, b));
+  m.scaleNode = vec2(sw, sw.mul(select(isFlats.and(!oldFlats), float(0.55), float(1))));
   const q = uv().sub(0.5).mul(2);
   const core = exp(dot(q, q).mul(-9));
   // electric blue (≈475 nm), the brightest going cyan-white (owner `plankton` 3, 6)
   // a ring spark leans cyan (the render's near sparks, owner kevin-wolf's wash)
-  const deep = select(isRing, vec3(0.1, 0.72, 1.0), vec3(0.05, 0.36, 1.0));
-  const col = mix(deep, vec3(0.62, 0.93, 1.0), saturate(b.mul(b)).mul(core));
-  m.colorNode = col.mul(core).mul(b).mul(3.0);
+  // the flats too (s43b: the render's near water)
+  const deep = select(isRing.or(isFlats.and(!oldFlats)), vec3(0.1, 0.72, 1.0), vec3(0.05, 0.36, 1.0));
+  // Brightness and hue reach the fragment stage as varyings, worked out once per spark in the vertex stage (s43b). Built
+  // again in the fragment stage, three r186 TSL placed the shared `at` and `isFeet` inside the ring's `if` branch (the
+  // first to need them) and every other branch read them unassigned: (0, 0) and false. Every waterline and flats spark
+  // came out black there from M4 on, while its quad was drawn at full size (the vertex stage builds `at` first).
+  const bF = varying(b) as F;
+  const col = mix(varying(deep), vec3(0.62, 0.93, 1.0), saturate(bF.mul(bF)).mul(core));
+  m.colorNode = col.mul(core).mul(bF).mul(3.0);
   m.opacityNode = float(1);
 
   const mesh = new Mesh(g, m);
@@ -287,7 +331,11 @@ export function createPlankton(
           d[i * 4 + 3] as number,
         );
     },
-    setTier() {},
+    setTier(t) {
+      // the far flats follow the tier's grass share (low 0.4: 3560 of 5000 flats; s43b, +1 ms at low with all of them)
+      if (oldFlats) return;
+      g.instanceCount = n - Math.round((FLATS - FLATS_NEAR) * (1 - t.grass));
+    },
     dispose() {
       g.dispose();
       m.dispose();

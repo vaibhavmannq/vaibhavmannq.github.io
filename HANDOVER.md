@@ -4,7 +4,7 @@ Read this file first, then `docs/handover/DECISIONS.md`, then the newest file in
 That is the whole ritual: three files, ten minutes, and you know exactly what to do. Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-11-30, end of session s42 (see `docs/handover/sessions/2026-11-30-s42-blue-hour.md`). **The
+Last updated: 2026-12-01, session s43b (see `docs/handover/sessions/2026-12-01-s43b-plankton-and-rides.md`). **The
 remaining Phase 3 plan is `docs/superpowers/plans/2026-11-29-phase3-finish.md`: read it before anything else after the
 three files.** **After the three files of the ritual, also read
 `docs/superpowers/specs/2026-11-11-world-design-amendment-1.md` and `docs/handover/research/README.md`.**
@@ -447,7 +447,15 @@ no borrowed set pieces (no towers, piano, etc.).
 - **s43 begun (2026-11-30): the rides' gaze** (log `sessions/2026-11-30-s43-rides.md`; R282): the gaze follows a smoothed
   path direction with longer hand-overs (`?gzw=0`, `?gzh=`); gaze max on the long rides 232–707 → 65–234 °/s. Open: the
   bends at speed, the dead stretches, the phone.
-- **Next: finish s43 (the rides; Blue hour's plankton first)** per `docs/superpowers/plans/2026-11-29-phase3-finish.md`
+- **s43b (2026-12-01): the plankton found, and the same shader trap fixed world-wide** (log
+  `sessions/2026-12-01-s43b-plankton-and-rides.md`; R283). three r186 TSL assigns a node used twice where it is first
+  built: first built inside one branch, the other branches read zero. Plankton: every non-ring spark was black since M4
+  (fixed by varyings; flats redesigned, `?pkf=old`). Audit tool for every shader (`.superpowers/w100/s43b/dumpall.mjs`,
+  `unassigned.py`, dev server :4193): the sky's and cloud cards' sun bearing and hues, baked light's `far`; 0 hits after.
+  First light's rose clouds and Sunset's violet tops now show (owner A/B :4187 old vs :4181). Blue hour ~66, First
+  light ~72. **Rule: never share one TSL node between `If`/`select` branches; use a factory, a literal or a varying,
+  and run the audit after any shader change.**
+- **Next: finish s43 (the rides)** per `docs/superpowers/plans/2026-11-29-phase3-finish.md`
   (§3, §4 mistakes not to repeat, §6 close). Phase 3 to finish in s43–s44 (s44 also takes every place's carry list;
   the cloud sources are shared by Golden, Sunset, Dusk and Sunrise: new CC0 skies at 16K+ are the lever).
   - Still open from before: mid at Dusk/Sunrise and the mid rides on this laptop; the headland pack fetched at every

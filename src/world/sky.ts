@@ -140,27 +140,36 @@ export function blueGlowAim(keyDir: V3): V3 {
   const sunFlat = normalize(vec3(keyDir.x, 0, keyDir.z).add(vec3(0.0001, 0, 0)));
   return normalize(mix(sunFlat, ARCH_FLAT, BGLOW[5] as number).add(vec3(0.0001, 0, 0)));
 }
+/**
+ * A hue at unit brightness (linear light), as a literal vec3. s43b: a hue written as `vec3(…).div(lum)` is a shared
+ * node that three r186 TSL stores in a shader variable the first time it is built; built first inside one hour's
+ * branch, every other hour's branch read it unassigned (black). A literal is written out at each use.
+ */
+function unitHue(r: number, g: number, b: number): Node<'vec3'> {
+  const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return vec3(r / l, g / l, b / l);
+}
 /** The glow's white-rose core and its rose skirt, at unit brightness (linear light). */
-const BGLOW_CORE = vec3(1.0, 0.85, 0.9).div(0.2126 * 1.0 + 0.7152 * 0.85 + 0.0722 * 0.9);
-const BGLOW_ROSE = vec3(1.0, 0.6, 0.78).div(0.2126 * 1.0 + 0.7152 * 0.6 + 0.0722 * 0.78);
+const BGLOW_CORE = unitHue(1.0, 0.85, 0.9);
+const BGLOW_ROSE = unitHue(1.0, 0.6, 0.78);
 
 /** Before dawn's pale lobe toward the coming sun (s39), unit brightness. */
-const DAWN_WHITE = vec3(0.95, 0.92, 1.0).div(0.2126 * 0.95 + 0.7152 * 0.92 + 0.0722 * 1.0);
+const DAWN_WHITE = unitHue(0.95, 0.92, 1.0);
 /** Before dawn's low bank on the dome (s39; the render's ~#2c3170), unit brightness, linear light. */
 /** Sunrise's sky (s40; the Sunrise render): peach low toward the sun, rose through the middle, mauve overhead. Unit
  * brightness, linear light. `?srs=peach,rose,mauve,lift` while tuning (each 0..1 how far toward the hue). */
-const SR_PEACH = vec3(1.0, 0.62, 0.45).div(0.2126 * 1.0 + 0.7152 * 0.62 + 0.0722 * 0.45);
-const SR_ROSE = vec3(0.95, 0.5, 0.58).div(0.2126 * 0.95 + 0.7152 * 0.5 + 0.0722 * 0.58);
-const SR_MAUVE = vec3(0.55, 0.38, 0.66).div(0.2126 * 0.55 + 0.7152 * 0.38 + 0.0722 * 0.66);
+const SR_PEACH = unitHue(1.0, 0.62, 0.45);
+const SR_ROSE = unitHue(0.95, 0.5, 0.58);
+const SR_MAUVE = unitHue(0.55, 0.38, 0.66);
 const SRS = (() => {
   const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('srs') ?? '');
   const [a, b, c, d] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
   const f = (v: number | undefined, dflt: number) => (Number.isFinite(v) ? (v as number) : dflt);
   return [f(a, 0.6), f(b, 0.55), f(c, 0.5), f(d, 0.15)] as const;
 })();
-const DAWN_BAND_HUE = vec3(0.05, 0.055, 0.11).div(0.2126 * 0.05 + 0.7152 * 0.055 + 0.0722 * 0.11);
+const DAWN_BAND_HUE = unitHue(0.05, 0.055, 0.11);
 /** Violet at unit brightness, linear light (the render's overhead: ~#6a4a9a). */
-const VIOLET_HUE = vec3(0.141, 0.069, 0.325).div(0.2126 * 0.141 + 0.7152 * 0.069 + 0.0722 * 0.325);
+const VIOLET_HUE = unitHue(0.141, 0.069, 0.325);
 
 /**
  * The crepuscular rays: strength, reach (1 − cos: 0.1 ≈ 26°), how much a shadow beam darkens, how much a light beam
@@ -197,7 +206,10 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
   // Task 16b (s33; the Sunset render: gold toward the sun along the horizon, violet overhead and away; reference book
   // §light): under a low sun the haze toward it glows gold, a lobe ~40° wide hugging the horizon. In the sky's own
   // colour, so the fog, the water's reflections and the clouds' fade agree with it. Only from the sun, only when low.
-  const sunFlat = normalize(vec3(u.keyDir.x, 0, u.keyDir.z).add(vec3(0.0001, 0, 0)));
+  // a factory, built afresh in each branch (s43b: one shared node was first built inside Sunset's violet branch, and
+  // every other hour's branch read it unassigned: zero, so Golden's glow, Before dawn's lobe and Sunrise's warm side
+  // never pointed at the sun)
+  const sunFlat = () => normalize(vec3(u.keyDir.x, 0, u.keyDir.z).add(vec3(0.0001, 0, 0)));
   const glowOn = smoothstep(0.42, 0.04, u.keyDir.y)
     .mul(smoothstep(-0.1, -0.015, u.keyDir.y))
     .mul(float(1).sub(step(0.001, u.moonStrength)))
@@ -214,7 +226,7 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
         : 1,
     );
   const keyCol = u.keyColor as unknown as V3;
-  const glowHue = mix(keyCol.div(dot(keyCol, vec3(0.2126, 0.7152, 0.0722)).max(1e-3)), vec3(1.45, 0.9, 0.3), 0.6);
+  const glowHue = () => mix(keyCol.div(dot(keyCol, vec3(0.2126, 0.7152, 0.0722)).max(1e-3)), vec3(1.45, 0.9, 0.3), 0.6);
   /** The sky's colour `c` along `dir`, turned gold and lifted toward a low sun (its own brightness kept as the scale). */
   // Every material's haze reads colorAt, so the glow's maths sits behind a uniform branch: skipped at every hour whose
   // sun is not low and up (s33: the night stops paid +0.3–0.9 ms at low for a glow of 0). Values are passed in, not read
@@ -224,9 +236,9 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
     out.assign(c);
     If(glowOn.greaterThan(0.001), () => {
       const flat = normalize(vec3(dir.x, 0, dir.z).add(vec3(0.0001, 0, 0)));
-      const across = float(1).sub(dot(flat, sunFlat)); // 0 toward the sun; ~0.13 at 30°
+      const across = float(1).sub(dot(flat, sunFlat())); // 0 toward the sun; ~0.13 at 30°
       const lobe = across.div(GLOW[1]).negate().exp().mul(dir.y.max(0).div(GLOW[2]).negate().exp()).mul(glowOn);
-      const gold = glowHue.mul(dot(c, vec3(0.2126, 0.7152, 0.0722)));
+      const gold = glowHue().mul(dot(c, vec3(0.2126, 0.7152, 0.0722)));
       out.assign(mix(c, gold, lobe.mul(GLOW[0]).min(1)).mul(lobe.mul(GLOW[0]).mul(0.15).add(1)));
       // Task 16h (s34; the Sunset render: violet overhead and away from the sun; reference book §light: once the sun is
       // on the horizon the high sky is lit only through the long path, its red and blue left, the green taken by ozone).
@@ -241,7 +253,7 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
     out.assign(c);
     If(violetOn.greaterThan(0.001), () => {
       const flat = normalize(vec3(dir.x, 0, dir.z).add(vec3(0.0001, 0, 0)));
-      const across = float(1).sub(dot(flat, sunFlat));
+      const across = float(1).sub(dot(flat, sunFlat()));
       const lobe = across.div(GLOW[1]).negate().exp().mul(dir.y.max(0).div(GLOW[2]).negate().exp()).mul(glowOn);
       const high = smoothstep(VIOLET[2], VIOLET[3], dir.y)
         .mul(float(1).sub(lobe.mul(GLOW[0]).min(1)))
@@ -334,7 +346,7 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
       const above = smoothstep(0.08, 0.3, dir.y).mul(u.dawnBank);
       // and brightest toward the coming sun (straight out of the cave's mouth): a broad pale lobe
       const flat = normalize(vec3(dir.x, 0, dir.z).add(vec3(0.0001, 0, 0)));
-      const lobe = smoothstep(0.55, 0.98, dot(flat, sunFlat)).mul(above);
+      const lobe = smoothstep(0.55, 0.98, dot(flat, sunFlat())).mul(above);
       out.assign(
         mix(mix(c, DAWN_BAND_HUE.mul(lc.mul(0.3)), band), DAWN_WHITE.mul(lc), lobe.mul(0.5)).mul(
           above.mul(0.55).add(lobe.mul(0.5)).add(1),
@@ -353,7 +365,7 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
       const k = u.sunrise;
       const lc = dot(c, vec3(0.2126, 0.7152, 0.0722));
       const flat = normalize(vec3(dir.x, 0, dir.z).add(vec3(0.0001, 0, 0)));
-      const toward = smoothstep(-0.2, 0.9, dot(flat, sunFlat));
+      const toward = smoothstep(-0.2, 0.9, dot(flat, sunFlat()));
       const y = dir.y.max(0);
       const low = smoothstep(0.35, 0.0, y);
       const high = smoothstep(0.12, 0.6, y);
@@ -496,7 +508,7 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
           ),
         );
       const k = reach.mul(RAYS[0]);
-      const gold = glowHue.mul(dot(c, vec3(0.2126, 0.7152, 0.0722)));
+      const gold = glowHue().mul(dot(c, vec3(0.2126, 0.7152, 0.0722)));
       // lit: 0.5 the sky as it was, up to 1.5 a light beam, down to −0.3 a shadow one
       out.assign(
         c

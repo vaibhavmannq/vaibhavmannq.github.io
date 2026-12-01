@@ -285,8 +285,12 @@ export function createBakedLight() {
     xy: V2,
     z: F,
     oneTexel: boolean,
-    /** past NEAR_TAPS metres one texel is enough (a 4 m texel is under a pixel there); null: always four */
-    far: F | null,
+    /**
+     * past NEAR_TAPS metres one texel is enough (a 4 m texel is under a pixel there); null: always four. A factory, built
+     * afresh at each read (s43b: one shared node was first built inside the coarse map's branch, and the fine map's and
+     * the second hour's reads found it unassigned, false: four taps everywhere)
+     */
+    far: (() => F) | null,
   ): F => {
     const nearest = (): F => {
       const at = xy.sub(origin).div(step).floor().clamp(vec2(0), size.sub(1)).add(0.5).div(size);
@@ -322,7 +326,7 @@ export function createBakedLight() {
     if (!far) {
       four();
     } else {
-      If(far, () => {
+      If(far(), () => {
         out.assign(nearest());
       }).Else(four);
     }
@@ -358,7 +362,7 @@ export function createBakedLight() {
     Fn(([p]: [Node<'vec3'>]) => {
       const xy = vec2(p.x, p.z.negate());
       const z = p.y as F;
-      const far = oneTexel ? null : (cameraPosition.sub(p).length().greaterThan(u.nearTaps) as unknown as F);
+      const far = oneTexel ? null : () => cameraPosition.sub(p).length().greaterThan(u.nearTaps) as unknown as F;
       const s = float(1).toVar();
       If(u.weight.greaterThan(0.001), () => {
         const read = (layer: Node<'int'>) => (tex: typeof coarseTex, o: V2, st: F, size: V2) =>
