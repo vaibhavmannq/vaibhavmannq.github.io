@@ -29,6 +29,7 @@ import { SHOTS } from '../journey/shots';
 import { type LightUniforms, MIN_MOON_RADIUS } from './light';
 import type { WorldPart } from './part';
 import { slotTexture } from './slotTexture';
+import { createVolClouds, type VolNoise } from './volClouds';
 
 type V3 = Node<'vec3'>;
 type F = Node<'float'>;
@@ -203,7 +204,13 @@ export interface Sky extends WorldPart {
   horizonAt(dir: V3): V3;
 }
 
-export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sky {
+export function createSky(
+  u: LightUniforms,
+  skies: SkyStore,
+  first: Texture,
+  /** s43b: the volumetric clouds' noise (`?sky=vol`), null for the cards */
+  vol: VolNoise | null = null,
+): Sky {
   // each slot its own binding, so the shaders built at a stop (one texture in both) serve the flights (R121)
   const texA = slotTexture(first, 'sky-a');
   const texB = slotTexture(first, 'sky-b');
@@ -256,32 +263,33 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
   // s43b: `darkTops` mixes the high sky toward black instead of violet: what Sunset's cloud cards read from s34 to
   // s43b (a shader bug, R283), which the owner preferred to the true violet ("old sunset is better"). Only the cards'
   // second-on reads take it (cloudCards.ts), so the dome and the first read keep their violet. `?scv=1` the violet.
-  const makeVioletFn = (darkTops: boolean) => Fn(([c, dir]: [V3, V3]) => {
-    const out = vec3(0).toVar();
-    out.assign(c);
-    If(violetOn.greaterThan(0.001), () => {
-      const flat = normalize(vec3(dir.x, 0, dir.z).add(vec3(0.0001, 0, 0)));
-      const across = float(1).sub(dot(flat, sunFlat()));
-      const lobe = across.div(GLOW[1]).negate().exp().mul(dir.y.max(0).div(GLOW[2]).negate().exp()).mul(glowOn);
-      const high = smoothstep(VIOLET[2], VIOLET[3], dir.y)
-        .mul(float(1).sub(lobe.mul(GLOW[0]).min(1)))
-        .mul(violetOn)
-        .mul(VIOLET[0]);
-      const lc = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      out.assign(mix(c, (darkTops ? vec3(0, 0, 0) : VIOLET_HUE).mul(lc.mul(VIOLET[1])), high));
+  const makeVioletFn = (darkTops: boolean) =>
+    Fn(([c, dir]: [V3, V3]) => {
+      const out = vec3(0).toVar();
+      out.assign(c);
+      If(violetOn.greaterThan(0.001), () => {
+        const flat = normalize(vec3(dir.x, 0, dir.z).add(vec3(0.0001, 0, 0)));
+        const across = float(1).sub(dot(flat, sunFlat()));
+        const lobe = across.div(GLOW[1]).negate().exp().mul(dir.y.max(0).div(GLOW[2]).negate().exp()).mul(glowOn);
+        const high = smoothstep(VIOLET[2], VIOLET[3], dir.y)
+          .mul(float(1).sub(lobe.mul(GLOW[0]).min(1)))
+          .mul(violetOn)
+          .mul(VIOLET[0]);
+        const lc = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        out.assign(mix(c, (darkTops ? vec3(0, 0, 0) : VIOLET_HUE).mul(lc.mul(VIOLET[1])), high));
+      });
+      // s36 (Task 18; the Dusk render): with the sun under the horizon the sky over the cove goes deep violet while the
+      // low sky keeps its brightness. No glow or rays are added (the owner turned the afterglow off); this is his call:
+      // `?dv=0` is the sky before. Its own weight (Dusk and its rides).
+      If(u.highSky.greaterThan(0.001), () => {
+        // the mirror's eye stands under the sea plane: there only DUSK_VIOLET[4] of it (the water unchanged by default)
+        const seen = mix(float(DUSK_VIOLET[4]), float(1), step(0, cameraPosition.y));
+        const high = smoothstep(DUSK_VIOLET[2], DUSK_VIOLET[3], dir.y).mul(u.highSky).mul(DUSK_VIOLET[0]).mul(seen);
+        const lc = dot(out, vec3(0.2126, 0.7152, 0.0722));
+        out.assign(mix(out, VIOLET_HUE.mul(lc.mul(DUSK_VIOLET[1])), high));
+      });
+      return out;
     });
-    // s36 (Task 18; the Dusk render): with the sun under the horizon the sky over the cove goes deep violet while the
-    // low sky keeps its brightness. No glow or rays are added (the owner turned the afterglow off); this is his call:
-    // `?dv=0` is the sky before. Its own weight (Dusk and its rides).
-    If(u.highSky.greaterThan(0.001), () => {
-      // the mirror's eye stands under the sea plane: there only DUSK_VIOLET[4] of it (the water unchanged by default)
-      const seen = mix(float(DUSK_VIOLET[4]), float(1), step(0, cameraPosition.y));
-      const high = smoothstep(DUSK_VIOLET[2], DUSK_VIOLET[3], dir.y).mul(u.highSky).mul(DUSK_VIOLET[0]).mul(seen);
-      const lc = dot(out, vec3(0.2126, 0.7152, 0.0722));
-      out.assign(mix(out, VIOLET_HUE.mul(lc.mul(DUSK_VIOLET[1])), high));
-    });
-    return out;
-  });
   const violetFn = makeVioletFn(false);
   const violetFnDark = makeVioletFn(!SUNSET_VIOLET_TOPS);
   // s37 (Task 19b; the Blue hour render): with the sun 3° under the horizon the sky low at its azimuth glows white to
@@ -587,6 +595,16 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
     return stars;
   });
   col = col.add(starField());
+  // s43b: the volumetric clouds over everything above (sun, moon, stars), `?sky=vol`
+  const vc = vol
+    ? createVolClouds(vol, {
+        keyDir: u.keyDir as unknown as Node<'vec3'>,
+        keyColor: u.keyColor as unknown as Node<'vec3'>,
+        keyStrength: u.keyStrength as unknown as Node<'float'>,
+        moonStrength: u.moonStrength as unknown as Node<'float'>,
+      })
+    : null;
+  if (vc) col = vc.apply(col, dir, colorAt(normalize(vec3(0.02, 1, 0.01))), horizonAt(dir));
 
   // the clouds (Task 12, s32) are their own part (cloudCards.ts): cards in the world, drawn over this dome
 
@@ -606,6 +624,7 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
       texA.value = skies.get(f.state.a);
       texB.value = skies.get(f.state.b);
       mesh.position.set(...f.pose.position);
+      vc?.update(f.state, f.dtS);
     },
     setTier() {},
     dispose() {

@@ -114,6 +114,7 @@ import { STIR_SPACING, stir, waterHit } from '../world/stir';
 import { baseGeometrySteps, createTerrain } from '../world/terrain';
 import { scatterTussocks } from '../world/tussocks';
 import { createVines, vineLeaves } from '../world/vines';
+import { loadVolNoise, volCloudsOn } from '../world/volClouds';
 import { shellGeometrySteps, shellLedgePlants, shellTop, wallKind } from '../world/wallShell';
 import { createWaterfall } from '../world/waterfall';
 import { installBench } from './bench';
@@ -1077,7 +1078,9 @@ export async function boot(): Promise<App> {
   if (pipeline)
     jumps.ready = (i) => Promise.all([skies.ready(i), setShown(app, STOP_IDS[i], 3000)]).then(() => undefined);
   const mode = skyMode(location.search);
-  const sky = createSky(light, skies, blank);
+  // s43b: the volumetric clouds (`?sky=vol`): their noise arrives before the sky is built (8.5 MB; no cards with them)
+  const volNoise = volCloudsOn() ? await loadVolNoise('/world/clouds/').catch(() => null) : null;
+  const sky = createSky(light, skies, blank, volNoise);
   // Distance fades into the sky's own horizon colour, not a separate fog colour (see sky.ts horizonAt).
   // First light's mist (plan M3 Task 3) is height fog in the same colour, folded into the one fog: no draw, and the
   // mirror pass shows it because it renders this scene. Zero at every hour but First light and Sunrise.
@@ -1098,7 +1101,7 @@ export async function boot(): Promise<App> {
   app.addPart(sky, 'sky');
   // Task 12 (s32, D58): the clouds, real cumulus cut from photos, standing in the world, lit by our sun; both textures
   // are built empty and filled when their files arrive (no shader rebuild), the cards fading in over a second
-  if (mode === 'cards') {
+  if (mode === 'cards' && !volNoise) {
     const atlas = cardAtlasTexture();
     const cloudMap = cloudMapTexture();
     const cards = createCloudCards(light, atlas, (d, dark) => sky.colorAt(d, dark), cloudMap);

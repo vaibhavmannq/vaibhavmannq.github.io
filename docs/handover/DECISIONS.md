@@ -461,3 +461,10 @@ but can be improved". Then, twice: **"I WOULD PREFER LOOKS OVER 1-2 FRAMES ANYTI
 dead stretch never veto a better-looking frame: IV → V's level gaze restored) and **"first provide me the best look you
 can create - like 100% without any care for performance then we will discuss"**, after "right now cloud looks like water
 painted blobs".
+
+**D69 · 2026-12-01 · (owner, s43b) The goal now: every place and the whole trip at 100 % on looks, performance ignored;
+show the result first.** "don't limit yourself just to the clouds, make all scenes and trip 100% and show the result first
+- THAT'S OUR GOAL for now", after "first provide me the best look you can create - like 100% without any care for
+performance then we will discuss". Speed bars are suspended for this phase (not the 60 fps aim for later: it comes
+back when the owner has the look); work goes world-wide levers first (clouds, light, atmosphere, water, ground and rock
+detail), then place by place I → IX against the renders and his references, then the rides; results shown running.
