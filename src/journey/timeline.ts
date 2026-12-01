@@ -1,5 +1,16 @@
 import { clamp01, smoothstep } from '../shared/math';
-import type { Stop } from './types';
+import { STOP_IDS, type Stop } from './types';
+
+/**
+ * Rides whose light turns within part of the flight (s43b), as shares [from, to]; every other ride turns across all of
+ * it. Blue hour → Night: the night (its moon, the moon's road, the aurora) is whole by half way, so the low run over
+ * the sea flies along the moon's road toward the crater (a hand-over from one light to another shows no road while the
+ * key swings). `?fp=old` the rides before s43b.
+ */
+export const LIGHT_SPAN: Partial<Record<string, readonly [number, number]>> =
+  (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('fp')) === 'old'
+    ? {}
+    : { 'bluehour>night': [0.04, 0.5] };
 
 /** Scroll length of a stop, in screen heights (Amendment 1 §7: was 1.0). */
 export const STOP_SCREENS = 1.5;
@@ -113,11 +124,17 @@ export function frameAt(track: Track, u: number, reducedMotion: boolean): FrameS
     // shifting"). It used to hold, turn in the middle third and hold again (owner-references §17, from the game's
     // weather study); in the world that read as a jump. The sky photos dissolve with it, a little later in and earlier
     // out so the double exposure is shortest.
-    hourWeight: smoothstep(0, 1, t),
-    skyWeight: smoothstep(0.05, 0.95, t),
+    ...lightWeights(t, LIGHT_SPAN[`${STOP_IDS[s.from]}>${STOP_IDS[s.to]}`] ?? [0, 1]),
     stillWeight,
     fade: 0,
   };
+}
+
+/** Pure: the light's and the sky's turn at flight share `t` for a ride whose light turns within `span`. */
+export function lightWeights(t: number, span: readonly [number, number]): { hourWeight: number; skyWeight: number } {
+  const [lo, hi] = span;
+  const e = 0.05 * (hi - lo);
+  return { hourWeight: smoothstep(lo, hi, t), skyWeight: smoothstep(lo + e, hi - e, t) };
 }
 
 /** The scroll position (screens) of a stop's middle: where links, the rail and touch snap land. */

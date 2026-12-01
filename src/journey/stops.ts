@@ -47,7 +47,12 @@ export const STOPS: readonly Stop[] = STOP_IDS.map((id) => {
     hour,
     place,
     cam,
-    landscape: { yaw: shot.look[0], pitch: shot.look[1], lens: shot.lens, ...(id === 'sunrise' ? sunriseTurn() : null) },
+    landscape: {
+      yaw: shot.look[0],
+      pitch: shot.look[1],
+      lens: shot.lens,
+      ...(id === 'sunrise' ? sunriseTurn() : null),
+    },
     portraitYaw: PORTRAIT_YAW[id] ?? 0,
   };
 });

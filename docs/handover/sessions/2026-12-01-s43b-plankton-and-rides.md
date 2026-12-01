@@ -87,5 +87,52 @@ Look, nine stops at high, before (404e3a0) vs after (`sky-before/`, `sky-after/`
   flats before.
 - Sunset and First light changed by a bug fix, not a new look: old on http://localhost:4187, new on :4181.
 
-## Piece 2: the rides
-(below, as it goes)
+## Piece 2: the dead stretches (R284)
+
+Measured first on the current build (the edges in `.superpowers/w100/edges.json` were from s28's paths;
+`ride-frames.mjs` re-run at low, 48 frames a ride): III → IV had none left (s43's gaze), IV → V 5.6 s, V → VI 5.9 s,
+VI → VII 2.5 s. A top-down map of the paths over the heights (`.superpowers/w100/s43b/map.png`) showed why: IV → V
+crossed ~1.3 km of open sea at 160–240 m, V → VI and VI → VII glided at 400 m over a dark moor.
+
+Built (old rides for the owner's A/B: **`?fp=old`**, which loads `flightPaths-s43.json` and drops the per-ride
+settings below):
+- **IV → V skims the sea toward the moon.** After the arch turn it drops to ~20 m over the open sea (Night's moon at
+  bearing 140°, the leg 149°: dead ahead), the coast and surf line growing, then climbs over the cliff (25–31 m) into
+  the crater as before. **Its light turns within [0.04, 0.5] of the ride** (timeline.ts `LIGHT_SPAN`; every other ride
+  turns across all of it): a hand-over between two lights shows no road while the key swings, so with the light turning
+  across the whole ride the moon's reflection only came at the very end. Longest dead 5.6 → 3.7 s; the last ~4 s of
+  dark sea is t 0.3–0.45, before the moon is up.
+- **VI → VII crosses the moor ~50 m up** (off the ridge down its flank, ground 25–72 m) toward the dawn coast, the stacks
+  and arch out on the sea, instead of a 403 m glide through haze. Dead 2.5 → 1.0–2.2 s (two runs; frames sit near the
+  0.03 edge line). Its new path reversed at the cave's mouth while the hand-over was half done (505 °/s): the hand-over
+  now ends 0.15 early on this ride (camera.ts `HAND_EARLY`), so the gaze is already on the stop's view: 94 °/s (old 207).
+- **V → VI: not fixed.** Tried over the moor and up the ridge's face, one steady climb, and a cruise at the ridge top's
+  height over Midnight's cloud deck: seen from below or level, Midnight's ridge reads as a flat-topped box or a smeared
+  wedge, worse than the dark glide; and the deck fades out over 700 m toward its east edge (x 380), right under this
+  ride. Kept the 412 m glide with the gaze near the horizon (camera.ts `PITCH_FLOOR` −3°: stars, the land's edge, the
+  ridge from above) instead of on dark slopes. Still 5.9 s dead at low, where the stars drop out.
+- tools: the journey report now prints where each ride's gaze is fastest (motion.ts `maxAt`).
+
+### Checks (§6)
+- [x] Frames at 1920, high: `fin-rides/` (new) and `fin-rides-old/`; sheets `fp1`–`fp5` for the tries.
+- [x] Journey report and edges on the final build (`edges2/`): dead IV → V 3.7 s, V → VI 5.9, VI → VII 2.2; gaze max
+  IV → V 180, V → VI 234, VI → VII 94 °/s.
+- [x] Ride pacing at low, old 404e3a0 → new (`pace-old/`, `edges2/pace-low.json`): IV → V p95 16.9 → 16.8 ms, > 50 ms
+  1 → 1; VI → VII p95 33.2 → 17.3, > 50 ms 8 → 1; the unchanged rides within their usual noise.
+- [x] Cold rides IV → V → VI → VII (QUIET_COLD, low): the same 2 late pipelines on V → VI in both builds (older than
+  this session), none elsewhere.
+- [x] vitest 608/608 (aurora.test's two sample points moved into IV → V's new light span; what they assert is kept).
+- [ ] Phone: not plugged in. No stop's look changed, so no sweep.
+
+### My % (brutal, full size)
+- IV → V ~70 (the moonlit run: moon, stars, surf line; the reflection a soft disc where a calm sea shows a column of
+  glints, the hills bare and smooth). VI → VII ~66 (dawn sky over the coast and stacks; a bare dark moor below).
+- V → VI ~45: the dead stretch stays.
+
+### Carry (V → VI and the rest)
+- V → VI needs world work, not a camera: Midnight's ridge given rock faces and a broken top (it reads as a box from
+  any side), or the deck carried east under the ride (changes Midnight's approved view, D65: the owner's call), or
+  something near the lens on the glide (the plan's passages).
+- IV → V t 0.3–0.45: dark sea before the moon is up; the moon's reflection a disc.
+- The bends at speed: IV → V 180 °/s at t 0.28, V → VI 234 at t 0.26 (the hand-overs on the climbs out of the arch and
+  the falls).

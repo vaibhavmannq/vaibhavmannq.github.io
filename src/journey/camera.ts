@@ -43,7 +43,9 @@ function stopAt(i: number): Stop {
 
 /** The gaze's window along a flight (s42), a share of the flight: `?gzw=` (0: the instantaneous tangent). */
 export const GAZE_WINDOW = (() => {
-  const v = Number.parseFloat(typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('gzw') ?? ''));
+  const v = Number.parseFloat(
+    typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('gzw') ?? ''),
+  );
   return Number.isFinite(v) ? Math.max(0, v) : 0.12;
 })();
 
@@ -55,6 +57,26 @@ export const GAZE_HAND = (() => {
   const d = [0.42, 20, 10, 0.42];
   return d.map((x, i) => (Number.isFinite(v[i]) ? (v[i] as number) : x));
 })();
+
+/**
+ * Flights whose last hand-over ends this share of the flight before arriving (s43b): Midnight → Before dawn backs
+ * into the cave, its path reversing at the mouth; the stop's view (north, the sea) is reached first, so the reversal
+ * never turns the gaze (journey report: 505 °/s at t 0.80 with the hand-over half done).
+ */
+/**
+ * Rides whose travel pitch stays above this (degrees; s43b): Night → Midnight glides down from 412 m to the ridge,
+ * and following its path the gaze looked down at dark slopes for ~6 s; near the horizon it keeps the moon, the stars
+ * and the land's edge in view. `?fp=old` the rides before s43b.
+ */
+export const PITCH_FLOOR: Partial<Record<string, number>> =
+  (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('fp')) === 'old'
+    ? {}
+    : { 'night>midnight': -3 };
+
+export const HAND_EARLY: Partial<Record<string, number>> =
+  (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('fp')) === 'old'
+    ? {}
+    : { 'midnight>beforedawn': 0.15 };
 
 /** Pure: a flight's direction at `s` averaged over GAZE_WINDOW (weights 1-2-3-2-1 across it), unnormalised. */
 export function gazeTangent(points: readonly Vec3[], s: number, at: Vec3, window = GAZE_WINDOW): Vec3 {
@@ -125,13 +147,17 @@ export function poseAt(
   const travelYaw = deg(Math.atan2(smoothT[0], smoothT[1]));
   const travelPitch = Math.min(
     GAZE_HAND[2],
-    Math.max(-GAZE_HAND[1], deg(Math.atan2(smoothT[2], Math.hypot(smoothT[0], smoothT[1])))),
+    Math.max(
+      PITCH_FLOOR[`${path.from}>${path.to}`] ?? -GAZE_HAND[1],
+      deg(Math.atan2(smoothT[2], Math.hypot(smoothT[0], smoothT[1]))),
+    ),
   );
   // s42: the hand-overs between a stop's own view and the travel direction were where every gaze whip sat (probe: t
   // 0.21–0.25 and 0.77, the ride already fast); longer and softer (0.3 before), the travel pitch kept nearer level
   // (−20 … 10° before). `?gzh=hand,down,up`.
   const w1 = smootherstep(Math.min(1, frame.t / GAZE_HAND[0]));
-  const w2 = smootherstep(Math.max(0, (frame.t - 1 + GAZE_HAND[3]) / GAZE_HAND[3]));
+  const early = HAND_EARLY[`${path.from}>${path.to}`] ?? 0;
+  const w2 = smootherstep(Math.min(1, Math.max(0, (frame.t - 1 + early + GAZE_HAND[3]) / GAZE_HAND[3])));
   const yaw = shortestYaw(shortestYaw(yawFor(a, aspect), travelYaw, w1), yawFor(b, aspect), w2);
   const pitch =
     lerp(lerp(a.landscape.pitch, travelPitch, w1), b.landscape.pitch, w2) +

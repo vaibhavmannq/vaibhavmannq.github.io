@@ -67,8 +67,7 @@ export const SKY_FILL: Record<StopId, number> = {
   firstlight: 1,
   // s40 (the Sunrise render: the sun low on the right, the headlands backlit, dark with form): less of the dome's light
   // on the land (light, not the floor: D59's floor is untouched); `?srl=0` the look before
-  sunrise:
-    (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('srl')) === '0' ? 1 : 0.35,
+  sunrise: (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('srl')) === '0' ? 1 : 0.35,
 };
 
 /**
@@ -83,7 +82,8 @@ export const SKY_FILL: Record<StopId, number> = {
 // s35b, Task 18c: 0.4 tried (the arch darker); held at 0.5 until the owner judges it (`?df=,0.4`)
 export const FOG_TRIM: Partial<Record<StopId, number>> = { dusk: 0.5 };
 // s40 (finish plan §3 IX; the Sunrise render: the arch and stacks crisp and dark on a clear far sea): Sunrise's fog at 0.4
-if (new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('srl') !== '0') FOG_TRIM.sunrise = 0.4;
+if (new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('srl') !== '0')
+  FOG_TRIM.sunrise = 0.4;
 
 /**
  * Long slow ripples on the mirror (s35b, Task 18f; owner: "yes for ripples"; the Dusk render: rings of ripple that
@@ -140,7 +140,8 @@ export const DAWN_ROSE: Partial<Record<StopId, number>> = DAWN_CLOUDS_ON ? { fir
  * crisp far sea, the land backlit by a sun low on the right). A per-hour weight on the cards, the sky and the land; Sunrise
  * and its rides. `?srl=0` the look before (nothing built).
  */
-export const SUNRISE_ON = (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('srl')) !== '0';
+export const SUNRISE_ON =
+  (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('srl')) !== '0';
 export const SUNRISE_LOOK: Partial<Record<StopId, number>> = SUNRISE_ON ? { sunrise: 1 } : {};
 /**
  * Sunset's and Dusk's own looks (s41, finish plan §3 II/III; the renders). Sunset: cumulus lit pink to gold on the side
@@ -148,13 +149,16 @@ export const SUNRISE_LOOK: Partial<Record<StopId, number>> = SUNRISE_ON ? { sunr
  * side turned to the set sun rimmed rose. Per-hour weights on the cards (and what else is listed at each); `?ssl=0`,
  * `?dkl=0` the looks before (nothing built).
  */
-export const SUNSET_ON = (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('ssl')) !== '0';
+export const SUNSET_ON =
+  (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('ssl')) !== '0';
 export const SUNSET_LOOK: Partial<Record<StopId, number>> = SUNSET_ON ? { sunset: 1 } : {};
 export const DUSK_ON = (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('dkl')) !== '0';
 export const DUSK_LOOK: Partial<Record<StopId, number>> = DUSK_ON ? { dusk: 1 } : {};
 // s40 tuning (temporary): ?gfill= Golden's sky fill
 {
-  const v = Number.parseFloat(typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('gfill') ?? ''));
+  const v = Number.parseFloat(
+    typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('gfill') ?? ''),
+  );
   if (Number.isFinite(v)) SKY_FILL.golden = v;
 }
 // s40 tuning (temporary): ?srt=fogTrim,skyFill,mist for Sunrise

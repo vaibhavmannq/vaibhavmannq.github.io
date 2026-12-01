@@ -6,6 +6,8 @@ import { blankSky, createSkyStore, skyAmbients } from '../assets/skies';
 import { projects } from '../content/projects';
 import { fovFor, type Pose, poseAt, shortestYaw } from '../journey/camera';
 import flightPaths from '../journey/flightPaths.json';
+// s43b: the rides before IV → V, V → VI and VI → VII flew low (`?fp=old`, the owner's A/B)
+import flightPathsS43 from '../journey/flightPaths-s43.json';
 import type { FlightPath } from '../journey/flights';
 import { blendHours, HOURS } from '../journey/hours';
 import { createLook, dragEnded, touchIntent } from '../journey/look';
@@ -1058,7 +1060,9 @@ export async function boot(): Promise<App> {
   };
   appRef = app;
 
-  const paths = flightPaths as FlightPath[];
+  const paths = (
+    new URLSearchParams(location.search).get('fp') === 'old' ? flightPathsS43 : flightPaths
+  ) as FlightPath[];
   const ambients = skyAmbients(manifest);
   const light = createLightUniforms();
   light.install(scene);

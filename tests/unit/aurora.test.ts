@@ -48,7 +48,8 @@ describe('the aurora (spec §9.4, D4)', () => {
     expect(n).toBeGreaterThan(0);
     expect(m).toBeGreaterThan(0);
     expect(n + m).toBeCloseTo(1, 6);
-    const [n0, m0] = auroraWeights(frameAt(track, (before.start + before.end) / 2, false));
+    // s43b: Blue hour → Night's light turns within [0.04, 0.5] of the ride (timeline.ts LIGHT_SPAN): mid-turn is ~0.3
+    const [n0, m0] = auroraWeights(frameAt(track, before.start + (before.end - before.start) * 0.3, false));
     expect(n0).toBeGreaterThan(0);
     expect(n0).toBeLessThan(1);
     expect(m0).toBe(0);
@@ -61,7 +62,8 @@ describe('the aurora (spec §9.4, D4)', () => {
     const after = track.segments.find((s) => s.kind === 'flight' && s.from === STOP_IDS.indexOf('midnight'));
     if (!before || !after) throw new Error('no flight');
     const at = (seg: typeof before, t: number) => frameAt(track, seg.start + (seg.end - seg.start) * t, false);
-    expect(auroraWeights(at(before, 0.25))[0]).toBe(0);
+    // s43b: that ride's light turns within [0.04, 0.5] (LIGHT_SPAN), so a quarter of its turn is ~0.15 of the ride
+    expect(auroraWeights(at(before, 0.15))[0]).toBe(0);
     expect(auroraWeights(at(before, 0.9))[0]).toBeGreaterThan(0.9);
     expect(auroraWeights(at(after, 0.1))[1]).toBeGreaterThan(0.9);
     expect(auroraWeights(at(after, 0.75))[1]).toBe(0);

@@ -40,9 +40,13 @@ it('prints the journey report', () => {
     );
     const wait = moved ? moved.tS : 0;
     const steps = m.speedSteps.map((x) => `${x.tS.toFixed(2)}:${x.dv.toFixed(2)}`).join(' ');
+    const gAt = s[m.gaze.maxAt];
+    const gWhere = gAt
+      ? `  gaze max at ${gAt.tS.toFixed(2)} s (flight t ${frameAt(track, gAt.u, false).t.toFixed(3)})`
+      : '';
     const name = `${NUM[i]}→${NUM[i + 1]}`.padEnd(9);
     lines.push(
-      `${name}${f(m.durationS)}${f(wait, 2).slice(1)}${f(m.speed.p50)}${f(m.speed.max)}${f(m.accel.max)}${f(m.jerk.p95)}${f(m.jerk.max, 0)}${f(m.gaze.maxDegS, 0)}${f(m.gaze.maxDegS2, 0)}${f(m.gaze.maxDegS3, 0)}  ${m.speedSteps.length} ${steps}`,
+      `${name}${f(m.durationS)}${f(wait, 2).slice(1)}${f(m.speed.p50)}${f(m.speed.max)}${f(m.accel.max)}${f(m.jerk.p95)}${f(m.jerk.max, 0)}${f(m.gaze.maxDegS, 0)}${f(m.gaze.maxDegS2, 0)}${f(m.gaze.maxDegS3, 0)}  ${m.speedSteps.length} ${steps}${gWhere}`,
     );
     // 30 Hz from the moment the camera moves to the moment it stands at the next stop
     const live = s.filter((x, k) => k % 4 === 0 && x.tS >= wait && frameAt(track, x.u, false).kind === 'flight');

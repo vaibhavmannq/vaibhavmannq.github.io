@@ -79,10 +79,17 @@ export const FLIGHT_OVERRIDES: Partial<Record<FlightKey, Vec3[]>> = {
     [-1240.0, 1243.0, 20.0],
     [-1305.0, 1228.0, 42.0],
     [-1335.0, 1150.0, 72.0],
-    [-1290.0, 1040.0, 110.0],
-    [-1150.0, 930.0, 160.0],
-    [-801.6, 678.24, 239.81],
-    [-526.4, 40.96, 239.81],
+    [-1290.0, 1040.0, 100.0],
+    // s43b (finish plan §2: no dead stretch; the high glide's middle was 5.6 s of dark sea from 240 m): down to skim the
+    // open sea (floor −22 m) at ~20 m toward the moon (Night's, bearing 140°, the leg 149°) and the dark coast, the
+    // water streaming under the lens; up over the cliff (25–31 m at x −560..−470) and down into the crater as before
+    [-1170.0, 940.0, 62.0],
+    [-1040.0, 760.0, 26.0],
+    [-880.0, 520.0, 19.0],
+    [-730.0, 285.0, 20.0],
+    [-630.0, 125.0, 34.0],
+    [-545.0, -5.0, 70.0],
+    [-470.0, -130.0, 105.0],
     [-402.56, -245.82, 120.55],
   ],
   // Night → Midnight goes up the falls (plan M5 Task 1; design review §4 "V → VI"): the camera stands 4 m from the
@@ -107,8 +114,27 @@ export const FLIGHT_OVERRIDES: Partial<Record<FlightKey, Vec3[]>> = {
     [-327.0, -343.0, 31.0],
     [-324.0, -330.0, 52.0],
     [-290.0, -318.0, 95.0],
+    // s43b: the 412 m glide stays (lower tries, over the moor, up the ridge's face, at the ridge top's height, showed the
+    // ridge as a flat-topped box or a smeared wedge); the gaze stays near the horizon (camera.ts PITCH_FLOOR) instead of
+    // on dark slopes. Still ~6 s with nothing near at low: Midnight's deck fades out over 700 m toward its east edge
+    // (x 380), right under this glide (s43b log, carry list)
     [-180.0, -400.0, 230.0],
     [-41.76, -576.83, 411.57],
+  ],
+  // s43b (no dead stretch; the generated 403 m glide was 2.5 s of empty haze): off the ridge down its flank, across the
+  // moor ~50 m up (ground 25–72 m), then the cave's approach as before (APPROACH)
+  'midnight>beforedawn': [
+    [560.0, -905.0, 255.0],
+    [510.0, -850.0, 150.0],
+    [440.0, -765.0, 85.0],
+    [340.0, -640.0, 118.0],
+    [230.0, -505.0, 98.0],
+    [110.0, -360.0, 88.0],
+    [10.0, -235.0, 80.0],
+    [-60, -150, 60],
+    [-60, -185, 42],
+    [-60.5, -197, 39.2],
+    [-59.6, -207, 36.6],
   ],
 };
 

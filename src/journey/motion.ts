@@ -6,7 +6,8 @@ export interface RideStats {
   speed: { max: number; p50: number };
   accel: { max: number };
   jerk: { max: number; p95: number };
-  gaze: { maxDegS: number; maxDegS2: number; maxDegS3: number };
+  /** `maxAt`: the sample index where the gaze turns fastest (s43b: where a snap sits) */
+  gaze: { maxDegS: number; maxDegS2: number; maxDegS3: number; maxAt: number };
   /** Ticks where the speed jumps instead of easing: a kink a visitor feels as a jolt. */
   speedSteps: { tS: number; dv: number }[];
 }
@@ -76,6 +77,7 @@ export function motionStats(samples: readonly RideSample[]): RideStats {
       maxDegS: Math.max(0, ...mags(gz)),
       maxDegS2: Math.max(0, ...mags(gAcc)),
       maxDegS3: Math.max(0, ...mags(gJerk)),
+      maxAt: mags(gz).reduce((best, g, i, all) => (g > (all[best] ?? 0) ? i : best), 0),
     },
     speedSteps: steps,
   };
