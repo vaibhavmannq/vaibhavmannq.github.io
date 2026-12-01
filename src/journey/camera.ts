@@ -61,12 +61,13 @@ export const GAZE_HAND = (() => {
 /**
  * Rides whose travel pitch stays above this (degrees; s43b): Night → Midnight glides down from 412 m to the ridge,
  * and following its path the gaze looked down at dark slopes for ~6 s; near the horizon it keeps the moon, the stars
- * and the land's edge in view. `?fp=old` the rides before s43b.
+ * and the land's edge in view. Blue hour → Night keeps the moon in frame as it drops to skim the sea (the owner: looks
+ * over the dead-stretch number, which counts the dark sky at the frame's centre as dead). `?fp=old` the rides before s43b.
  */
 export const PITCH_FLOOR: Partial<Record<string, number>> =
   (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('fp')) === 'old'
     ? {}
-    : { 'night>midnight': -3 };
+    : { 'night>midnight': -3, 'bluehour>night': -5 };
 
 /**
  * Flights whose last hand-over ends this share of the flight before arriving (s43b): Midnight → Before dawn backs

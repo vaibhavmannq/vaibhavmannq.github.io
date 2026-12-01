@@ -288,7 +288,8 @@ export interface CloudCards extends WorldPart {
 export function createCloudCards(
   u: LightUniforms,
   atlas: DataTexture,
-  colorAt: (dir: V3) => V3,
+  /** `darkTops`: the later reads take Sunset's dark tops (sky.ts, s43b) */
+  colorAt: (dir: V3, darkTops?: boolean) => V3,
   /** The cloud map (cloud_map.py): its fine detail (G) slowly eats each card's thin edges, so clouds change shape. */
   noise: DataTexture,
   /** Lowest elevation a card is drawn at, radians: `band` keeps the photo's own clouds down there (and the far cards,
@@ -418,8 +419,10 @@ export function createCloudCards(
   const key = u.keyDir as unknown as V3;
   // the sky's colours change slowly across a card: read at its four corners, not per pixel (s32: six sky reads a pixel
   // cost ~1 ms at low)
-  const sky = vertexStage(colorAt(dir)) as unknown as V3;
-  const glow = colorAt(normalize(vec3(key.x, key.y.max(0.07), key.z)));
+  // s43b: every read but the zenith's takes Sunset's dark tops (the look from s34 to s43b, the owner's pick; sky.ts):
+  // the zenith's was the one the shader built first, the only one that kept its violet
+  const sky = vertexStage(colorAt(dir, true)) as unknown as V3;
+  const glow = colorAt(normalize(vec3(key.x, key.y.max(0.07), key.z)), true);
   const zenith = colorAt(normalize(vec3(0.02, 1, 0.01)));
   const lum = (c: V3): F => dot(c, vec3(0.2126, 0.7152, 0.0722)).max(1e-4);
   const glowLum = lum(glow);
@@ -430,7 +433,7 @@ export function createCloudCards(
         .min(2.2)
         .min(
           lum(zenith)
-            .max(lum(colorAt(dir)))
+            .max(lum(colorAt(dir, true)))
             .mul(2.5),
         ),
     ),
@@ -438,10 +441,10 @@ export function createCloudCards(
   // the shaded side: the sky overhead's hue, always darker than the sky behind (toward the sun the sky is bright and a
   // cloud's core reads as a dark shape against it, as in every sunset photo)
   const shadeCol = vertexStage(
-    mix(zenith, colorAt(dir), 0.3)
+    mix(zenith, colorAt(dir, true), 0.3)
       .mul(
-        lum(colorAt(dir))
-          .div(lum(mix(zenith, colorAt(dir), 0.3)))
+        lum(colorAt(dir, true))
+          .div(lum(mix(zenith, colorAt(dir, true), 0.3)))
           .min(1.2),
       )
       .mul(0.5),

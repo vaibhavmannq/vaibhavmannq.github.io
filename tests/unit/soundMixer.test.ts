@@ -28,7 +28,7 @@ describe('the sound of each place', () => {
   it('is led by the right thing at each place', () => {
     expect(loudest('golden')).toBe('cove-lap');
     expect(loudest('dusk')).toBe('cove-evening');
-    expect(loudest('bluehour')).toBe('open-sea');
+    expect(loudest('bluehour')).toBe('cove-lap'); // s43b: the calm flats lap (owner: the swell was loud with nothing seen)
     expect(loudest('night')).toBe('falls');
     expect(loudest('midnight')).toBe('ridge-wind');
     expect(loudest('beforedawn')).toBe('cave');

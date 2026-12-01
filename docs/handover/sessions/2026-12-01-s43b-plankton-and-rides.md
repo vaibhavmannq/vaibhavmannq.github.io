@@ -161,3 +161,13 @@ walls kept).
   sky and the measure went 3.7 → 6.2 s (`edges3/`), though the frames looked better to me. The measure was calibrated by
   eye (R209); not overruled from stills. The moon is cut at the frame top for ~0.5 s at t 0.4–0.45.
 - aurora.test sample points moved with the span. vitest 611/611.
+
+## The owner's test and calls (D68)
+- Old Sunset kept (R286): the cloud cards' reads other than the zenith's take the high sky toward black (`colorAt(dir,
+  true)`, sky.ts `makeVioletFn(darkTops)`), which is exactly what the bug did (the old shader built the zenith read first,
+  the only one that kept its violet). Checked against :4187 at the same view: cloud region colour means equal (130/79/89),
+  difference 4.4 against a motion floor of 3.5. `?scv=1` the true violet.
+- First light's rose clouds kept. Blue hour's sound: `{ cove-lap 0.5, open-sea 0.18, night-air 0.25 }` (was open-sea 1).
+- Plankton flats 1 800, half on the near tile (`?pkn=1000|3000` to compare; `dens-sheet.png`).
+- IV → V: the level gaze back (PITCH_FLOOR −5°), the moon in frame as it drops to the sea (looks over the number).
+- Next, his ask: the best-looking clouds, performance ignored, then discuss.

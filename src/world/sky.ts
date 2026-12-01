@@ -175,6 +175,10 @@ const VIOLET_HUE = unitHue(0.141, 0.069, 0.325);
  * The crepuscular rays: strength, reach (1 − cos: 0.1 ≈ 26°), how much a shadow beam darkens, how much a light beam
  * adds of the sun's gold, drift (radians of fan per second). `?rays=a,b,c,d,e` while tuning (s34).
  */
+/** s43b: Sunset's cloud cards read the true violet high sky (`?scv=1`); off by default, the owner's pick (R286). */
+const SUNSET_VIOLET_TOPS =
+  (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('scv')) === '1';
+
 const RAYS: number[] = [2, 0.11, 0.25, 0.65, 0.004];
 /** Golden's share of the rays' strength, and how much higher they reach there (`?rg=a,b` while tuning, s34). */
 const RAYS_GOLDEN: number[] = [1.15, 0.8]; // s40: [0.8, 0] read faint against the render's fan
@@ -193,7 +197,8 @@ const RAYS_GOLDEN: number[] = [1.15, 0.8]; // s40: [0.8, 0] read faint against t
 
 export interface Sky extends WorldPart {
   /** The sky colour seen along a direction (three.js axes), for reflections in water and wet sand. */
-  colorAt(dir: V3): V3;
+  /** `darkTops` (s43b): Sunset's high sky toward black, not violet (the cloud cards' later reads; `?scv=1` off). */
+  colorAt(dir: V3, darkTops?: boolean): V3;
   /** The sky's soft colour at the horizon in the compass direction of `dir`: what distant things fade into. */
   horizonAt(dir: V3): V3;
 }
@@ -248,7 +253,10 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
     });
     return out;
   });
-  const violetFn = Fn(([c, dir]: [V3, V3]) => {
+  // s43b: `darkTops` mixes the high sky toward black instead of violet: what Sunset's cloud cards read from s34 to
+  // s43b (a shader bug, R283), which the owner preferred to the true violet ("old sunset is better"). Only the cards'
+  // second-on reads take it (cloudCards.ts), so the dome and the first read keep their violet. `?scv=1` the violet.
+  const makeVioletFn = (darkTops: boolean) => Fn(([c, dir]: [V3, V3]) => {
     const out = vec3(0).toVar();
     out.assign(c);
     If(violetOn.greaterThan(0.001), () => {
@@ -260,7 +268,7 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
         .mul(violetOn)
         .mul(VIOLET[0]);
       const lc = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      out.assign(mix(c, VIOLET_HUE.mul(lc.mul(VIOLET[1])), high));
+      out.assign(mix(c, (darkTops ? vec3(0, 0, 0) : VIOLET_HUE).mul(lc.mul(VIOLET[1])), high));
     });
     // s36 (Task 18; the Dusk render): with the sun under the horizon the sky over the cove goes deep violet while the
     // low sky keeps its brightness. No glow or rays are added (the owner turned the afterglow off); this is his call:
@@ -274,6 +282,8 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
     });
     return out;
   });
+  const violetFn = makeVioletFn(false);
+  const violetFnDark = makeVioletFn(!SUNSET_VIOLET_TOPS);
   // s37 (Task 19b; the Blue hour render): with the sun 3° under the horizon the sky low at its azimuth glows white to
   // rose, ~25° wide, fading up into the violet by ~15°; seen through the arch from the stop. Sunset's gold lobe (glowFn)
   // needs a sun above the horizon, so this is its own weight (Blue hour and its rides) behind its own uniform branch:
@@ -392,7 +402,7 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
   };
   // `smooth` only for the dome's own pixels: the clouds read the sky five times a pixel (s36 sweep: +0.1–0.8 ms with
   // the taps everywhere), and their colour differs by under a level.
-  const colorAt = (dir: V3, row?: number, smooth = false): V3 => {
+  const colorAt = (dir: V3, row?: number, smooth = false, darkTops = false): V3 => {
     const st = row === undefined ? equirectUV(dir) : vec2(equirectUV(dir).x, row);
     const dome = row === undefined && smooth;
     const glowed = horizonGlow(
@@ -406,7 +416,7 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
     // ~6 screens of cards, and the glow's two haze reads there cost a 117–184 ms frame and ~2 fps on III → IV; the
     // cards tint toward the glow by their own branch, 19c). The mirror reflects the dome, so the water keeps it.
     if (row === undefined) {
-      const v = violetFn(glowed, dir) as unknown as V3;
+      const v = (darkTops ? violetFnDark : violetFn)(glowed, dir) as unknown as V3;
       return smooth ? (sunriseSkyFn(dawnBandFn(archGlow(v, dir, 1), dir), dir) as unknown as V3) : v;
     }
     // the haze too at Before dawn (s39): the far sea fades into the bank's dark, not a pale line under it
@@ -589,7 +599,7 @@ export function createSky(u: LightUniforms, skies: SkyStore, first: Texture): Sk
 
   return {
     object: mesh,
-    colorAt,
+    colorAt: (dir: V3, darkTops?: boolean) => colorAt(dir, undefined, false, darkTops),
     horizonAt,
     update(f) {
       skies.update(f.state);

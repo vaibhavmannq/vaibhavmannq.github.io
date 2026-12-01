@@ -24,7 +24,7 @@ test('sound waits for the visitor, then plays the place in view first', async ({
   await expect(button).toHaveAttribute('aria-pressed', 'true');
   await expect(button).toHaveText(/Sound on/);
   await expect.poll(() => audio.length, { timeout: 10_000 }).toBeGreaterThan(0);
-  expect(audio[0]).toBe('open-sea.m4a');
+  expect(audio[0]).toBe('cove-lap.m4a'); // s43b: Blue hour's bed is led by the lap
   expect(await page.evaluate(() => sessionStorage.getItem('sound'))).toBe('on');
 
   await button.click();

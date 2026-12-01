@@ -30,7 +30,9 @@ export const BED: Record<StopId, Partial<Levels>> = {
   // s34 (Task 16k): the meadow's first crickets under the lap and the breeze (reference book §11: they start at sunset)
   sunset: { 'cove-lap': 0.55, 'ridge-wind': 0.35, 'cove-evening': 0.3 },
   dusk: { 'cove-lap': 0.5, 'cove-evening': 0.8 },
-  bluehour: { 'open-sea': 1 },
+  // s43b (owner: "loud waves coming and going and we see nothing"): the water is mirror-calm there, so a soft lap with
+  // only a trace of the open swell, and the night air beginning (was { 'open-sea': 1 })
+  bluehour: { 'cove-lap': 0.5, 'open-sea': 0.18, 'night-air': 0.25 },
   night: { 'night-air': 0.55 },
   midnight: { 'ridge-wind': 1, 'night-air': 0.35 },
   beforedawn: { cave: 1 },

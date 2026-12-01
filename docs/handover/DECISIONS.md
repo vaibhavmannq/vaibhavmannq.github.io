@@ -450,3 +450,14 @@ the bar (finish plan §4.2): First light stays ~68 % with its carry list (R278).
 rays and sky fill (`?gcl=0,0,0 ?gcv=0.4 ?gsun=0,0 ?rg=0.8,0 ?gfill=1`) and the darker moss stay the defaults; the
 switches stay until Phase 4 tidies switches. Praise is not the bar (finish plan §4.2): Sunrise stays ~55 %, Golden ~66 %
 with their carry lists (R279).
+
+**D68 · 2026-12-01 · (owner, s43b) Old Sunset clouds, new First light, a calm Blue hour, sparser plankton; looks over
+metrics; the best look first.** After testing s43b on :4181 against :4187: "old sunset is better and new first light":
+Sunset's cloud cards read the high sky toward black, not violet, as they did s34–s43b through a shader bug (now on
+purpose, `?scv=1` the true violet); First light's rose clouds (the fix) kept. "blue hour audio is loud waves coming and
+going and we see nothing": Blue hour's bed is a soft lap with a trace of the swell. "new plankton is cover too much,
+it's should be sparse but not that sparse": 1 800 flats (was 5 000; `?pkn=` to try). "new rides are better than before
+but can be improved". Then, twice: **"I WOULD PREFER LOOKS OVER 1-2 FRAMES ANYTIME"** (automated measures such as the
+dead stretch never veto a better-looking frame: IV → V's level gaze restored) and **"first provide me the best look you
+can create - like 100% without any care for performance then we will discuss"**, after "right now cloud looks like water
+painted blobs".

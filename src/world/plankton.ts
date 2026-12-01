@@ -80,7 +80,15 @@ export const planktonStirs: Stirs = createStirs();
 
 /** How many sparks of each kind: the rock's waterline, the open flats, and STIR_SPARKS round each stir point. */
 export const FEET_MAX = 2400;
-export const FLATS = 5000;
+/**
+ * s43b: 5 000 covered too much (owner: "sparse but not that sparse"); 1 800 by default, `?pkn=<count>` to try others
+ * (half of them on the near tile).
+ */
+const PKN = Number.parseInt(
+  (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('pkn')) ?? '',
+  10,
+);
+export const FLATS = Number.isFinite(PKN) && PKN > 0 ? Math.min(20000, PKN) : 1800;
 export const STIR_SPARKS = 40;
 /** A near rock's ring spark (createPlankton's `ring`): breath level and swing, the crest's flare, size in pixels. */
 export const RING = { base: 0.52, swing: 0.22, flare: 1.1, px: [4, 8] as const };
@@ -90,7 +98,7 @@ const TILE = 40;
  * s43b: this many of the flats repeat on a smaller tile, NEAR_TILE wide, so the water 2–8 m from the eye holds sparks
  * (from Blue hour's eye, 0.4 m over the water, the 40 m tile's sparks crowd into a band at the horizon).
  */
-export const FLATS_NEAR = 2600;
+export const FLATS_NEAR = Math.round(FLATS / 2);
 const NEAR_TILE = 16;
 /** A flats spark (s43b): its glow's floor and peak as it breathes, and the rare flash on top. */
 export const FLAT_GLOW = [0.3, 0.9, 0.8] as const;
@@ -332,7 +340,7 @@ export function createPlankton(
         );
     },
     setTier(t) {
-      // the far flats follow the tier's grass share (low 0.4: 3560 of 5000 flats; s43b, +1 ms at low with all of them)
+      // the far flats follow the tier's grass share (low 0.4: 1 260 of 1 800; s43b, +1 ms at low with 5 000 of them)
       if (oldFlats) return;
       g.instanceCount = n - Math.round((FLATS - FLATS_NEAR) * (1 - t.grass));
     },

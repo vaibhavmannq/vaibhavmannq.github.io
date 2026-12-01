@@ -1101,7 +1101,7 @@ export async function boot(): Promise<App> {
   if (mode === 'cards') {
     const atlas = cardAtlasTexture();
     const cloudMap = cloudMapTexture();
-    const cards = createCloudCards(light, atlas, (d) => sky.colorAt(d), cloudMap);
+    const cards = createCloudCards(light, atlas, (d, dark) => sky.colorAt(d, dark), cloudMap);
     app.addPart(cards, 'clouds');
     Promise.all([
       fillCloudMap(atlas, '/world/sky/cards.png'),
