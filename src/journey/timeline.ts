@@ -3,14 +3,14 @@ import { STOP_IDS, type Stop } from './types';
 
 /**
  * Rides whose light turns within part of the flight (s43b), as shares [from, to]; every other ride turns across all of
- * it. Blue hour → Night: the night (its moon, the moon's road, the aurora) is whole by half way, so the low run over
+ * it. Blue hour → Night: the night (its moon, the moon's road, the aurora) is whole by 0.38 of the way, so the low run over
  * the sea flies along the moon's road toward the crater (a hand-over from one light to another shows no road while the
  * key swings). `?fp=old` the rides before s43b.
  */
 export const LIGHT_SPAN: Partial<Record<string, readonly [number, number]>> =
   (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('fp')) === 'old'
     ? {}
-    : { 'bluehour>night': [0.04, 0.5] };
+    : { 'bluehour>night': [0.03, 0.38] };
 
 /** Scroll length of a stop, in screen heights (Amendment 1 §7: was 1.0). */
 export const STOP_SCREENS = 1.5;

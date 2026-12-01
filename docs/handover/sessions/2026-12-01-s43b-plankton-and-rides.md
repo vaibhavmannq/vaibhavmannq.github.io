@@ -153,3 +153,11 @@ walls kept).
   150 × 19). No change of the rides adds work to a frame (same parts, same shaders); to re-measure with memory free.
 - Still above the plan's line: 130–160 °/s at those two turns; the next lever is wider turns (the arch's turn is boxed
   in by the broken block south of the arch) or a later first hand-over on V → VI.
+
+## Piece 3b: IV → V's moon sooner
+- Its light now turns within [0.03, 0.38] (was [0.04, 0.5]): the moon is up from t 0.35 and its reflection leads from
+  t 0.4 (was 0.5). Dead by the measure unchanged (3.7 s: the remaining dead frames are the descent at t ~0.3).
+- Tried and dropped: a pitch floor (−5°) to keep the moon in frame while descending: the frame centre turned to dark
+  sky and the measure went 3.7 → 6.2 s (`edges3/`), though the frames looked better to me. The measure was calibrated by
+  eye (R209); not overruled from stills. The moon is cut at the frame top for ~0.5 s at t 0.4–0.45.
+- aurora.test sample points moved with the span. vitest 611/611.
