@@ -459,9 +459,12 @@ no borrowed set pieces (no towers, piano, etc.).
   crosses the moor low toward the dawn coast, `?fp=old` the old rides. V → VI carried: Midnight's ridge reads as a box
   seen from below and the deck fades under the ride (world work). The bends: the rides slow through them (R285), gaze
   max 130–160 °/s (was 180–234).
-- **Next: finish s43 (the rides)** per `docs/superpowers/plans/2026-11-29-phase3-finish.md`
-  (§3, §4 mistakes not to repeat, §6 close). Phase 3 to finish in s43–s44 (s44 also takes every place's carry list;
-  the cloud sources are shared by Golden, Sunset, Dusk and Sunrise: new CC0 skies at 16K+ are the lever).
+- **Next: s44, the Phase 3 close** per `docs/superpowers/plans/2026-11-29-phase3-finish.md` §2 (all nine at low and high,
+  nine-stop sheet, sweep, phone night, every place's carry list; the cloud sources shared by Golden, Sunset, Dusk and
+  Sunrise: new CC0 skies at 16K+ are the lever). The rides are done but for V → VI (world work, s43b log "Carry").
+  Owner's calls waiting: Sunset's violet cloud tops and First light's rose clouds (a bug fix, old on :4187); the new rides
+  (`?fp=old`); whether Midnight's deck may reach east under V → VI (changes D65's view). Re-measure ride pacing with
+  memory free (s43b: inconclusive at 0.75 GB free).
   - Still open from before: mid at Dusk/Sunrise and the mid rides on this laptop; the headland pack fetched at every
     start; `horizon.spec.ts` (pre-existing); the Firefox smoke timing.
   - First visits: measure with `QUIET_COLD=1` (`.superpowers/quiet-browser.mjs`; a second Chrome with no shader disk
