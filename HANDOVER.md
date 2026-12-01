@@ -459,12 +459,13 @@ no borrowed set pieces (no towers, piano, etc.).
   crosses the moor low toward the dawn coast, `?fp=old` the old rides. V → VI carried: Midnight's ridge reads as a box
   seen from below and the deck fades under the ride (world work). The bends: the rides slow through them (R285), gaze
   max 130–160 °/s (was 180–234).
-- **Next: s44, the Phase 3 close** per `docs/superpowers/plans/2026-11-29-phase3-finish.md` §2 (all nine at low and high,
-  nine-stop sheet, sweep, phone night, every place's carry list; the cloud sources shared by Golden, Sunset, Dusk and
-  Sunrise: new CC0 skies at 16K+ are the lever). The rides are done but for V → VI (world work, s43b log "Carry").
-  Owner's calls waiting: Sunset's violet cloud tops and First light's rose clouds (a bug fix, old on :4187); the new rides
-  (`?fp=old`); whether Midnight's deck may reach east under V → VI (changes D65's view). Re-measure ride pacing with
-  memory free (s43b: inconclusive at 0.75 GB free).
+- **s43b end (D68, D69): the goal changed.** The owner's calls: old Sunset clouds, new First light, calm Blue hour sound,
+  sparser plankton; **looks over metrics** ("I WOULD PREFER LOOKS OVER 1-2 FRAMES ANYTIME"); and **"make all scenes and
+  trip 100% and show the result first" with performance ignored (D69)**. Volumetric clouds begun behind `?sky=vol`.
+- **Next: `docs/superpowers/plans/2026-12-01-looks-100.md`** (read it right after the three files): world-wide levers
+  first (the volumetric clouds per hour, then light/atmosphere, water as his call, full-density ground and rock), then
+  each place to 100 %, then the rides; show running before calling anything done. The Phase 3 finish plan's flaw and
+  carry lists are the per-place backlog.
   - Still open from before: mid at Dusk/Sunrise and the mid rides on this laptop; the headland pack fetched at every
     start; `horizon.spec.ts` (pre-existing); the Firefox smoke timing.
   - First visits: measure with `QUIET_COLD=1` (`.superpowers/quiet-browser.mjs`; a second Chrome with no shader disk

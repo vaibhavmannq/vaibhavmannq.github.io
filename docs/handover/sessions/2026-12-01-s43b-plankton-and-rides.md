@@ -171,3 +171,15 @@ walls kept).
 - Plankton flats 1 800, half on the near tile (`?pkn=1000|3000` to compare; `dens-sheet.png`).
 - IV → V: the level gaze back (PITCH_FLOOR −5°), the moon in frame as it drops to the sea (looks over the number).
 - Next, his ask: the best-looking clouds, performance ignored, then discuss.
+
+## The new goal and the volumetric clouds (D69, R287)
+- The owner: the clouds "look like water painted blobs"; "first provide me the best look you can create - like 100%
+  without any care for performance"; then "don't limit yourself just to the clouds, make all scenes and trip 100% and
+  show the result first". Plan: `docs/superpowers/plans/2026-12-01-looks-100.md`.
+- Built behind `?sky=vol` (`src/world/volClouds.ts`, noise from `tools/world/cloud_noise.py`). Found on the way: a plain
+  texture sample inside the march's branches is not allowed in WGSL (it drew nothing; reads use an explicit level);
+  the shaped noise sits at 0.63–0.96, so cover cuts it between 0.96 and 0.80 (a gentler cut was a uniform overcast);
+  a narrow density edge left a bright shell (neon outlines): now a wide soft edge, lighter self-shadow, stronger
+  multiple scattering, moonlight at 0.22 of the key. Shots `.superpowers/w100/s43b/vol1`–`vol7`.
+- State: Golden reads as real cumulus with soft gold edges and rays through the gaps. Not judged yet at the other hours;
+  the aurora draws over the clouds; nothing tuned per hour beyond cover.
