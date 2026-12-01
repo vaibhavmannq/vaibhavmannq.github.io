@@ -8,12 +8,13 @@ import {
   float,
   If,
   Loop,
-  max,
   mix,
   normalize,
   screenCoordinate,
   smoothstep,
   sqrt,
+  step,
+  texture,
   texture3D,
   time,
   uniform,
@@ -21,61 +22,182 @@ import {
   vec3,
 } from 'three/tsl';
 import {
+  ClampToEdgeWrapping,
   Data3DTexture,
+  DataTexture,
+  DataUtils,
+  HalfFloatType,
   LinearFilter,
+  LinearMipmapLinearFilter,
   type Node,
   RepeatWrapping,
   RGBAFormat,
   UnsignedByteType,
   Vector2,
+  Vector3,
 } from 'three/webgpu';
+import { sunDir } from '../journey/hours';
 import type { StopId } from '../journey/types';
-import { STOP_IDS } from '../journey/types';
+import { STOP_IDS, toThree } from '../journey/types';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
 
 /**
- * Volumetric clouds (s43b; owner: "the best look you can create - like 100% without any care for performance", after
- * "cloud looks like water painted blobs"). Raymarched in the sky dome (so the sea's mirror shows them): a layer of
- * cumulus 1.2–3.5 km up over a curved earth, shaped by baked Perlin-Worley and Worley noise (Horizon Zero Dawn's Nubis,
- * Schneider 2015/2017; tools/world/cloud_noise.py), lit by the key light (sun or moon) with Beer-Powder, a two-lobe phase
- * and multiple-scattering octaves (Wrenninge 2013), an energy-conserving step (Hillaire 2016), and the sky above as
- * ambient. Behind `?sky=vol` while it is judged; the cards stay the default until the owner picks.
+ * Volumetric clouds (s43b, rebuilt s44; owner: "the best look you can create - like 100% without any care for
+ * performance", after "cloud looks like water painted blobs"). Raymarched in the sky dome (so the sea's mirror shows
+ * them), over a curved earth, in two layers as the renders' skies have them:
+ *  - low (1.2–3.2 km): cumulus or stratocumulus (a per-hour type), shaped by baked Perlin-Worley/Worley noise (Horizon
+ *    Zero Dawn's Nubis, Schneider 2015/2017; tools/world/cloud_noise.py);
+ *  - high (5.8–6.8 km): altocumulus cells (Blue hour's mackerel sky) or cirrus streaks (Dusk, Before dawn, Sunrise),
+ *    from a 2D weather texture read stretched along the wind.
+ * Lit by the real sun (or the moon at Night/Midnight) through the atmosphere: a transmittance table (Rayleigh, Mie,
+ * ozone over a curved earth, Bruneton 2008/Hillaire 2020) gives each cloud point the sun's colour where it is, so after
+ * sunset the high cloud is still lit pink while the low lies in the earth's shadow, lit by the sky alone. Beer-Powder, a
+ * two-lobe phase and multiple-scattering octaves (Wrenninge 2013), an energy-conserving step (Hillaire 2016).
+ * Behind `?sky=vol` while it is judged; the cards stay the default until the owner picks.
  * `?vcl=light,ambient,density,cover` scales the look while tuning (each × its default).
+ * `?vcx=lowCover,lowType,highCover,streak,gain,el,lowFar,sat` overrides the hour's own values (blank keeps one).
  */
 export const volCloudsOn = (search = typeof location === 'undefined' ? '' : location.search): boolean =>
   new URLSearchParams(search).get('sky') === 'vol';
 
-const VCL = (() => {
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('vcl') ?? '');
-  const v = q.split(',').map((x) => (x === '' ? Number.NaN : Number(x)));
-  return [1, 1, 1, 1].map((d, i) => (Number.isFinite(v[i]) ? (v[i] as number) : d));
-})();
+const QS = typeof location === 'undefined' ? new URLSearchParams('') : new URLSearchParams(location.search);
+const nums = (key: string, n: number): number[] => {
+  const v = (QS.get(key) ?? '').split(',').map((x) => (x === '' ? Number.NaN : Number(x)));
+  return Array.from({ length: n }, (_, i) => v[i] ?? Number.NaN);
+};
+const VCL = nums('vcl', 4).map((v) => (Number.isFinite(v) ? v : 1));
+const VCX = nums('vcx', 8);
 
-/** How much of the sky each hour's clouds cover (0..1), and how dense they are; blended through the rides. */
-const COVER: Record<StopId, number> = {
-  golden: 0.38,
-  sunset: 0.55,
-  dusk: 0.45,
-  bluehour: 0.4,
-  night: 0.3,
-  midnight: 0.22,
-  beforedawn: 0.55,
-  firstlight: 0.5,
-  sunrise: 0.55,
+/** Each hour's sky of cloud, read off its render (out3) and the owner's references. */
+interface CloudHour {
+  /** the light on the clouds: elevation and azimuth in degrees (coast.py's frame), the sun's or (moon) the moon's */
+  el: number;
+  az: number;
+  moon?: boolean;
+  /** × the light: the hour's sky is brighter or darker (hdri_gain), and this matches the clouds to it */
+  gain: number;
+  /** 0..1 of the sky the low layer covers; 0 cumulus … 1 a flat stratocumulus sheet */
+  low: number;
+  /** the low layer's cover far out (15–40 km: a bank on the horizon) */
+  lowFar: number;
+  lowType: number;
+  /** 0..1 of the sky the high layer covers; 0 altocumulus cells … 1 cirrus streaks */
+  high: number;
+  streak: number;
+  /** 0..1: how much of the air's colour the sunlight on the clouds keeps (1 the physical; less toward its brightness) */
+  sat: number;
+}
+
+const HOURS: Record<StopId, CloudHour> = {
+  // a dark bank low by the sun, small cumulus, streaks high (render: violet bank left of the sun, rays, clear above)
+  golden: { el: 3.6, az: -33, gain: 9, low: 0.06, lowFar: 0.8, lowType: 0.85, high: 0.45, streak: 0.7, sat: 0.85 },
+  // broken stratocumulus lit gold from under, violet tops; altocumulus high
+  sunset: { el: 1, az: -40, gain: 9, low: 0.14, lowFar: 0.7, lowType: 0.8, high: 0.6, streak: 0.4, sat: 0.85 },
+  // pink streaks high, violet clumps low on the horizon
+  dusk: { el: -2, az: -62, gain: 7, low: 0.06, lowFar: 0.6, lowType: 0.9, high: 0.55, streak: 0.8, sat: 0.7 },
+  // the mackerel sky: altocumulus cells overhead, lit rose toward the glow, violet away
+  bluehour: { el: -2.5, az: -69, gain: 4, low: 0.04, lowFar: 0.45, lowType: 0.95, high: 0.72, streak: 0.15, sat: 0.55 },
+  // clear for the aurora (renders), a trace of high cloud
+  night: { el: 22, az: 140, moon: true, gain: 0.6, low: 0.0, lowFar: 0, lowType: 0.5, high: 0.0, streak: 0.8, sat: 1 },
+  midnight: {
+    el: 7,
+    az: -82,
+    moon: true,
+    gain: 0.8,
+    low: 0.0,
+    lowFar: 0,
+    lowType: 0.5,
+    high: 0.0,
+    streak: 0.8,
+    sat: 1,
+  },
+  // pale stratus bands seen through the cave mouth
+  beforedawn: { el: -2.5, az: -12, gain: 4, low: 0.12, lowFar: 0.6, lowType: 1, high: 0.6, streak: 0.9, sat: 0.5 },
+  // broken altocumulus, rose on the sun's side
+  firstlight: { el: -0.8, az: -28, gain: 6, low: 0.08, lowFar: 0.5, lowType: 0.9, high: 0.62, streak: 0.45, sat: 0.6 },
+  // pink stratiform streaks over a clear far sea
+  sunrise: { el: 3, az: 50, gain: 8, low: 0.05, lowFar: 0.5, lowType: 0.95, high: 0.6, streak: 0.8, sat: 0.7 },
 };
 
-const VCD = Number((typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('vcd')) ?? 0);
-const VCE =
-  Number((typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('vce')) ?? '') || 0.2;
+const VCD = Number(QS.get('vcd') ?? 0);
 const EARTH_R = 6_360_000;
-const BASE = 1200;
-const TOP = 3500;
+const ATMOS_R = 6_460_000;
+const LOW_BASE = 1200;
+const LOW_TOP = 3200;
+/** the high sheet's altitude, and its optical depth seen straight up at full density */
+const HIGH_ALT = 7600;
+const HIGH_TAU = 0.9;
 const STEPS = 128;
 const LIGHT_STEPS = 6;
 /** extinction per metre at density 1 */
-const SIGMA = 0.045;
+const SIGMA = 0.03;
+const HIGH_SIGMA = 0.012;
+
+/** the transmittance table: altitude 0..LUT_ALT m (rows) × the light's zenith cosine (columns, packed near 0) */
+const LUT_W = 256;
+const LUT_H = 64;
+const LUT_ALT = 12000;
+const MU_MIN = -0.12;
+
+/**
+ * Pure: how much of the light (RGB) gets through the air from a point `alt` m up toward a light whose zenith cosine is
+ * `mu`: Rayleigh (8 km scale height), Mie for a hazy coast (1.2 km) and ozone (a tent at 25 km); 0 where the earth is
+ * in the way, softened over the last 2 km of air (refraction and the sun's disc).
+ */
+export function transmittance(alt: number, mu: number): [number, number, number] {
+  const r = EARTH_R + alt;
+  const y0 = r * mu;
+  const x0 = r * Math.sqrt(Math.max(0, 1 - mu * mu));
+  // how close the light's ray comes to the earth's centre, if it heads down
+  const minAlt = mu < 0 ? x0 - EARTH_R : alt;
+  const shadow = Math.min(1, Math.max(0, (minAlt + 2000) / 2000));
+  if (shadow <= 0) return [0, 0, 0];
+  const tExit = -y0 + Math.sqrt(y0 * y0 - (r * r - ATMOS_R * ATMOS_R));
+  const N = 240;
+  const dt = tExit / N;
+  let rr = 0;
+  let mm = 0;
+  let oo = 0;
+  for (let i = 0; i < N; i++) {
+    const t = (i + 0.5) * dt;
+    const x = x0;
+    const y = y0 + t;
+    // the point on the ray, in the plane holding the earth's centre: (x0, y0 + t) from the centre
+    const h = Math.max(0, Math.hypot(x, y) - EARTH_R);
+    rr += Math.exp(-h / 8000) * dt;
+    mm += Math.exp(-h / 1200) * dt;
+    oo += Math.max(0, 1 - Math.abs(h - 25000) / 15000) * dt;
+  }
+  const R = [5.802e-6, 13.558e-6, 33.1e-6];
+  const M = 12e-6;
+  const O = [0.65e-6, 1.881e-6, 0.085e-6];
+  return [0, 1, 2].map((c) => Math.exp(-(R[c] * rr + M * mm + O[c] * oo)) * shadow) as [number, number, number];
+}
+
+function transmittanceTexture(): DataTexture {
+  const data = new Uint16Array(LUT_W * LUT_H * 4);
+  for (let j = 0; j < LUT_H; j++) {
+    const alt = (j / (LUT_H - 1)) * LUT_ALT;
+    for (let i = 0; i < LUT_W; i++) {
+      const x = i / (LUT_W - 1);
+      const mu = MU_MIN + x * x * (1 - MU_MIN);
+      const t = transmittance(alt, mu);
+      const k = (j * LUT_W + i) * 4;
+      data[k] = DataUtils.toHalfFloat(t[0]);
+      data[k + 1] = DataUtils.toHalfFloat(t[1]);
+      data[k + 2] = DataUtils.toHalfFloat(t[2]);
+      data[k + 3] = DataUtils.toHalfFloat(1);
+    }
+  }
+  const tex = new DataTexture(data, LUT_W, LUT_H, RGBAFormat, HalfFloatType);
+  tex.wrapS = tex.wrapT = ClampToEdgeWrapping;
+  tex.minFilter = tex.magFilter = LinearFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  return tex;
+}
 
 async function load3D(url: string, n: number): Promise<Data3DTexture> {
   const res = await fetch(url);
@@ -91,14 +213,32 @@ async function load3D(url: string, n: number): Promise<Data3DTexture> {
   return t;
 }
 
+async function load2D(url: string, n: number): Promise<DataTexture> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  const t = new DataTexture(new Uint8Array(await res.arrayBuffer()), n, n, RGBAFormat, UnsignedByteType);
+  t.wrapS = t.wrapT = RepeatWrapping;
+  // mips: the high sheet reads the level a pixel's footprint needs (far cells would shimmer)
+  t.minFilter = LinearMipmapLinearFilter;
+  t.magFilter = LinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
+
 export interface VolNoise {
   shape: Data3DTexture;
   detail: Data3DTexture;
+  weather: DataTexture;
 }
 
 export async function loadVolNoise(base = './world/clouds/'): Promise<VolNoise> {
-  const [shape, detail] = await Promise.all([load3D(`${base}shape.bin`, 128), load3D(`${base}detail.bin`, 32)]);
-  return { shape, detail };
+  const [shape, detail, weather] = await Promise.all([
+    load3D(`${base}shape.bin`, 128),
+    load3D(`${base}detail.bin`, 32),
+    load2D(`${base}weather.bin`, 512),
+  ]);
+  return { shape, detail, weather };
 }
 
 export interface VolLight {
@@ -115,8 +255,20 @@ export interface VolClouds {
   update(state: { a: number; b: number; hourWeight: number }, dtS: number): void;
 }
 
-export function createVolClouds(noise: VolNoise, light: VolLight): VolClouds {
-  const cover = uniform(0.5);
+const pick = (v: number, d: number) => (Number.isFinite(v) ? v : d);
+
+export function createVolClouds(noise: VolNoise, _light: VolLight): VolClouds {
+  const lut = transmittanceTexture();
+  const lowCover = uniform(0.3);
+  const lowFar = uniform(0.5);
+  const lowType = uniform(0.5);
+  const highCover = uniform(0.4);
+  const streak = uniform(0.5);
+  const gain = uniform(8);
+  const sat = uniform(1);
+  /** the light on the clouds (three.js axes), its colour above the air (the moon's bluer) */
+  const lightDir = uniform(new Vector3(0, 0.1, -1));
+  const lightTint = uniform(new Vector3(1, 1, 1));
   const wind = uniform(new Vector2(0, 0));
 
   const hg = (cosT: F, g: number): F => {
@@ -127,48 +279,160 @@ export function createVolClouds(noise: VolNoise, light: VolLight): VolClouds {
       .div(d.mul(sqrt(d)).mul(4 * Math.PI)) as F;
   };
 
-  /** Density at a world point (three.js axes, metres) of height share `h` (0 base … 1 top); fresh nodes each call. */
-  const density = (p: V3, h: F, detailed: boolean): F => {
+  /** the sun's colour reaching a point (world, metres) through the air: the table read at its altitude and angle */
+  const sunAt = (p: V3): V3 => {
+    const e = vec3(p.x, p.y.add(EARTH_R), p.z);
+    const alt = e.length().sub(EARTH_R);
+    const mu = dot(normalize(e), normalize(lightDir));
+    const x = sqrt(
+      mu
+        .sub(MU_MIN)
+        .div(1 - MU_MIN)
+        .max(0),
+    );
+    const uv = vec2(
+      x.mul((LUT_W - 1) / LUT_W).add(0.5 / LUT_W),
+      alt
+        .div(LUT_ALT)
+        .clamp(0, 1)
+        .mul((LUT_H - 1) / LUT_H)
+        .add(0.5 / LUT_H),
+    );
+    return texture(lut, uv).level(float(0)).rgb as unknown as V3;
+  };
+  const altOf = (p: V3): F => vec3(p.x, p.y.add(EARTH_R), p.z).length().sub(EARTH_R) as F;
+
+  /** Low layer density at a world point of height share `h` (0 base … 1 top); fresh nodes each call. */
+  const lowDensity = (p: V3, h: F, detailed: boolean): F => {
     const q = vec3(p.x.add(wind.x), p.y, p.z.add(wind.y));
-    // the coverage: the shape texture's slow Worley channel read very wide, as a weather map
-    const weather = texture3D(noise.shape, vec3(q.x.div(52000), 0.37, q.z.div(52000))).level(float(0)).g;
-    const c = clamp(float(cover).mul(VCL[3]).add(weather.sub(0.48).mul(1.1)), 0, 1);
-    // explicit level: a plain sample is not allowed in the march's branches (WGSL uniformity)
-    const s = texture3D(noise.shape, q.div(5200)).level(float(0)) as unknown as Node<'vec4'>;
+    // where the clouds are (Nubis: the coverage decides, the noise only erodes): the weather map's fbm over a 17 km
+    // tile (clumps of 1–4 km) with two slower fields of other periods (61 km, 29 km) so no repeat or grid shows
+    const m1 = texture(noise.weather, vec2(q.x, q.z).div(17000)).level(float(0)).r;
+    const m2 = texture(noise.weather, vec2(q.x, q.z).div(61000).add(0.37)).level(float(0)).r;
+    const m3 = texture3D(noise.shape, vec3(q.x.div(29000), 0.61, q.z.div(29000))).level(float(0)).g;
+    const field = m1.mul(0.6).add(m2.mul(0.25)).add(m3.mul(0.15));
+    const reach = vec2(p.x.sub(cameraPosition.x), p.z.sub(cameraPosition.z)).length();
+    const cov = mix(float(lowCover), float(lowFar), smoothstep(6000, 30000, reach)).mul(VCL[3]);
+    const lo = float(0.86).sub(cov.mul(0.62));
+    const coverage = smoothstep(lo, lo.add(0.22), field).mul(step(0.001, cov));
+    const s = texture3D(noise.shape, q.div(4800)).level(float(0)) as unknown as Node<'vec4'>;
     const fbm = s.g.mul(0.625).add(s.b.mul(0.25)).add(s.a.mul(0.125));
-    // Nubis: remap(r, fbm − 1, 1, 0, 1)
-    let base = clamp(s.r.sub(fbm.sub(1)).div(float(2).sub(fbm)), 0, 1) as F;
-    // cumulus: a flat dark base, rounded tops
-    const grad = smoothstep(0.0, 0.08, h).mul(smoothstep(1.0, 0.55, h));
-    base = base.mul(grad) as F;
-    // coverage cuts the field: only the shape's upper part stays, with a soft edge (VCE wide), so the sky between the
-    // clouds is clear (a gentler cut read as one overcast fog over kilometres of path)
-    // the shaped noise sits at 0.63–0.96 (10th–95th percentile, cloud_noise.py), so cover 0..1 cuts it between 0.96 and
-    // 0.80: half cover keeps the top ~15 % of the volume, which over kilometres of path covers about half the sky
-    const thr = mix(float(0.96), float(0.8), c);
-    // a wide soft edge: density grows over the shape's whole upper range (a narrow one left a thin shell that caught
-    // the full light: neon outlines)
-    base = smoothstep(
-      thr,
-      thr
-        .add(
-          float(1)
-            .sub(thr)
-            .mul(VCE * 4.5),
-        )
-        .min(1),
-      base,
-    ).pow(1.4) as F;
+    // Perlin-Worley eroded by the Worley fbm, stretched from its 0.6–1 range to 0–1
+    const pw = clamp(s.r.sub(fbm.sub(1)).div(float(2).sub(fbm)), 0, 1);
+    const bn = clamp(pw.sub(0.6).div(0.4), 0, 1);
+    // cumulus: the bigger the clump, the taller (tops rounded); stratocumulus: the lower 35 %, flat-topped
+    const topCu = coverage.mul(0.65).add(0.3);
+    const top = mix(topCu, float(0.35), lowType);
+    const grad = smoothstep(0.0, 0.06, h).mul(smoothstep(top, top.mul(0.55), h));
+    // remap(shape × height, 1 − coverage, 1) × coverage
+    let d = clamp(bn.mul(grad).sub(float(1).sub(coverage)).div(coverage.max(1e-3)), 0, 1).mul(coverage) as F;
     if (detailed) {
-      const d = texture3D(noise.detail, q.div(520).add(vec3(0, time.mul(0.002), 0))).level(
+      const dd = texture3D(noise.detail, q.div(560).add(vec3(0, time.mul(0.002), 0))).level(
         float(0),
       ) as unknown as Node<'vec4'>;
-      const df = d.r.mul(0.625).add(d.g.mul(0.25)).add(d.b.mul(0.125));
-      // wispy at the base, billowed at the top
-      const dm = mix(df, float(1).sub(df), smoothstep(0.0, 0.25, h)).mul(0.55);
-      base = clamp(base.sub(dm).div(float(1).sub(dm)), 0, 1) as F;
+      const df = dd.r.mul(0.625).add(dd.g.mul(0.25)).add(dd.b.mul(0.125));
+      // wispy at the base, billowed (cauliflower) at the top
+      const dm = mix(df, float(1).sub(df), smoothstep(0.0, 0.3, h)).mul(0.35);
+      d = clamp(d.sub(dm).div(float(1).sub(dm)), 0, 1) as F;
     }
-    return base.mul(VCL[2]) as F;
+    return d.mul(VCL[2] * 1.6) as F;
+  };
+
+  /**
+   * The high layer as a thin sheet (a 2D field at HIGH_ALT): altocumulus cells or cirrus streaks; 0..1. A slab of it
+   * marched at grazing angles smeared into curtains; a sheet stays crisp at any distance. `lod` the mip to read.
+   */
+  const highField = (x: F, z: F, lod: F): F => {
+    const cov = texture(noise.weather, vec2(x, z).div(47000).add(vec2(0.31, 0.77))).level(lod.sub(3).max(0)).r;
+    const c = clamp(float(highCover).mul(VCL[3]).mul(cov.mul(1.6).add(0.2)), 0, 1);
+    // streaks along the wind (30° off the x axis), bent by a slow warp as cirrus fans
+    const ca = Math.cos(0.52);
+    const sa = Math.sin(0.52);
+    const u = x.mul(ca).add(z.mul(sa));
+    const v = z.mul(ca).sub(x.mul(sa));
+    const warp = cov.sub(0.5).mul(5200);
+    const st = texture(noise.weather, vec2(u.div(26000), v.add(warp).div(5200))).level(lod.sub(1).max(0)).g;
+    const st2 = texture(noise.weather, vec2(u.div(9000), v.add(warp).div(1900)).add(0.5)).level(lod).g;
+    const streaks = st.mul(0.75).add(st2.mul(0.25));
+    // cells: inverted Worley (rounded puffs ~200 m) lined up across the wind, broken by a finer Worley
+    const cl = texture(noise.weather, vec2(u.div(8200), v.div(6100))).level(lod.sub(0.6).max(0)).b;
+    const cl2 = texture(noise.weather, vec2(u.div(3900), v.div(3100)).add(0.29)).level(lod).b;
+    const fine = texture(noise.weather, vec2(x, z).div(4100)).level(lod).a;
+    // big cells and small ones together, gathered into patches by the mid fbm (real altocumulus: rafts and gaps)
+    const patch = texture(noise.weather, vec2(x, z).div(19000)).level(lod.sub(2).max(0)).g;
+    const cells = cl.mul(0.55).add(cl2.mul(0.3)).add(fine.mul(0.2)).add(patch.sub(0.5).mul(0.5));
+    const field = mix(cells, streaks.mul(0.9).add(fine.mul(0.15)), streak);
+    const thr = mix(float(1.05), float(0.45), c);
+    return smoothstep(thr, thr.add(mix(float(0.22), float(0.38), streak)), field).mul(VCL[2]) as F;
+  };
+
+  /** ray–shell distances from the eye: where `dir` enters and leaves the shell between radii a < b (eye below a) */
+  const shell = (o: V3, dir: V3, a: number, b: number): [F, F] => {
+    const bb = dot(o, dir);
+    const oo = dot(o, o);
+    const tIn = bb.negate().add(
+      sqrt(
+        bb
+          .mul(bb)
+          .sub(oo.sub((EARTH_R + a) ** 2))
+          .max(0),
+      ),
+    );
+    const tOut = bb.negate().add(
+      sqrt(
+        bb
+          .mul(bb)
+          .sub(oo.sub((EARTH_R + b) ** 2))
+          .max(0),
+      ),
+    );
+    return [tIn as F, tOut as F];
+  };
+
+  /** the light a cloud point scatters toward the eye: sun through the air and through the cloud toward it, plus sky */
+  const shade = (
+    p: V3,
+    dir: V3,
+    dens: F,
+    h: F,
+    od: F,
+    sigma: number,
+    zenith: V3,
+    horizon: V3,
+    powderK: number,
+    occ: F,
+  ): V3 => {
+    const ld = normalize(lightDir);
+    const cosT = dot(dir, ld);
+    const tau = od.mul(sigma * 0.55);
+    const scatter = vec3(0).toVar();
+    let a = 1;
+    let bb = 1;
+    let cc = 1;
+    // multiple scattering (Wrenninge): three octaves, each 0.6 as strong, 0.3 as absorbed, less forward
+    for (let k = 0; k < 3; k++) {
+      const phase = mix(hg(cosT, 0.6 * cc), hg(cosT, -0.25 * cc), 0.3);
+      scatter.addAssign(vec3(1).mul(exp(tau.mul(-bb)).mul(phase).mul(a)));
+      a *= 0.6;
+      bb *= 0.3;
+      cc *= 0.5;
+    }
+    const powder = float(1)
+      .sub(exp(dens.mul(sigma * -powderK)))
+      .mul(0.7)
+      .add(0.3);
+    const raw = sunAt(p).mul(vec3(lightTint));
+    const sun = mix(vec3(dot(raw, vec3(0.2126, 0.7152, 0.0722))), raw, sat)
+      .mul(gain)
+      .mul(VCL[0]);
+    const lightIn = sun
+      .mul(scatter)
+      .mul(powder)
+      .mul(4 * Math.PI);
+    // the sky's light: the zenith's on the tops, the horizon's on the bases
+    // (occluded by the cloud above: shaded clouds keep their form, darker where thick)
+    const amb = mix(horizon.mul(0.35), zenith.mul(0.9), h.mul(0.7).add(0.3)).mul(occ).mul(VCL[1]);
+    return lightIn.add(amb) as V3;
   };
 
   const march = Fn(([col, dir, zenith, horizon]: [V3, V3, V3, V3]) => {
@@ -176,83 +440,56 @@ export function createVolClouds(noise: VolNoise, light: VolLight): VolClouds {
     out.assign(col);
     If(dir.y.greaterThan(-0.01), () => {
       // the eye over a curved earth (centre straight below the world origin)
-      const o = vec3(cameraPosition.x, cameraPosition.y.max(0).add(EARTH_R), cameraPosition.z);
-      const b = dot(o, dir);
-      const cIn = dot(o, o).sub((EARTH_R + BASE) ** 2);
-      const cOut = dot(o, o).sub((EARTH_R + TOP) ** 2);
-      const tIn = b.negate().add(sqrt(b.mul(b).sub(cIn).max(0)));
-      const tOut = b.negate().add(sqrt(b.mul(b).sub(cOut).max(0)));
-      const span = tOut.sub(tIn).min(45000);
-      const dt = span.div(STEPS);
-      // a different start in each pixel and frame: banding into noise (the high tier's TAAU smooths it)
-      const jitter = dot(screenCoordinate.xy, vec2(12.9898, 78.233)).add(time.mul(17.0)).sin().mul(43758.5453).fract();
+      const eye = vec3(cameraPosition.x, cameraPosition.y.max(0), cameraPosition.z).toVar();
+      const o = vec3(eye.x, eye.y.add(EARTH_R), eye.z).toVar();
+      const jitter = dot(screenCoordinate.xy, vec2(12.9898, 78.233))
+        .add(time.mul(17.0))
+        .sin()
+        .mul(43758.5453)
+        .fract()
+        .toVar();
+
+      // ---- low layer ----
+      const [lIn, lOut] = shell(o, dir, LOW_BASE, LOW_TOP);
+      const tIn = lIn.toVar();
+      const span = lOut.sub(tIn).min(50000).toVar();
+      const dt = span.div(STEPS).toVar();
       const t = tIn.add(dt.mul(jitter)).toVar();
       const T = float(1).toVar();
       const L = vec3(0).toVar();
-      const ld = normalize(light.keyDir as V3);
-      const cosT = dot(dir, ld);
-      // moonlight on clouds is a fraction of the moon key's strength in this world (it lights land for the eye)
-      const moonShare = mix(float(1), float(0.22), smoothstep(0.0, 0.01, light.moonStrength));
-      const sunCol = (light.keyColor as V3)
-        .mul(light.keyStrength)
-        .mul(moonShare)
-        .mul(VCL[0] * 2.2);
-      const amb = zenith.mul(VCL[1] * 0.45);
-      const ambLow = horizon.mul(VCL[1] * 0.15);
       Loop(STEPS, () => {
-        const p = vec3(cameraPosition.x, cameraPosition.y.max(0), cameraPosition.z).add(dir.mul(t));
-        const alt = vec3(p.x, p.y.add(EARTH_R), p.z).length().sub(EARTH_R);
-        const h = alt
-          .sub(BASE)
-          .div(TOP - BASE)
+        const p = eye.add(dir.mul(t));
+        const h = altOf(p)
+          .sub(LOW_BASE)
+          .div(LOW_TOP - LOW_BASE)
           .clamp(0, 1);
-        const dens = density(p, h, true);
+        const dens = lowDensity(p, h, true);
         If(dens.greaterThan(0.002), () => {
           // the light's way out toward the key: six reads, each twice the last
+          const ld = normalize(lightDir);
           const od = float(0).toVar();
           let step = 60;
           let at = 0;
           for (let j = 0; j < LIGHT_STEPS; j++) {
             at += step * 0.5;
             const lp = p.add(ld.mul(at));
-            const lalt = vec3(lp.x, lp.y.add(EARTH_R), lp.z).length().sub(EARTH_R);
-            od.addAssign(
-              density(
-                lp,
-                lalt
-                  .sub(BASE)
-                  .div(TOP - BASE)
-                  .clamp(0, 1),
-                false,
-              ).mul(step),
-            );
+            const lh = altOf(lp)
+              .sub(LOW_BASE)
+              .div(LOW_TOP - LOW_BASE)
+              .clamp(0, 1);
+            od.addAssign(lowDensity(lp, lh, j < 2).mul(step));
             at += step * 0.5;
             step *= 2;
           }
-          const tau = od.mul(SIGMA * 0.55);
-          // multiple scattering (Wrenninge): three octaves, each weaker, less forward, less absorbed
-          const scatter = vec3(0).toVar();
-          let a = 1;
-          let bb = 1;
-          let cc = 1;
-          // octaves: each 0.6 as strong, 0.3 as absorbed (interiors carry light, as multiply-scattered clouds do)
-          for (let k = 0; k < 3; k++) {
-            const phase = mix(hg(cosT, 0.55 * cc), hg(cosT, -0.25 * cc), 0.35);
-            scatter.addAssign(vec3(1).mul(exp(tau.mul(-bb)).mul(phase).mul(a)));
-            a *= 0.6;
-            bb *= 0.3;
-            cc *= 0.5;
-          }
-          const powder = float(1)
-            .sub(exp(dens.mul(SIGMA * -260)))
-            .mul(0.7)
-            .add(0.3);
-          const lightIn = sunCol
-            .mul(scatter)
-            .mul(powder)
-            .mul(4 * Math.PI);
-          const ambIn = mix(ambLow, amb, h.mul(0.8).add(0.2));
-          const S = lightIn.add(ambIn).mul(dens.mul(SIGMA));
+          // the sky's light from above: two reads up through the cloud
+          const up = normalize(p.add(vec3(0, EARTH_R, 0)));
+          const odUp = lowDensity(p.add(up.mul(150)), h.add(150 / (LOW_TOP - LOW_BASE)).min(1), false)
+            .mul(300)
+            .add(lowDensity(p.add(up.mul(500)), h.add(500 / (LOW_TOP - LOW_BASE)).min(1), false).mul(500));
+          const occ = exp(odUp.mul(-SIGMA * 0.35))
+            .mul(0.75)
+            .add(0.25);
+          const S = shade(p, dir, dens, h, od, SIGMA, zenith, horizon, 260, occ).mul(dens.mul(SIGMA));
           const sigE = dens.mul(SIGMA).max(1e-6);
           const tr = exp(sigE.mul(dt).negate());
           L.addAssign(T.mul(S.sub(S.mul(tr)).div(sigE)));
@@ -263,24 +500,93 @@ export function createVolClouds(noise: VolNoise, light: VolLight): VolClouds {
         });
         t.addAssign(dt);
       });
-      // far clouds melt into the haze toward the horizon
-      const far = exp(tIn.div(-24000)).mul(smoothstep(-0.01, 0.04, dir.y));
-      out.assign(mix(col, col.mul(T).add(L), far));
+
+      // ---- high layer (behind the low): a thin sheet at HIGH_ALT ----
+      const [hIn] = shell(o, dir, HIGH_ALT, HIGH_ALT + 1);
+      const tIn2 = hIn.toVar();
+      const T2 = float(1).toVar();
+      const L2 = vec3(0).toVar();
+      If(T.greaterThan(0.01).and(highCover.greaterThan(0.001)), () => {
+        const p = eye.add(dir.mul(tIn2));
+        const x = p.x.add(wind.x.mul(2.2));
+        const z = p.z.add(wind.y.mul(2.2));
+        // the mip a pixel's footprint asks for (a 1080p pixel ~0.0009 rad; 512 texels over the finest ~2.7 km tile)
+        const cosV = dot(dir, normalize(p.add(vec3(0, EARTH_R, 0)))).max(0.03);
+        const lod = tIn2
+          .mul(0.0009)
+          .div(cosV.sqrt())
+          .div(3900 / 512)
+          .max(1)
+          .log2()
+          .toVar();
+        const d = highField(x, z, lod);
+        If(d.greaterThan(0.002), () => {
+          // relief: denser toward the light, the sheet shades itself (a lit side and a shadowed side to each cell)
+          const ld = normalize(lightDir);
+          const lf = normalize(vec3(ld.x, 0, ld.z).add(vec3(1e-4, 0, 0)));
+          const toward = highField(x.add(lf.x.mul(140)), z.add(lf.z.mul(140)), lod)
+            .mul(0.6)
+            .add(highField(x.add(lf.x.mul(420)), z.add(lf.z.mul(420)), lod).mul(0.4));
+          // the sheet's optical depth along the view: thicker seen edge-on
+          const tau = d.mul(HIGH_TAU).div(cosV.max(0.08));
+          const od = toward.add(d.mul(0.5)).mul(HIGH_TAU * 3.2);
+          const occ = float(1).sub(d.mul(0.35));
+          const S = shade(
+            p,
+            dir,
+            d,
+            d.mul(0.6).add(0.4),
+            od.div(HIGH_SIGMA * 0.55),
+            HIGH_SIGMA,
+            zenith,
+            horizon,
+            600,
+            occ,
+          );
+          T2.assign(exp(tau.negate()));
+          L2.assign(S.mul(float(1).sub(T2)));
+        });
+      });
+
+      // far clouds melt into the haze toward the horizon (aerial perspective: toward the sky behind them)
+      const farLow = exp(tIn.div(-26000)).mul(smoothstep(-0.01, 0.05, dir.y));
+      const farHigh = exp(tIn2.div(-60000)).mul(smoothstep(-0.01, 0.04, dir.y));
+      const behind = mix(col, col.mul(T2).add(L2), farHigh).toVar();
+      out.assign(mix(behind, behind.mul(T).add(L), farLow));
       if (VCD === 1) out.assign(vec3(1, 0, 0));
-      if (VCD === 2) out.assign(vec3(float(1).sub(T)));
-      if (VCD === 3) out.assign(vec3(tIn.div(20000)));
-      if (VCD === 4)
-        out.assign(vec3(density(vec3(cameraPosition.x, 2000, cameraPosition.z).add(dir.mul(3000)), float(0.4), false)));
+      if (VCD === 2) out.assign(vec3(float(1).sub(T.mul(T2))));
+      if (VCD === 3) out.assign(sunAt(eye.add(dir.mul(tIn2))));
+      if (VCD === 4) out.assign(vec3(T2));
     });
     return out;
   });
 
+  const hourDir = (hr: CloudHour) => toThree(sunDir(hr.el, hr.az));
+  const tint = (hr: CloudHour): [number, number, number] => (hr.moon ? [0.72, 0.8, 1.0] : [1, 1, 1]);
+  const tmp = new Vector3();
+
   return {
     apply: (col, dir, zenith, horizon) => march(col, dir, zenith, horizon) as unknown as V3,
     update(state, dtS) {
-      const ca = COVER[STOP_IDS[state.a] ?? 'golden'];
-      const cb = COVER[STOP_IDS[state.b] ?? 'golden'];
-      cover.value = ca + (cb - ca) * state.hourWeight;
+      const A = HOURS[STOP_IDS[state.a] ?? 'golden'];
+      const B = HOURS[STOP_IDS[state.b] ?? 'golden'];
+      const w = state.hourWeight;
+      const lerp = (x: number, y: number) => x + (y - x) * w;
+      lowCover.value = pick(VCX[0] as number, lerp(A.low, B.low));
+      lowFar.value = pick(VCX[6] as number, lerp(A.lowFar, B.lowFar));
+      lowType.value = pick(VCX[1] as number, lerp(A.lowType, B.lowType));
+      highCover.value = pick(VCX[2] as number, lerp(A.high, B.high));
+      streak.value = pick(VCX[3] as number, lerp(A.streak, B.streak));
+      gain.value = pick(VCX[4] as number, lerp(A.gain, B.gain));
+      sat.value = pick(VCX[7] as number, lerp(A.sat, B.sat));
+      // the light swings from one hour's to the next (sun to moon through Night's ride)
+      const da = hourDir(Number.isFinite(VCX[5]) ? { ...A, el: VCX[5] as number } : A);
+      const db = hourDir(Number.isFinite(VCX[5]) ? { ...B, el: VCX[5] as number } : B);
+      tmp.set(lerp(da[0], db[0]), lerp(da[1], db[1]), lerp(da[2], db[2])).normalize();
+      lightDir.value.copy(tmp);
+      const ta = tint(A);
+      const tb = tint(B);
+      lightTint.value.set(lerp(ta[0], tb[0]), lerp(ta[1], tb[1]), lerp(ta[2], tb[2]));
       // a slow drift (about 6 m/s at 2 km reads as stately)
       wind.value.x += 6 * dtS;
       wind.value.y += 2.5 * dtS;

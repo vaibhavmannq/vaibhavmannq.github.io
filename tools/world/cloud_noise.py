@@ -2,7 +2,9 @@
 
 shape.bin   128^3 RGBA8: R Perlin-Worley (billowy base), G/B/A Worley fbm at 4, 8, 16 cells (erosion of the base)
 detail.bin   32^3 RGBA8: R/G/B Worley fbm at 4, 8, 16 cells (wispy edges), A unused
-Run: python tools/world/cloud_noise.py  (numpy only; ~1-2 min)
+weather.bin 512^2 RGBA8 (s44): R Perlin fbm at 4 cells (cover), G Perlin fbm at 16 cells (streaks, read stretched),
+            B inverted Worley at 24 cells (altocumulus cells), A Worley fbm at 48 cells (fine break-up)
+Run: python tools/world/cloud_noise.py  (numpy only; ~1-2 min); `--weather` bakes only weather.bin
 """
 import os
 import numpy as np
@@ -79,8 +81,65 @@ def to8(a):
     return (np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)
 
 
+def perlin2(n, cells, r):
+    """Tileable 2D gradient noise in [-1, 1]."""
+    a = r.random((cells, cells)) * 2 * np.pi
+    g = np.stack([np.cos(a), np.sin(a)], -1)
+    c = (np.arange(n) + 0.5) / n * cells
+    X, Y = np.meshgrid(c, c, indexing='ij')
+    x0, y0 = np.floor(X).astype(int), np.floor(Y).astype(int)
+    fx, fy = X - x0, Y - y0
+    fade = lambda t: t * t * t * (t * (t * 6 - 15) + 10)
+    u, v = fade(fx), fade(fy)
+    out = np.zeros_like(X)
+    for dx in (0, 1):
+        for dy in (0, 1):
+            gr = g[(x0 + dx) % cells, (y0 + dy) % cells]
+            out += (u if dx else 1 - u) * (v if dy else 1 - v) * (gr[..., 0] * (fx - dx) + gr[..., 1] * (fy - dy))
+    return out
+
+
+def perlin2_fbm(n, cells, r, octaves=6):
+    out, amp, tot = np.zeros((n, n)), 1.0, 0.0
+    for o in range(octaves):
+        out += perlin2(n, cells * 2 ** o, r) * amp
+        tot += amp
+        amp *= 0.5
+    out /= tot
+    lo, hi = np.percentile(out, 1), np.percentile(out, 99)
+    return np.clip((out - lo) / (hi - lo), 0, 1)
+
+
+def worley2(n, cells, r):
+    pts = r.random((cells, cells, 2))
+    c = (np.arange(n) + 0.5) / n * cells
+    X, Y = np.meshgrid(c, c, indexing='ij')
+    cx, cy = np.floor(X).astype(int), np.floor(Y).astype(int)
+    best = np.full(X.shape, 9.0)
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            ix, iy = cx + dx, cy + dy
+            p = pts[ix % cells, iy % cells]
+            best = np.minimum(best, (ix + p[..., 0] - X) ** 2 + (iy + p[..., 1] - Y) ** 2)
+    return np.clip(1.0 - np.sqrt(best), 0, 1)
+
+
+def weather():
+    r = np.random.default_rng(4401)
+    n = 512
+    w = np.stack([perlin2_fbm(n, 4, r), perlin2_fbm(n, 16, r, 5), worley2(n, 24, r),
+                  worley2(n, 48, r) * 0.625 + worley2(n, 96, r) * 0.25 + worley2(n, 192, r) * 0.125], -1)
+    to8(w).tofile(os.path.join(OUT, 'weather.bin'))
+    for i in range(4):
+        c = w[..., i]
+        print('weather', i, 'mean', c.mean().round(3), 'p10', np.percentile(c, 10).round(3), 'p90', np.percentile(c, 90).round(3))
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
+    if '--weather' in __import__('sys').argv:
+        weather()
+        return
     n = 128
     pf = perlin_fbm(n, 4)
     lo, hi = np.percentile(pf, 2), np.percentile(pf, 98)
@@ -96,6 +155,7 @@ def main():
         c = shape[..., i]
         print('shape', i, 'mean', c.mean().round(3), 'p10', np.percentile(c, 10).round(3), 'p90', np.percentile(c, 90).round(3))
     print('detail', [detail[..., i].mean().round(3) for i in range(3)])
+    weather()
 
 
 if __name__ == '__main__':

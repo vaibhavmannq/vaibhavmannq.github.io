@@ -4,7 +4,7 @@ Read this file first, then `docs/handover/DECISIONS.md`, then the newest file in
 That is the whole ritual: three files, ten minutes, and you know exactly what to do. Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-12-01, session s43b (see `docs/handover/sessions/2026-12-01-s43b-plankton-and-rides.md`). **The
+Last updated: 2026-12-01, session s44 (see `docs/handover/sessions/2026-12-01-s44-volumetric-clouds.md`). **The
 remaining Phase 3 plan is `docs/superpowers/plans/2026-11-29-phase3-finish.md`: read it before anything else after the
 three files.** **After the three files of the ritual, also read
 `docs/superpowers/specs/2026-11-11-world-design-amendment-1.md` and `docs/handover/research/README.md`.**
@@ -462,6 +462,11 @@ no borrowed set pieces (no towers, piano, etc.).
 - **s43b end (D68, D69): the goal changed.** The owner's calls: old Sunset clouds, new First light, calm Blue hour sound,
   sparser plankton; **looks over metrics** ("I WOULD PREFER LOOKS OVER 1-2 FRAMES ANYTIME"); and **"make all scenes and
   trip 100% and show the result first" with performance ignored (D69)**. Volumetric clouds begun behind `?sky=vol`.
+- **s44 (2026-12-01): A1 begun again, stopped by the owner part-way** (log `sessions/2026-12-01-s44-volumetric-clouds.md`;
+  R288). The volumetric clouds (`?sky=vol`) rebuilt as two layers per hour (low cumulus/stratocumulus with a far bank,
+  a high sheet of altocumulus cells or cirrus streaks) lit by the hour's sun through an atmosphere transmittance table:
+  high cloud pink after sunset, low cloud in the earth's shadow. Blue hour's sky ~60, A1 ~45 %. Not shown to the owner,
+  shader audit not run. **Start s45 at the log's "Next (exact)".**
 - **Next: `docs/superpowers/plans/2026-12-01-looks-100.md`** (read it right after the three files): world-wide levers
   first (the volumetric clouds per hour, then light/atmosphere, water as his call, full-density ground and rock), then
   each place to 100 %, then the rides; show running before calling anything done. The Phase 3 finish plan's flaw and
