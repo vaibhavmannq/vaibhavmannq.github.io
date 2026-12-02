@@ -1,3 +1,4 @@
+import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 import { uniform } from 'three/tsl';
 import { Color, DirectionalLight, HemisphereLight, type Scene, Vector3 } from 'three/webgpu';
 import type { SkyAmbient } from '../assets/manifest';
@@ -18,6 +19,29 @@ export const HEMI_INTENSITY = 2.0;
 export const FILL_SHARE = 0.25;
 /** What a full aurora adds to the light from the sky (the renders' aurora lit the ground: `light=True`). */
 export const AURORA_AMBIENT: RGB = [0.02, 0.1, 0.05];
+
+/**
+ * The world audit's item 1b (s44, D70), behind `?w1s=1`: live key shadows. The bake (baked.ts) shadows the land, rock
+ * and crowns per hour; nothing small cast a shadow (a lantern, a pebble, grass and flowers), so the beach and meadows at
+ * a low sun had none. three's cascaded shadow maps (CSM) out to `LIVE_K.far` m, multiplied over the bake, taken by the
+ * lit materials (land, rock). The hand-lit grass casts but takes none: read per blade, its shadows broke into specks at
+ * a few cm a texel (s44). `?w1sk=far,mapSize,cascades` while tuning; a stronger machine takes more (D71).
+ * (A shadow read inside a caster's colour is a read of the map being drawn: the shadow pass builds a caster's colour for
+ * its alpha. WebGPU rejected the pass and every mesh after drew as a silhouette, s44.)
+ */
+export const LIVE_SHADOWS = typeof location !== 'undefined' && new URLSearchParams(location.search).get('w1s') === '1';
+const LIVE_K = (() => {
+  const k = (typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('w1sk') ?? ''))
+    .split(',')
+    .map(Number.parseFloat);
+  const v = (i: number, d: number) => (Number.isFinite(k[i]) ? (k[i] as number) : d);
+  return { far: v(0, 300), map: v(1, 2048), cascades: v(2, 4) };
+})();
+/** the parts that cast a live shadow (the bake has the land's, the rock's and the crowns') */
+export const LIVE_CASTERS =
+  /^(meadow|scrub|lantern|lanterns|projectLanterns|pebbles|dressing|nearrocks|crags-.*|vines|lonetree|rimtrees)$/;
+/** the parts that take one (three's lit materials only) */
+export const LIVE_RECEIVERS = /^(terrain|arch|stacks|cliffs|nearrocks|crags-.*|pebbles|dressing|bowl|caps)$/;
 
 /**
  * The world audit's item 1 (s44, D70), behind `?w1=1`: shade lit by the cool sky away from the sun. The sky's light on
@@ -332,6 +356,23 @@ export function createLightUniforms() {
   const fill = new DirectionalLight(0xffffff, 0.5);
   const hemi = new HemisphereLight(0x8070a0, 0x201810, HEMI_INTENSITY);
   const lights = [key, key.target, fill, fill.target, hemi];
+  // item 1b (`?w1s=1`): the key's live cascades
+  if (LIVE_SHADOWS) {
+    key.castShadow = true;
+    key.shadow.mapSize.set(LIVE_K.map, LIVE_K.map);
+    key.shadow.bias = -0.0002;
+    key.shadow.normalBias = 0.03;
+    key.shadow.camera.near = 1;
+    key.shadow.camera.far = 2000;
+    const csm = new CSMShadowNode(key, {
+      cascades: LIVE_K.cascades,
+      maxFar: LIVE_K.far,
+      mode: 'practical',
+      lightMargin: 300,
+    });
+    csm.fade = true;
+    key.shadow.shadowNode = csm;
+  }
 
   return {
     ...u,

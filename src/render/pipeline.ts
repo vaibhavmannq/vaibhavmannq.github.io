@@ -33,11 +33,12 @@ import {
   type Node,
   NoToneMapping,
   type Object3D,
+  PCFShadowMap,
   RenderPipeline,
   type Scene,
   WebGPURenderer,
 } from 'three/webgpu';
-import { GOLDEN_GRADE, type LightUniforms } from '../world/light';
+import { GOLDEN_GRADE, LIVE_SHADOWS, type LightUniforms } from '../world/light';
 
 /** Sunset's share of Golden's grade (s41): `?ssgr=` while tuning; `?ssl=0` none. */
 const SUNSET_GRADE = (() => {
@@ -161,6 +162,11 @@ export async function createPipeline(
   await renderer.init();
   keyBuildsByOwnContext(renderer);
   renderer.toneMapping = NoToneMapping;
+  // item 1b (`?w1s=1`): the key's live shadow cascades (light.ts), soft-edged
+  if (LIVE_SHADOWS) {
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = PCFShadowMap;
+  }
   // The host is sized to the large viewport (world.css), which a phone's toolbar never changes.
   renderer.setSize(host.clientWidth, host.clientHeight);
   host.append(renderer.domElement);

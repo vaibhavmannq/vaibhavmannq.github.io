@@ -79,7 +79,15 @@ import {
 import { createLantern, LANTERN_AT } from '../world/lantern';
 import { createDuskLanterns, SHALLOWS_AT } from '../world/lanterns';
 import { createLife, lifeWeight } from '../world/life';
-import { blacksMode, createLightUniforms, type LightUniforms, lightValues } from '../world/light';
+import {
+  blacksMode,
+  createLightUniforms,
+  LIVE_CASTERS,
+  LIVE_RECEIVERS,
+  LIVE_SHADOWS,
+  type LightUniforms,
+  lightValues,
+} from '../world/light';
 import { createMeadow, EYE_ONLY_LAYER, PLANT_STOPS } from '../world/meadow';
 import { createMist } from '../world/mist';
 import { createNearRocks, nearRocksOn } from '../world/nearRocks';
@@ -1041,6 +1049,16 @@ export async function boot(): Promise<App> {
     partsOff: new Set(),
     joined: new Map(),
     addPart(part, name) {
+      // item 1b (`?w1s=1`): who casts and takes the live key shadow
+      if (LIVE_SHADOWS) {
+        const cast = LIVE_CASTERS.test(name);
+        const take = LIVE_RECEIVERS.test(name);
+        if (cast || take)
+          part.object.traverse((o) => {
+            o.castShadow = cast;
+            o.receiveShadow = take;
+          });
+      }
       parts.push(part);
       named.set(name, part);
       app.joined.set(name, performance.now());
