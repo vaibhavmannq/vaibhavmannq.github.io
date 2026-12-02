@@ -1,11 +1,9 @@
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
-import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { smaa } from 'three/addons/tsl/display/SMAANode.js';
 import { taau } from 'three/addons/tsl/display/TAAUNode.js';
 import {
   acesFilmicToneMapping,
-  agxToneMapping,
   dot,
   Fn,
   float,
@@ -42,35 +40,11 @@ import { GOLDEN_GRADE, LIVE_SHADOWS, type LightUniforms } from '../world/light';
 
 /** Sunset's share of Golden's grade (s41): `?ssgr=` while tuning; `?ssl=0` none. */
 const SUNSET_GRADE = (() => {
-  const v = Number.parseFloat(
-    typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('ssgr') ?? ''),
-  );
+  const v = Number.parseFloat(typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('ssgr') ?? ''));
   return Number.isFinite(v) ? v : 0.8;
 })();
-
 import type { Mirror } from '../world/sea';
 import type { AaMode } from './aa';
-
-/**
- * The world audit's item 1 (s44, D70: the AAA bar), behind `?w1=1` while judged: contact darkening (GTAO, from depth
- * alone, so no material changes) and a grade that keeps colour range (AgX instead of ACES: ACES drives every bright
- * warm hue to the same orange, so Golden's and Sunset's flowers, grass and sand read as one wash; a lighter saturation
- * lift and no blanket warm tint). `?w1k=aoStrength,aoRadius,saturation,goldenGrade,contrast,exposure` while tuning.
- */
-const W1 = (() => {
-  const q = typeof location === 'undefined' ? new URLSearchParams('') : new URLSearchParams(location.search);
-  const k = (q.get('w1k') ?? '').split(',').map(Number.parseFloat);
-  const v = (i: number, d: number) => (Number.isFinite(k[i]) ? (k[i] as number) : d);
-  return {
-    on: q.get('w1') === '1',
-    ao: v(0, 0.85),
-    radius: v(1, 1.6),
-    sat: v(2, 1.25),
-    golden: v(3, 0.5),
-    contrast: v(4, 0.4),
-    exposure: v(5, 1.1),
-  };
-})();
 
 /** The brightest a pixel may feed the bloom, scene-linear (s22: Golden's and Blue hour's glare). */
 export const BLOOM_CAP = 3;
@@ -266,16 +240,6 @@ export async function createPipeline(
       // never smears onto the blade. The share it covers is the near taps' share, or its own blur. Behind a uniform
       // branch: a stop without it pays one empty half-size quad.
       const sceneDepthN = scenePass.getTextureNode('depth');
-      // item 1 (`?w1=1`): ground-contact darkening from the depth alone, at half size, metres-wide
-      let aoTex: Node<'float'> | null = null;
-      if (W1.on) {
-        const aoNode = ao(sceneDepthN, null as unknown as Node, camera);
-        aoNode.resolutionScale = 0.5;
-        aoNode.radius.value = W1.radius;
-        aoNode.samples.value = 16;
-        aoNode.distanceExponent.value = 1.4;
-        aoTex = aoNode.getTextureNode().sample(screenUV).r as unknown as Node<'float'>;
-      }
       const cocAt = (at: Node<'vec2'>) =>
         smoothstep(
           nb.none,
@@ -325,19 +289,8 @@ export async function createPipeline(
         : direct) as unknown as typeof raw;
       // The renders' vivid grade (grade.py, as in the slice): ACES, saturation 1.32, a warm tint, a soft vignette.
       const grade = (c: Node<'vec4'>): Node<'vec4'> => {
-        let g: Node<'vec3'>;
-        if (W1.on) {
-          const lit = aoTex ? c.rgb.mul(mix(float(1), aoTex, W1.ao)) : c.rgb;
-          // AgX lands darker than ACES at the same exposure: ×1.35 keeps the hours' brightness
-          g = agxToneMapping(lit, (light.exposure as unknown as Node<'float'>).mul(W1.exposure)) as Node<'vec3'>;
-          // AgX alone is flat (milky darks): a smooth S round mid grey gives the depth back, then the colour
-          const sCurve = g.mul(g).mul(vec3(3).sub(g.mul(2)));
-          g = mix(g, sCurve, W1.contrast) as Node<'vec3'>;
-          g = (saturation(g, W1.sat) as Node<'vec3'>).clamp(0, 1);
-        } else {
-          g = acesFilmicToneMapping(c.rgb, light.exposure) as Node<'vec3'>;
-          g = (saturation(g, 1.32) as Node<'vec3'>).mul(vec3(1.03, 1.0, 0.98)).clamp(0, 1);
-        }
+        let g = acesFilmicToneMapping(c.rgb, light.exposure) as Node<'vec3'>;
+        g = (saturation(g, 1.32) as Node<'vec3'>).mul(vec3(1.03, 1.0, 0.98)).clamp(0, 1);
         // Golden's own grade (s35, Task 17d; the Golden render against ours: deep violet-black darks and saturated gold
         // against violet, where ours read sepia, an even beige-brown). The darks sink (a toe: pow 1.35 below mid grey,
         // highlights kept), the shadows lean violet and the lights gold (a split tone by brightness), and the mid tones
@@ -348,8 +301,7 @@ export async function createPipeline(
           // orange-sepia wash): Sunset takes a share of the same grade by its own weight (`?ssgr=` its share)
           const k = (light.grade as unknown as Node<'float'>)
             .mul(GOLDEN_GRADE)
-            .add((light.sunsetLook as unknown as Node<'float'>).mul(SUNSET_GRADE))
-            .mul(W1.on ? W1.golden : 1);
+            .add((light.sunsetLook as unknown as Node<'float'>).mul(SUNSET_GRADE));
           const g0 = g;
           g = Fn(() => {
             const gv = vec3(g0).toVar();
