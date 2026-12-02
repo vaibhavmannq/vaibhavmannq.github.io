@@ -486,3 +486,8 @@ be the perfect example for testing it when it's done". The 100 % look (D69, D70)
 phone come back after the look (D69). WebGPU's limits stand on any GPU: no hardware ray tracing and no Nanite, but
 compute shaders, many shadow cascades, full-resolution volumetrics, dense scanned-texture detail and heavy screen-space
 light (GTAO, SSGI) are within a 5060's reach.
+Corrected the same day: "i would still prefer it to look good on my laptop but on more powerful ones it should look even
+better - that's all i am saying". So: **it must look good on this laptop too; stronger machines look even better.** Every
+upgrade is built to scale: a good version that this laptop draws well, and more of it (resolution, shadow cascades,
+volumetric steps, plant density, texture detail) on the top setting for a 5060-class desktop. Nothing the laptop shows
+may look broken or cheap; the extra is on top, never instead.
