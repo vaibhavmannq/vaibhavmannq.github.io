@@ -1,8 +1,8 @@
 import { lerp, smootherstep, smoothstep } from '../shared/math';
 import type { FlightPath } from './flights';
-import { lookUpAt, SIDEWAYS, sampleFlight } from './flights';
+import { flightLength, lookUpAt, SIDEWAYS, sampleFlight } from './flights';
 import { STOPS } from './stops';
-import type { FrameState } from './timeline';
+import { type FrameState, flightScreensBetween, isHeld } from './timeline';
 import { type Stop, toThree, type Vec3 } from './types';
 
 export interface Pose {
@@ -93,19 +93,57 @@ export const SLOW_AT: Partial<Record<string, { at: number; width: number; depth:
         'night>midnight': { at: 0.27, width: 0.2, depth: 0.55 },
       };
 
+/** Metres per screen of scroll along the flight leaving stop `i` (its curve's length over its scroll). */
+function metresPerScreen(paths: readonly FlightPath[], i: number): number {
+  const path = paths[i];
+  const a = STOPS[i];
+  const b = STOPS[i + 1];
+  if (!path || !a || !b) return 0;
+  return flightLength(path.points) / flightScreensBetween(a, b);
+}
+
+/**
+ * `?stops=4` (s44): where a flight meets another at a place the camera passes through, it keeps going instead of easing
+ * to a halt: its slope there (path share per flight share) is the two flights' mean speed (metres per screen), so the
+ * camera crosses the place at one speed. [start, end] slopes; 0 at a held place (the ease as before).
+ */
+export function passSlopes(paths: readonly FlightPath[], from: number): [number, number] {
+  const mps = metresPerScreen(paths, from);
+  if (mps <= 0) return [0, 0];
+  const at = (k: number, other: number) => {
+    const stop = STOPS[k];
+    if (!stop || isHeld(stop.id)) return 0;
+    const v = (mps + metresPerScreen(paths, other)) / 2;
+    return Math.min(2.5, v / mps);
+  };
+  return [at(from, from - 1), at(from + 1, from + 1)];
+}
+
 const progressTables = new Map<string, Float64Array>();
-/** Pure: how far along its path (0..1) a ride is at flight share `t`: smootherstep, or slowed through SLOW_AT's bend. */
-export function flightProgress(key: string, t: number): number {
+/**
+ * Pure: how far along its path (0..1) a ride is at flight share `t`: smootherstep, or slowed through SLOW_AT's bend; with
+ * end slopes (`?stops=4`, passSlopes) a cubic that leaves or arrives at that speed.
+ */
+export function flightProgress(key: string, t: number, s0 = 0, s1 = 0): number {
   const slow = SLOW_AT[key];
-  if (!slow) return smootherstep(t);
-  let table = progressTables.get(key);
+  const passing = s0 > 0 || s1 > 0;
+  if (!slow && !passing) return smootherstep(t);
+  if (!slow) {
+    const x = Math.min(1, Math.max(0, t));
+    return (x ** 3 - 2 * x * x + x) * s0 + (-2 * x ** 3 + 3 * x * x) + (x ** 3 - x * x) * s1;
+  }
+  const tableKey = `${key}|${s0.toFixed(3)}|${s1.toFixed(3)}`;
+  let table = progressTables.get(tableKey);
   if (!table) {
     const n = 1024;
     table = new Float64Array(n + 1);
     const speed = (x: number) => {
       const b = (x - slow.at) / (slow.width / 2);
       const dip = Math.abs(b) < 1 ? (1 - b * b) ** 3 : 0;
-      return 30 * x * x * (1 - x) * (1 - x) * (1 - slow.depth * dip);
+      const base = passing
+        ? (3 * x * x - 4 * x + 1) * s0 + 6 * x * (1 - x) + (3 * x * x - 2 * x) * s1
+        : 30 * x * x * (1 - x) * (1 - x);
+      return Math.max(0, base) * (1 - slow.depth * dip);
     };
     for (let i = 1; i <= n; i++) {
       const x0 = (i - 1) / n;
@@ -114,7 +152,7 @@ export function flightProgress(key: string, t: number): number {
     }
     const total = table[n] as number;
     for (let i = 0; i <= n; i++) table[i] = (table[i] as number) / total;
-    progressTables.set(key, table);
+    progressTables.set(tableKey, table);
   }
   const f = Math.min(1, Math.max(0, t)) * (table.length - 1);
   const i = Math.min(table.length - 2, Math.floor(f));
@@ -138,6 +176,27 @@ export function gazeTangent(points: readonly Vec3[], s: number, at: Vec3, window
     out[2] += tangent[2] * w;
   }
   return out;
+}
+
+/**
+ * `?stops=4` (s44): the gaze where two flights meet at a place the camera passes through without resting: the mean of
+ * the two flights' directions there, so the gaze turns from one flight's travel to the next's and never swings to the
+ * place's own view and back at speed (Blue hour and Midnight measured 240-260° per screen). Null where the place is
+ * held, or a sideways ride touches it (those already blend the views and measured gentle: 29-66° per screen).
+ */
+export function passGaze(paths: readonly FlightPath[], k: number): { yaw: number; pitch: number } | null {
+  const stop = STOPS[k];
+  const into = paths[k - 1];
+  const out = paths[k];
+  if (!stop || isHeld(stop.id) || !into || !out) return null;
+  if (SIDEWAYS.has(`${into.from}>${into.to}`) || SIDEWAYS.has(`${out.from}>${out.to}`)) return null;
+  const a = gazeTangent(into.points, 1, sampleFlight(into.points, 1).tangent);
+  const b = gazeTangent(out.points, 0, sampleFlight(out.points, 0).tangent);
+  const la = Math.hypot(...a) || 1;
+  const lb = Math.hypot(...b) || 1;
+  const t: Vec3 = [a[0] / la + b[0] / lb, a[1] / la + b[1] / lb, a[2] / la + b[2] / lb];
+  const pitch = deg(Math.atan2(t[2], Math.hypot(t[0], t[1])));
+  return { yaw: deg(Math.atan2(t[0], t[1])), pitch: Math.min(GAZE_HAND[2], Math.max(-GAZE_HAND[1], pitch)) };
 }
 
 /** A drift of a few centimetres so a resting camera never looks frozen. */
@@ -174,7 +233,8 @@ export function poseAt(
   }
   const b = stopAt(frame.b);
   const key = `${path.from}>${path.to}`;
-  const along = flightProgress(key, frame.t);
+  const [s0, s1] = passSlopes(paths, frame.a);
+  const along = flightProgress(key, frame.t, s0, s1);
   const { pos, tangent } = sampleFlight(path.points, along);
   if (SIDEWAYS.has(`${path.from}>${path.to}`)) {
     const w = smootherstep(frame.t);
@@ -203,9 +263,11 @@ export function poseAt(
   const w1 = smootherstep(Math.min(1, frame.t / GAZE_HAND[0]));
   const early = HAND_EARLY[`${path.from}>${path.to}`] ?? 0;
   const w2 = smootherstep(Math.min(1, Math.max(0, (frame.t - 1 + early + GAZE_HAND[3]) / GAZE_HAND[3])));
-  const yaw = shortestYaw(shortestYaw(yawFor(a, aspect), travelYaw, w1), yawFor(b, aspect), w2);
+  const ga = passGaze(paths, frame.a);
+  const gb = passGaze(paths, frame.b);
+  const yaw = shortestYaw(shortestYaw(ga?.yaw ?? yawFor(a, aspect), travelYaw, w1), gb?.yaw ?? yawFor(b, aspect), w2);
   const pitch =
-    lerp(lerp(a.landscape.pitch, travelPitch, w1), b.landscape.pitch, w2) +
+    lerp(lerp(ga?.pitch ?? a.landscape.pitch, travelPitch, w1), gb?.pitch ?? b.landscape.pitch, w2) +
     lookUpAt(`${path.from}>${path.to}`, pos[0], pos[1]);
   const lens = lerp(a.landscape.lens, b.landscape.lens, smootherstep(frame.t));
   return { position: toThree(pos), yaw, pitch, fov: fovFor(lens, aspect) };

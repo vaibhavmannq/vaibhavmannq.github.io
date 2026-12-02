@@ -1,6 +1,6 @@
 import { rideMs } from '../journey/pace';
 import { stopIndex } from '../journey/stops';
-import { nearestStop, stopCentre, type Track } from '../journey/timeline';
+import { isHeld, nearestStop, stopCentre, type Track } from '../journey/timeline';
 import { STOP_IDS } from '../journey/types';
 import type { ScrollController } from '../scroll/scroll';
 
@@ -12,11 +12,18 @@ export function targetFromLocation(hash: string, search: string): number {
 }
 
 /** A neighbour is close enough to fly to; anything further fades straight there (spec §8.4). */
-export const jumpPlan = (from: number, to: number): 'glide' | 'fade' => (Math.abs(to - from) <= 1 ? 'glide' : 'fade');
+export const jumpPlan = (from: number, to: number): 'glide' | 'fade' => {
+  // `?stops=4`: neighbours among the held places (the places passed through between them don't count)
+  const [lo, hi] = from < to ? [from, to] : [to, from];
+  const between = STOP_IDS.slice(lo + 1, hi).filter(isHeld).length;
+  return between === 0 ? 'glide' : 'fade';
+};
 
 /** Touch snap points as scroll progress: the top, every stop's middle, the bottom. */
 export function snapStops(track: Track): number[] {
-  return STOP_IDS.map((_, i) => (i === 0 ? 0 : i === STOP_IDS.length - 1 ? 1 : stopCentre(track, i) / track.total));
+  return STOP_IDS.flatMap((id, i) =>
+    !isHeld(id) ? [] : [i === 0 ? 0 : i === STOP_IDS.length - 1 ? 1 : stopCentre(track, i) / track.total],
+  );
 }
 
 const wait = (ms: number) => new Promise<void>((resolve) => globalThis.setTimeout(resolve, ms));

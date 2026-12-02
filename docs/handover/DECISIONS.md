@@ -504,3 +504,32 @@ reach Witcher 3 / Wukong on all 20 elements. The owner chose "go with the 3 sess
   it is already built), push, **done**.
 After s47, new work only for a real reason (a visitor's feedback, a bug), not from the audit list. The world audit
 (`plans/2026-12-02-world-audit.md`) stays as a record, not a to-do list. D69/D70 are bounded by this; D71 stands.
+
+**D73 · 2026-12-02 · (owner, s44) The switch review: what stays, what goes.** The owner judged the :4181 switches,
+original beside new, at Golden, Sunset, the cave and Sunrise:
+- **Golden:** "quality wise original wins but the sky looks amazing so new". **Sunset:** "original one had better color,
+  new ones looks bland but clouds are better". So the `?w1=1` grade and contact shade are **dropped** (they made it bland).
+- **Cave:** "new is better". So `?w2` (scanned rock and ground) and `?w1s` (live CSM shadows) are now **on by default**
+  (`?w2=0` and `?w1s=0` turn them off for an A/B).
+- **"these sunrays are awful"** (every shot, old and new): the sky's god rays are **off** (`RAYS[0] = 0` in sky.ts).
+- **Clouds:** "the stule of : Old clouds stay at Sunrise - must be implemented in every scene - they look much better".
+  Built at every sunlit hour first and compared at full size, old beside new: only Sunset was better for it (Golden,
+  Blue hour, the cave and First light went flat; looking into the sun, every card turns its shade to the camera). Claude
+  said so; the owner chose **"sunrise clouds at sunset only"**. Sunset now has Sunrise's cards (wider, flattened
+  stratocumulus, cover 0.4, lit in Sunset's sun colour, the shade a little toward Sunset's sky); Sunset's own cloud look
+  is off. Every other hour keeps its own clouds. `SR_STYLE` in skyClouds.ts, `?cst=0` the old Sunset clouds,
+  `?sro=hue,ceil,litFloor` (0.3, 0.85, 0.35) tunes it.
+- `?sky=vol` (volumetric clouds) stays opt-in, not default.
+
+**D74 · 2026-12-02 · (owner, s44) The world is no longer the portfolio; a four-stop version to try.** "CHANGE OF PLAN -
+this is no longer a PORTFOLIO site, moonlit stays as PORTFOLIO. what's the purpose of this one then". Claude proposed:
+a short, shareable experience (one evening on one coast, about two minutes), the moonlit portfolio's lead project, with
+a "how it was built" page; no About/Projects/Contact in the world, the project lanterns decoration only. And four held
+stops instead of nine (the nine held nine sections of text): **Golden, Sunset, Night, Sunrise**; the other five hours still
+turn in the light during the flights, the camera flying through their places without resting. Owner: "build the 4 stop
+version". Built behind `?stops=4` (timeline.ts `HELD`): the passed places have no scroll of their own, flights touching
+them get 0.6 of their scroll (40.8 → 23.2 screens), the camera keeps its speed through them (camera.ts `passSlopes`) and
+at Blue hour and Midnight the gaze follows the travel instead of swinging to the place's view (`passGaze`); the rail
+shows I–IV. Measured: no flight turns faster than in the nine-stop ride (worst 158°/s, Night → Midnight, was 189).
+**Open:** the owner rides it on :4181 and chooses four or nine; the purpose is Claude's proposal until the owner confirms
+it. If four is kept it becomes the default and D72's s45–s47 shrink (no content work).

@@ -1,5 +1,6 @@
 import { WALKS, walkStart } from './flights';
 import { SHOTS } from './shots';
+import { HELD } from './timeline';
 import { STOP_IDS, type Stop, type StopId } from './types';
 
 /**
@@ -37,7 +38,10 @@ function sunriseTurn(): { yaw: number; pitch: number } | null {
 /** The nine stops, at the render cameras (spec §5). */
 export const STOPS: readonly Stop[] = STOP_IDS.map((id) => {
   const shot = SHOTS[id];
-  const [numeral, hour, place] = LABELS[id];
+  const [nine, hour, place] = LABELS[id];
+  // `?stops=4`: the held places numbered I–IV in order
+  const heldRank = HELD ? STOP_IDS.filter((s) => HELD?.has(s)).indexOf(id) : -1;
+  const numeral = heldRank >= 0 ? (['I', 'II', 'III', 'IV'][heldRank] ?? nine) : nine;
   const walk = WALKS[id];
   const cam: [number, number, number] = [shot.cam[0], shot.cam[1], shot.eyeZ];
   return {

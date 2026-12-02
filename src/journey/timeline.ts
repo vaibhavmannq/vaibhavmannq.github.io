@@ -1,5 +1,18 @@
 import { clamp01, smoothstep } from '../shared/math';
-import { STOP_IDS, type Stop } from './types';
+import { STOP_IDS, type Stop, type StopId } from './types';
+
+/**
+ * The stops the camera holds at (s44, owner: "build the 4 stop version"; the world is no longer the portfolio, the moonlit
+ * site stays that). `?stops=4`: Golden, Sunset, Night and Sunrise held; the other five hours still turn in the light and
+ * the camera flies through their places without resting. Absent: all nine, as before.
+ */
+export const HELD: ReadonlySet<StopId> | null =
+  (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('stops')) === '4'
+    ? new Set<StopId>(['golden', 'sunset', 'night', 'sunrise'])
+    : null;
+export const isHeld = (id: StopId): boolean => !HELD || HELD.has(id);
+/** A flight into or out of a passed-through place gets this share of its scroll (the piece about half as long). */
+export const PASS_SCREENS = 0.6;
 
 /**
  * Rides whose light turns within part of the flight (s43b), as shares [from, to]; every other ride turns across all of
@@ -60,16 +73,24 @@ export interface FrameState {
   stopT?: number;
 }
 
+/** A flight's scroll length between two stops, screens. */
+export function flightScreensBetween(stop: Stop, next: Stop): number {
+  const distance = Math.hypot(next.cam[0] - stop.cam[0], next.cam[1] - stop.cam[1]);
+  return flightScreens(distance) * (isHeld(stop.id) && isHeld(next.id) ? 1 : PASS_SCREENS);
+}
+
 export function buildTrack(stops: readonly Stop[]): Track {
   const segments: Segment[] = [];
   let u = 0;
   stops.forEach((stop, i) => {
-    segments.push({ kind: 'stop', stop: i, start: u, end: u + STOP_SCREENS });
-    u += STOP_SCREENS;
+    // a passed-through place has no length: the frame is never 'stop' there, the flights meet at its camera
+    const hold = isHeld(stop.id) ? STOP_SCREENS : 0;
+    segments.push({ kind: 'stop', stop: i, start: u, end: u + hold });
+    u += hold;
     const next = stops[i + 1];
     if (!next) return;
     const distance = Math.hypot(next.cam[0] - stop.cam[0], next.cam[1] - stop.cam[1]);
-    const length = flightScreens(distance);
+    const length = flightScreensBetween(stop, next);
     segments.push({ kind: 'flight', from: i, to: i + 1, start: u, end: u + length, distance });
     u += length;
   });
@@ -148,7 +169,7 @@ export function nearestStop(track: Track, u: number): number {
   let best = 0;
   let bestDistance = Number.POSITIVE_INFINITY;
   for (const s of track.segments) {
-    if (s.kind !== 'stop') continue;
+    if (s.kind !== 'stop' || s.end <= s.start) continue;
     const d = Math.abs((s.start + s.end) / 2 - u);
     if (d < bestDistance) {
       bestDistance = d;

@@ -45,13 +45,14 @@ export function rideTarget(track: Track, camU: number, dir: 1 | -1): number | nu
   // would pick the place it is arriving at (s12).
   const here = track.segments.find((s) => s.kind === 'stop' && camU >= s.start && camU <= s.end);
   const cam = here?.kind === 'stop' ? stopCentre(track, here.stop) : camU;
-  const centres = track.segments.flatMap((s) => (s.kind === 'stop' ? [stopCentre(track, s.stop)] : []));
+  // only the places the camera holds at (`?stops=4` passes through the rest)
+  const held = track.segments.flatMap((s) => (s.kind === 'stop' && s.end > s.start ? [s.stop] : []));
   const eps = 0.05;
-  if (dir > 0) {
-    const i = centres.findIndex((c) => c > cam + eps);
-    return i < 0 ? null : i;
+  if (dir > 0) return held.find((i) => stopCentre(track, i) > cam + eps) ?? null;
+  for (let k = held.length - 1; k >= 0; k--) {
+    const i = held[k] as number;
+    if (stopCentre(track, i) < cam - eps) return i;
   }
-  for (let i = centres.length - 1; i >= 0; i--) if ((centres[i] ?? 0) < cam - eps) return i;
   return null;
 }
 

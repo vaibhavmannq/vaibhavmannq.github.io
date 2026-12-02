@@ -1,3 +1,4 @@
+import { isHeld } from '../journey/timeline';
 import type { Stop } from '../journey/types';
 
 /** The nine places as a list of links; the current one is marked for screen readers and styled (spec §2.4). */
@@ -20,6 +21,7 @@ export function createRail(nav: HTMLElement, stops: readonly Stop[], go: (index:
       go(i);
     });
     item.append(link);
+    item.hidden = !isHeld(stop.id); // `?stops=4`: only the places the camera holds at
     list.append(item);
     return link;
   });
