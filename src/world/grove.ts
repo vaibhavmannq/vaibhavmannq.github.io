@@ -304,6 +304,9 @@ function leafAtlas(): CanvasTexture {
 
 /** The crown edge's glow (Task 16i): strength, the lobe's power toward the sun, how strictly the outermost leaves. */
 const LEAF_EDGE: number[] = [0.8, 5, 8];
+/** s44 L3 (looks plan): `?tr=1` the leaf-edge glow also under Golden's sun (up to ~7°; it was Sunset's 1–3° only and
+ * Golden's crowns were flat black cut-outs against the gold), not Sunrise's 12°. */
+export const TR = typeof location !== 'undefined' && new URLSearchParams(location.search).get('tr') === '1';
 {
   const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('lg') ?? '');
   q.split(',').forEach((v, i) => {
@@ -416,7 +419,9 @@ export function createGrove(grove: Grove, groundAt: HeightAt, light: LightUnifor
   // horizon shines through the outermost leaves of a crown seen toward it, gold-green at the rim, while the inside stays
   // a silhouette. Like the wood's rim, not scaled by the bake (a 1° sun reads as shadowed there), and only for a sun on
   // the horizon (Sunset; the rays' gate in sky.ts): Golden's crowns keep their look until their own pass.
-  const horizonSun = smoothstep(0.06, 0.03, light.keyDir.y).mul(smoothstep(-0.02, 0.0, light.keyDir.y));
+  const horizonSun = (TR ? smoothstep(0.14, 0.08, light.keyDir.y) : smoothstep(0.06, 0.03, light.keyDir.y)).mul(
+    smoothstep(-0.02, 0.0, light.keyDir.y),
+  );
   const edge = light.keyColor
     .mul(light.keyStrength)
     .mul(vec3(0.62, 0.55, 0.14))
