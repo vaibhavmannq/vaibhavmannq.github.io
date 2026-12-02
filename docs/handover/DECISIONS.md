@@ -535,3 +535,15 @@ shows I–IV. Measured: no flight turns faster than in the nine-stop ride (worst
 code was removed (a rejected switch is dropped, D73's rule). **Purpose confirmed:** "yes if it is finished": the world is a
 short shareable experience and the moonlit portfolio's lead project, linked from it once D72's three sessions finish it.
 No About/Projects/Contact content is built into the world; the moonlit site stays the portfolio at the root.
+
+**D75 · 2026-12-02 · (owner, s44) Looks first, then speed: all 12 items, plus the loading screen.** "let's plan everything so
+we can make everything look good first then focus on optimization and smoothness"; Claude wrote
+`docs/superpowers/plans/2026-12-02-looks-then-speed.md` (L1–L12 looks, S1–S4 speed) and said plainly it replaces D72's
+three sessions with about 6–7, offering a core six instead; the owner: "yes go with all 12". The bound that keeps it
+finite: **at most two review rounds per item**, then the better of old/new is kept and the item closes; after the last
+batch the owner says "looks closed" and nothing reopens. Also "update the loading screen too - it's really bad": added as
+**L13** (today a flat yellow sky and a floating box, then the land pops in). The owner asked whether a game while it
+loads would be good: Claude advised no (it competes with the load for the GPU, adds bytes, delays people who came to see
+the world) and yes to the instinct: compile every stop's shaders and finish the first stop behind a designed screen,
+stream the rest while the visitor is at Golden (S1). Grass e (`?gm=`) is the new default: "new is better". Replaces D72's
+session count; D72's rule after the end (new work only for a real reason) stands.
