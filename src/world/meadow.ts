@@ -155,6 +155,24 @@ export function shortTuft(): Shape {
   return s;
 }
 
+/** s44 L1 (looks plan): `?fl=1` the new flowers: thrift heads near their real size on taller stalks, poppies cupped
+ * with rounded petals, light through every petal against the sun. `?fl=0` the flowers before. */
+export const FL = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fl') === '1';
+/** the petals' backlight under `?fl=1` (`?flg=`; 0.3 turned Sunset's thrift into a candy-pink wall) */
+const FL_GLOW = (() => {
+  const v = Number.parseFloat(
+    typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('flg') ?? ''),
+  );
+  return Number.isFinite(v) ? v : 0.12;
+})();
+/** thrift head size under `?fl=1` (`?flh=`): half read right up close but vanished at Dusk's and Midnight's 10–30 m */
+const FL_HEAD = (() => {
+  const v = Number.parseFloat(
+    typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('flh') ?? ''),
+  );
+  return Number.isFinite(v) ? v : 0.7;
+})();
+
 /**
  * A clump of flowers (coast.py flower_mesh): thin stalks of different heights, each with a round head (thrift is a
  * ball of florets, reference book §8), and a few leaves at the foot.
@@ -162,12 +180,13 @@ export function shortTuft(): Shape {
 export function flowerClump(tall = 1): Shape {
   const s: Shape = { pos: [], bend: [], part: [], heads: [] };
   const r = mulberry32(303);
-  for (let i = 0; i < 4; i++) {
+  // L1: thrift heads are 1.5–2.5 cm across on stalks well above the cushion (they were 11–15 cm balls in a hedge)
+  for (let i = 0; i < (FL ? 6 : 4); i++) {
     const rr = 0.16 * Math.sqrt(r());
     const a = r() * 2 * Math.PI;
     const x = Math.cos(a) * rr;
     const z = Math.sin(a) * rr;
-    const h = (0.6 + 0.4 * r()) * tall;
+    const h = (FL ? 0.7 + 0.55 * r() : 0.6 + 0.4 * r()) * tall;
     const lean = (r() - 0.5) * 0.15;
     const top: [number, number, number] = [x + lean, h, z + lean * 0.5];
     // the stalk: one thin triangle
@@ -176,7 +195,7 @@ export function flowerClump(tall = 1): Shape {
     s.part.push(0, 0, 0);
     // the head: a ball of florets (thrift, reference book §8, 1.5–2.5 cm): a ring of five round its middle, a crown
     // above and a foot below, turned at random (s33: the low five-sided dome read as a pink diamond up close)
-    const hr = 0.055 + 0.02 * r();
+    const hr = (0.055 + 0.02 * r()) * (FL ? FL_HEAD : 1);
     const c = [top[0], top[1] + hr * 0.7, top[2]] as const;
     s.heads?.push(c[0], c[1], c[2], hr);
     const turn = r() * Math.PI;
@@ -281,7 +300,15 @@ function petalRing(
     const w = quad ? half * 0.95 : half * 0.55;
     const b0 = at(a - w, inner, 0);
     const b1 = at(a + w, inner, 0);
-    if (quad) {
+    if (quad && FL) {
+      // L1: a rounded petal, its edge bulging past the corners (a fan of three), wider so the petals overlap into a cup
+      const t0 = at(a - w * 1.25, reach * 0.92, lift * 0.92);
+      const t1 = at(a + w * 1.25, reach * 0.92, lift * 0.92);
+      const tm = at(a, reach * 1.08, lift * 1.06);
+      s.pos.push(...b0, ...b1, ...t1, ...b0, ...t1, ...tm, ...b0, ...tm, ...t0);
+      s.bend.push(1, 1, 1, 1, 1, 1, 1, 1, 1);
+      s.part.push(0.6, 0.6, 1.0, 0.6, 1.0, 1.1, 0.6, 1.1, 1.0);
+    } else if (quad) {
       const t0 = at(a - w * 1.1, reach, lift);
       const t1 = at(a + w * 1.1, reach, lift);
       s.pos.push(...b0, ...b1, ...t1, ...b0, ...t1, ...t0);
@@ -358,7 +385,7 @@ export function poppyClump(tall = 1): Shape {
     stalk(s, x, z, top);
     const rad = 0.1 + 0.025 * r();
     s.heads?.push(top[0], top[1], top[2], rad);
-    petals(s, r, top, 4, rad, 0.6, true, 0.018, 0.2 + 0.35 * r());
+    petals(s, r, top, 4, rad, FL ? 0.95 : 0.6, true, 0.018, 0.2 + 0.35 * r());
   }
   for (let i = 0; i < 2; i++) blade(s, r, (r() - 0.5) * 0.08, (r() - 0.5) * 0.08, 0.25 + 0.15 * r(), 0.04, 0.4, 0);
   return s;
@@ -654,6 +681,13 @@ export function createMeadow(plants: Plants, light: LightUniforms): Meadow {
     .mul(mix(float(1), float(0.4), bright.min(1)));
   // a poppy's petals are thin and glow red against a low sun (M8.5 #4; owner's meadow photo: rim-lit, not dull)
   const petalGlow = isRed.mul(step(0.3, part)).mul(float(1).sub(isEye)).mul(pow(toSun, 2.0));
+  // L1 (`?fl=1`): every flower's petals let the low sun through in their own hue (thrift, buttercup, daisy), not only
+  // the poppy's; not heather
+  const headLit = step(1.5, kind)
+    .mul(float(1).sub(step(4.5, kind)))
+    .mul(step(0.3, part))
+    .mul(float(1).sub(isEye))
+    .mul(pow(toSun, 2.0));
   // s33 (16c; s25 photo 4, the Sunset render): backlit tips glow gold, not olive, and brighter
   const glow = light.keyColor
     .mul(light.keyStrength)
@@ -665,8 +699,9 @@ export function createMeadow(plants: Plants, light: LightUniforms): Meadow {
         .mul(light.keyStrength)
         .mul(vec3(0.9, 0.12, 0.04))
         .mul(petalGlow)
-        .mul(0.35),
-    );
+        .mul(FL ? 0.6 : 0.35),
+    )
+    .add(FL ? light.keyColor.mul(light.keyStrength).mul(rose).mul(headLit).mul(FL_GLOW) : vec3(0));
   // per vertex: the blades are thin, so the eye cannot tell, and the pixels do only the fog. Under the moon the eye
   // sees little colour (reference book §1, the Purkinje shift; plan M6 Task 2): in the moon's hours the colours grey
   // toward a cool blue, keeping a third of their own (heather stays grey-violet, grass grey-green).
