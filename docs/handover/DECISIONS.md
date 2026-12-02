@@ -491,3 +491,16 @@ better - that's all i am saying". So: **it must look good on this laptop too; st
 upgrade is built to scale: a good version that this laptop draws well, and more of it (resolution, shadow cascades,
 volumetric steps, plant density, texture detail) on the top setting for a 5060-class desktop. Nothing the laptop shows
 may look broken or cheap; the extra is on top, never instead.
+
+**D72 · 2026-12-02 · (owner, s44) A finish line: three sessions, then it ships and the look work stops.** After "man i
+have been doing this for 44 sessions now, it's never going to end", Claude said plainly that D70's "every element at the
+AAA bar" is a direction, not a finish line: honest scores move a few points a session and a browser by one person cannot
+reach Witcher 3 / Wukong on all 20 elements. The owner chose "go with the 3 session plan":
+- **s45:** the owner reviews the switches on the :4181 build (`?sky=vol`, `?w1=1` grade and contact shade, `?w2=1`
+  scanned rock and ground, `?w1s=1` live shadows); kept ones become the default, the rest are dropped. Then grass and
+  flowers at **Golden and Sunset only** (the first two stops a visitor sees).
+- **s46:** one pass on the single weakest frame the owner names, nothing else.
+- **s47:** the speed pass (smooth on this laptop and the owner's phone; D71's "better on strong machines" stays only where
+  it is already built), push, **done**.
+After s47, new work only for a real reason (a visitor's feedback, a bug), not from the audit list. The world audit
+(`plans/2026-12-02-world-audit.md`) stays as a record, not a to-do list. D69/D70 are bounded by this; D71 stands.

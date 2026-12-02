@@ -58,3 +58,40 @@ stratus bands, Night and Midnight clear for the aurora): one cumulus layer was t
 2. Before dawn: the streak warp (5 200 m) too strong overhead: smaller warp, longer streaks.
 3. Every hour: cover up a notch, then full-size crops against each render; Night/Midnight shot; the mirror.
 4. Shader audit (rule 4 of the plan), then show the owner running on :4181 with `?sky=vol`.
+
+## Day 2 (2026-12-02): the whole world, then a finish line (D70, D71, D72)
+
+The owner widened the goal to the whole world at an AAA bar (D70: Witcher 3 / Wukong, real photos), good on this laptop
+and better on strong machines (D71). Audit of all 20 elements: `plans/2026-12-02-world-audit.md`. Built, each behind a
+switch, nine stops shot, shader audit 0 hits, 611 tests:
+
+| Item | Switch | Commit | What it does | Honest change |
+|---|---|---|---|---|
+| 1 grade and contact shade | `?w1=1` (`?w1k=`, `?w1c=`) | a84ddd7 | GTAO, AgX + S-curve, cool shade at warm hours | modest: hue range at Golden |
+| 2 scanned surfaces | `?w2=1` (`?w2k=albedo,normal,keep`) | fbf1334 | 7 CC0 Poly Haven sets in two texture arrays; rock, ground, cave walls | rock 30→40, ground 25→28 |
+| 1b live shadows | `?w1s=1` (`?w1sk=far,map,cascades`) | d2c19d5 | three's CSM, 4 cascades to 300 m, small things cast | Golden's lantern grounded; little elsewhere |
+
+Learned (keep):
+- WebGPU 16 samplers per stage on this laptop: request the adapter's limits (`requiredLimits`), pack sets into texture
+  arrays (one sampler per array).
+- A shadow read inside a caster's `colorNode` reads the map being drawn (the shadow pass builds the caster's colour for
+  its alpha): WebGPU rejects the pass, every later mesh draws as a silhouette. CSM itself is fine.
+- The cave set compiles ~20 s with scans on (carry: speed pass).
+- `.superpowers/w100/s44/fastshots.mjs`: all stops from one page load, ~16 s a stop (`__hold`, pin `__app.override`).
+
+Owner feedback: my % ran high ("when i reviewed the work it fell by a lot"): scores now only from full-size crops beside
+a real reference, rounded down (memory `scores-run-high`). No subagents (owner's distrust: helpers confirm the brief).
+
+**D72, the finish line.** "man i have been doing this for 44 sessions now, it's never going to end" → three sessions, then
+ship and stop (see DECISIONS D72).
+
+## Next (exact, s45)
+
+1. Owner review on the :4181 build (`npm run build`, `npx vite preview --host 127.0.0.1 --port 4181 --strictPort`). Give
+   the owner these URLs to A/B against plain `/?stop=<id>`:
+   - `/?stop=golden&sky=vol&w1=1&w2=1&w1s=1` (all on), and each alone: `&sky=vol`, `&w1=1`, `&w2=1`, `&w1s=1`.
+   - also `stop=sunset`, `stop=beforedawn` (cave: wait ~20 s with `w2=1`), `stop=sunrise`.
+   Kept switches become the default in source (remove the flag, keep the knob only if useful); dropped ones are deleted.
+2. Grass and flowers at Golden and Sunset only (meadow.ts): judged against `.superpowers/refs/meadow-and-flowers/`
+   (the backlit field `adam-pluchrat-…`, the poppy field `anna-prokudina-…`). Three key-stop shots while iterating.
+3. Then stop: s46 is the one weakest frame the owner names, s47 speed + push + done.

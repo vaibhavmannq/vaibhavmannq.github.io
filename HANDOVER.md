@@ -4,9 +4,10 @@ Read this file first, then `docs/handover/DECISIONS.md`, then the newest file in
 That is the whole ritual: three files, ten minutes, and you know exactly what to do. Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-12-01, session s44 (see `docs/handover/sessions/2026-12-01-s44-volumetric-clouds.md`). **The
-remaining Phase 3 plan is `docs/superpowers/plans/2026-11-29-phase3-finish.md`: read it before anything else after the
-three files.** **After the three files of the ritual, also read
+Last updated: 2026-12-02, session s44 (see `docs/handover/sessions/2026-12-01-s44-volumetric-clouds.md`, "Next
+(exact, s45)"). **D72: three sessions left, then ship and stop** (s45 owner reviews the switches + Golden/Sunset grass,
+s46 one weakest frame, s47 speed + push + done). The older plans (`plans/2026-11-29-phase3-finish.md`,
+`plans/2026-12-02-world-audit.md`) are records now, not to-do lists. **After the three files of the ritual, also read
 `docs/superpowers/specs/2026-11-11-world-design-amendment-1.md` and `docs/handover/research/README.md`.**
 The owner switches accounts and models between sessions: always start fresh from these files, never resume.
 

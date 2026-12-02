@@ -1,5 +1,9 @@
 # The whole world against the AAA bar (D70): every element, its flaws, its fix, the order
 
+> **Bounded by D72 (s44, 2026-12-02): three sessions, then ship.** s45 owner reviews the switches and keeps or drops
+> them, then grass and flowers at Golden and Sunset; s46 the one weakest frame the owner names; s47 speed, push, done.
+> This audit is now a record, not a to-do list.
+
 Written s44 (2026-12-02) after the owner: "i said world but you are still fixated on just clouds, i want every little
 aspect and detail to be 100%". Judged at 1920 × 1080 full size from `.superpowers/w100/s44/v5/` (all nine stops, high,
 `?sky=vol`) and the crops `aud-*.png`, against The Witcher 3 / Black Myth: Wukong and real photography. Brutal; the
