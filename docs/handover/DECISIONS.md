@@ -468,3 +468,12 @@ show the result first.** "don't limit yourself just to the clouds, make all scen
 performance then we will discuss". Speed bars are suspended for this phase (not the 60 fps aim for later: it comes
 back when the owner has the look); work goes world-wide levers first (clouds, light, atmosphere, water, ground and rock
 detail), then place by place I → IX against the renders and his references, then the rides; results shown running.
+
+**D70 · 2026-12-02 · (owner, s44) Beyond the renders: the bar is an AAA open world, for the whole world.** "renders were
+initial idea of how we wanted it to be, obviously we have shifted and improved a lot because renders weren't perfect.
+you must go beyond the renders, remember my talk about witcher and black myth wukong world and how they were so
+impressive - go search the internet if you need", then "not just skies but the entire world". The renders keep only
+their composition and mood intent; every place, ride and part (sky, light, atmosphere, land, rock, plants, water) is
+judged against The Witcher 3 and Black Myth: Wukong (and real photography), "% of the AAA bar", not "% of the render".
+Their methods may be used, never their assets (the no-game-assets rule, D58). Blacks stay `today` (D59/D63). Plan:
+`plans/2026-12-01-looks-100.md` "The bar (D70)".

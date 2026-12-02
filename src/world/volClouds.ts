@@ -92,13 +92,13 @@ interface CloudHour {
 
 const HOURS: Record<StopId, CloudHour> = {
   // a dark bank low by the sun, small cumulus, streaks high (render: violet bank left of the sun, rays, clear above)
-  golden: { el: 3.6, az: -33, gain: 9, low: 0.06, lowFar: 0.8, lowType: 0.85, high: 0.45, streak: 0.7, sat: 0.85 },
+  golden: { el: 3.6, az: -33, gain: 9, low: 0.08, lowFar: 0.95, lowType: 0.85, high: 0.5, streak: 0.7, sat: 0.85 },
   // broken stratocumulus lit gold from under, violet tops; altocumulus high
-  sunset: { el: 1, az: -40, gain: 9, low: 0.14, lowFar: 0.7, lowType: 0.8, high: 0.6, streak: 0.4, sat: 0.85 },
+  sunset: { el: 1, az: -40, gain: 9, low: 0.16, lowFar: 0.8, lowType: 0.8, high: 0.65, streak: 0.4, sat: 0.85 },
   // pink streaks high, violet clumps low on the horizon
-  dusk: { el: -2, az: -62, gain: 7, low: 0.06, lowFar: 0.6, lowType: 0.9, high: 0.55, streak: 0.8, sat: 0.7 },
+  dusk: { el: -2, az: -62, gain: 7, low: 0.08, lowFar: 0.75, lowType: 0.9, high: 0.65, streak: 0.8, sat: 0.7 },
   // the mackerel sky: altocumulus cells overhead, lit rose toward the glow, violet away
-  bluehour: { el: -2.5, az: -69, gain: 4, low: 0.04, lowFar: 0.45, lowType: 0.95, high: 0.72, streak: 0.15, sat: 0.55 },
+  bluehour: { el: -2.5, az: -69, gain: 4, low: 0.05, lowFar: 0.55, lowType: 0.95, high: 0.78, streak: 0.15, sat: 0.55 },
   // clear for the aurora (renders), a trace of high cloud
   night: { el: 22, az: 140, moon: true, gain: 0.6, low: 0.0, lowFar: 0, lowType: 0.5, high: 0.0, streak: 0.8, sat: 1 },
   midnight: {
@@ -114,16 +114,23 @@ const HOURS: Record<StopId, CloudHour> = {
     sat: 1,
   },
   // pale stratus bands seen through the cave mouth
-  beforedawn: { el: -2.5, az: -12, gain: 4, low: 0.12, lowFar: 0.6, lowType: 1, high: 0.6, streak: 0.9, sat: 0.5 },
+  beforedawn: { el: -2.5, az: -12, gain: 4, low: 0.12, lowFar: 0.7, lowType: 1, high: 0.66, streak: 0.9, sat: 0.5 },
   // broken altocumulus, rose on the sun's side
-  firstlight: { el: -0.8, az: -28, gain: 6, low: 0.08, lowFar: 0.5, lowType: 0.9, high: 0.62, streak: 0.45, sat: 0.6 },
+  firstlight: { el: -0.8, az: -28, gain: 6, low: 0.1, lowFar: 0.6, lowType: 0.9, high: 0.7, streak: 0.45, sat: 0.6 },
   // pink stratiform streaks over a clear far sea
-  sunrise: { el: 3, az: 50, gain: 8, low: 0.05, lowFar: 0.5, lowType: 0.95, high: 0.6, streak: 0.8, sat: 0.7 },
+  sunrise: { el: 3, az: 50, gain: 8, low: 0.06, lowFar: 0.6, lowType: 0.95, high: 0.68, streak: 0.8, sat: 0.7 },
 };
 
 const VCD = Number(QS.get('vcd') ?? 0);
 const EARTH_R = 6_360_000;
 const ATMOS_R = 6_460_000;
+/** the far bank's share behind the eye relative to toward the sun */
+const BANK_BEHIND = 0.45;
+/** multiple scattering: each octave this share as absorbed (lower: more light through thick cloud) */
+const VMS = Number(QS.get("vms") || 0.55);
+/** where the far bank begins and is full (horizontal metres from the eye) */
+const BANK_NEAR = Number(QS.get("vbk")?.split(",")[0] || 4000);
+const BANK_FAR = Number(QS.get("vbk")?.split(",")[1] || 18000);
 const LOW_BASE = 1200;
 const LOW_TOP = 3200;
 /** the high sheet's altitude, and its optical depth seen straight up at full density */
@@ -312,7 +319,12 @@ export function createVolClouds(noise: VolNoise, _light: VolLight): VolClouds {
     const m3 = texture3D(noise.shape, vec3(q.x.div(29000), 0.61, q.z.div(29000))).level(float(0)).g;
     const field = m1.mul(0.6).add(m2.mul(0.25)).add(m3.mul(0.15));
     const reach = vec2(p.x.sub(cameraPosition.x), p.z.sub(cameraPosition.z)).length();
-    const cov = mix(float(lowCover), float(lowFar), smoothstep(6000, 30000, reach)).mul(VCL[3]);
+    // the far bank lies thickest toward the sun's bearing (the renders' dark bank across a low sun), thinner behind
+    const flat = vec2(p.x.sub(cameraPosition.x), p.z.sub(cameraPosition.z)).div(reach.max(1));
+    const sunFlat = normalize(vec2(lightDir.x, lightDir.z).add(vec2(1e-4, 0)));
+    const toSun = smoothstep(-0.3, 0.9, dot(flat, sunFlat));
+    const far = float(lowFar).mul(mix(float(BANK_BEHIND), float(1), toSun));
+    const cov = mix(float(lowCover), far, smoothstep(BANK_NEAR, BANK_FAR, reach)).mul(VCL[3]);
     const lo = float(0.86).sub(cov.mul(0.62));
     const coverage = smoothstep(lo, lo.add(0.22), field).mul(step(0.001, cov));
     const s = texture3D(noise.shape, q.div(4800)).level(float(0)) as unknown as Node<'vec4'>;
@@ -335,7 +347,7 @@ export function createVolClouds(noise: VolNoise, _light: VolLight): VolClouds {
       const dm = mix(df, float(1).sub(df), smoothstep(0.0, 0.3, h)).mul(0.35);
       d = clamp(d.sub(dm).div(float(1).sub(dm)), 0, 1) as F;
     }
-    return d.mul(VCL[2] * 1.6) as F;
+    return d.mul(VCL[2] * 4.0) as F;
   };
 
   /**
@@ -350,9 +362,9 @@ export function createVolClouds(noise: VolNoise, _light: VolLight): VolClouds {
     const sa = Math.sin(0.52);
     const u = x.mul(ca).add(z.mul(sa));
     const v = z.mul(ca).sub(x.mul(sa));
-    const warp = cov.sub(0.5).mul(5200);
-    const st = texture(noise.weather, vec2(u.div(26000), v.add(warp).div(5200))).level(lod.sub(1).max(0)).g;
-    const st2 = texture(noise.weather, vec2(u.div(9000), v.add(warp).div(1900)).add(0.5)).level(lod).g;
+    const warp = cov.sub(0.5).mul(2200);
+    const st = texture(noise.weather, vec2(u.div(34000), v.add(warp).div(4600))).level(lod.sub(1).max(0)).g;
+    const st2 = texture(noise.weather, vec2(u.div(12000), v.add(warp).div(1800)).add(0.5)).level(lod).g;
     const streaks = st.mul(0.75).add(st2.mul(0.25));
     // cells: inverted Worley (rounded puffs ~200 m) lined up across the wind, broken by a finer Worley
     const cl = texture(noise.weather, vec2(u.div(8200), v.div(6100))).level(lod.sub(0.6).max(0)).b;
@@ -361,9 +373,21 @@ export function createVolClouds(noise: VolNoise, _light: VolLight): VolClouds {
     // big cells and small ones together, gathered into patches by the mid fbm (real altocumulus: rafts and gaps)
     const patch = texture(noise.weather, vec2(x, z).div(19000)).level(lod.sub(2).max(0)).g;
     const cells = cl.mul(0.55).add(cl2.mul(0.3)).add(fine.mul(0.2)).add(patch.sub(0.5).mul(0.5));
-    const field = mix(cells, streaks.mul(0.9).add(fine.mul(0.15)), streak);
+    // far away the fine terms average out (their mip means), so they fade toward those means rather than flicker
+    const fade = smoothstep(1.0, 4.0, lod);
+    const cellsF = mix(
+      cells,
+      cl
+        .mul(0.55)
+        .add(0.3 * 0.57 + 0.2 * 0.57)
+        .add(patch.sub(0.5).mul(0.5)),
+      fade,
+    );
+    const streaksF = mix(streaks, st.mul(0.75).add(0.25 * 0.5), fade);
+    const field = mix(cellsF, streaksF.mul(0.9).add(mix(fine, float(0.57), fade).mul(0.15)), streak);
     const thr = mix(float(1.05), float(0.45), c);
-    return smoothstep(thr, thr.add(mix(float(0.22), float(0.38), streak)), field).mul(VCL[2]) as F;
+    const edge = mix(float(0.22), float(0.38), streak).mul(lod.mul(0.35).add(1));
+    return smoothstep(thr, thr.add(edge), field).mul(VCL[2]) as F;
   };
 
   /** ray–shell distances from the eye: where `dir` enters and leaves the shell between radii a < b (eye below a) */
@@ -414,7 +438,7 @@ export function createVolClouds(noise: VolNoise, _light: VolLight): VolClouds {
       const phase = mix(hg(cosT, 0.6 * cc), hg(cosT, -0.25 * cc), 0.3);
       scatter.addAssign(vec3(1).mul(exp(tau.mul(-bb)).mul(phase).mul(a)));
       a *= 0.6;
-      bb *= 0.3;
+      bb *= VMS;
       cc *= 0.5;
     }
     const powder = float(1)
@@ -549,7 +573,7 @@ export function createVolClouds(noise: VolNoise, _light: VolLight): VolClouds {
       });
 
       // far clouds melt into the haze toward the horizon (aerial perspective: toward the sky behind them)
-      const farLow = exp(tIn.div(-26000)).mul(smoothstep(-0.01, 0.05, dir.y));
+      const farLow = exp(tIn.div(-40000)).mul(smoothstep(-0.01, 0.05, dir.y));
       const farHigh = exp(tIn2.div(-60000)).mul(smoothstep(-0.01, 0.04, dir.y));
       const behind = mix(col, col.mul(T2).add(L2), farHigh).toVar();
       out.assign(mix(behind, behind.mul(T).add(L), farLow));
