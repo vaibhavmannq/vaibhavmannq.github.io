@@ -531,5 +531,7 @@ version". Built behind `?stops=4` (timeline.ts `HELD`): the passed places have n
 them get 0.6 of their scroll (40.8 → 23.2 screens), the camera keeps its speed through them (camera.ts `passSlopes`) and
 at Blue hour and Midnight the gaze follows the travel instead of swinging to the place's view (`passGaze`); the rail
 shows I–IV. Measured: no flight turns faster than in the nine-stop ride (worst 158°/s, Night → Midnight, was 189).
-**Open:** the owner rides it on :4181 and chooses four or nine; the purpose is Claude's proposal until the owner confirms
-it. If four is kept it becomes the default and D72's s45–s47 shrink (no content work).
+**Owner, after riding it:** "four steps definetely felt odd, long odd out of place". **Nine stops stay**; the `?stops=4`
+code was removed (a rejected switch is dropped, D73's rule). **Purpose confirmed:** "yes if it is finished": the world is a
+short shareable experience and the moonlit portfolio's lead project, linked from it once D72's three sessions finish it.
+No About/Projects/Contact content is built into the world; the moonlit site stays the portfolio at the root.

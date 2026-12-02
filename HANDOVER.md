@@ -15,7 +15,9 @@ The owner switches accounts and models between sessions: always start fresh from
 
 Vaibhav's first personal portfolio, live at https://vaibhavmannq.github.io/ (repo `vaibhavmannq/vaibhavmannq.github.io`,
 local `V:\Pdf\Project\my-portfolio`). The current live site ("Moonsink Shore", a moonlit sea, four pages, one moon) is
-documented in `docs/HANDOVER.md` and `docs/superpowers/specs/`. It stays online at `/moonlit/` when the new site ships.
+documented in `docs/HANDOVER.md` and `docs/superpowers/specs/`. **D74 (s44): moonlit STAYS the portfolio, at the root.
+The world below is no longer the portfolio: it is a short shareable experience, the portfolio's lead project, linked
+from it once finished (D72). No About/Projects/Contact content goes into the world; nine stops stay.**
 
 The new site: **a night's walk through one original coastal world, rendered live in the browser.** The visitor arrives in a
 cove at Golden hour; scrolling flies the camera along the coast and inland through nine places while the light turns
