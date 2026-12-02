@@ -180,7 +180,8 @@ const VIOLET_HUE = unitHue(0.141, 0.069, 0.325);
 const SUNSET_VIOLET_TOPS =
   (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('scv')) === '1';
 
-const RAYS: number[] = [2, 0.11, 0.25, 0.65, 0.004];
+// D73 (owner, s44 review: "these sunrays are awful", every hour, old and new): off; `?rays=2,…` brings them back
+const RAYS: number[] = [0, 0.11, 0.25, 0.65, 0.004];
 /** Golden's share of the rays' strength, and how much higher they reach there (`?rg=a,b` while tuning, s34). */
 const RAYS_GOLDEN: number[] = [1.15, 0.8]; // s40: [0.8, 0] read faint against the render's fan
 {
@@ -536,7 +537,7 @@ export function createSky(
     });
     return out;
   });
-  col = raysFn(col, dir) as unknown as V3;
+  if (RAYS[0] > 0) col = raysFn(col, dir) as unknown as V3;
 
   // The moon (owner night-sky-and-moon 3, 4, 5, 8): a small sharp disc, lit as a crescent by its phase, the dark part
   // faintly grey (earthshine), a soft halo that lights the sky and cloud beside it. Tested on squared angles

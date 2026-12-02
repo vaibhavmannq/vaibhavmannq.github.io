@@ -40,9 +40,12 @@ import { GOLDEN_GRADE, LIVE_SHADOWS, type LightUniforms } from '../world/light';
 
 /** Sunset's share of Golden's grade (s41): `?ssgr=` while tuning; `?ssl=0` none. */
 const SUNSET_GRADE = (() => {
-  const v = Number.parseFloat(typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('ssgr') ?? ''));
+  const v = Number.parseFloat(
+    typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('ssgr') ?? ''),
+  );
   return Number.isFinite(v) ? v : 0.8;
 })();
+
 import type { Mirror } from '../world/sea';
 import type { AaMode } from './aa';
 

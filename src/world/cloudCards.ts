@@ -41,7 +41,7 @@ import { mulberry32 } from '../shared/random';
 import type { LightUniforms } from './light';
 import type { WorldPart } from './part';
 import { blueGlowAim, blueGlowAimXZ } from './sky';
-import { blendWeather, CLOUD_WEATHER, leanShare, SHARE_CAP, TOWARD_GLOW, towardGlow } from './skyClouds';
+import { blendWeather, CLOUD_WEATHER, leanShare, SHARE_CAP, SR_STYLE, TOWARD_GLOW, towardGlow } from './skyClouds';
 
 type V3 = Node<'vec3'>;
 type F = Node<'float'>;
@@ -156,6 +156,15 @@ const SILVER_UNIT = hueOver(0.79, 0.81, 0.9, 0.2126 * 0.79 + 0.7152 * 0.81 + 0.0
 const SR_CREAM = hueOver(1.0, 0.78, 0.62, 0.2126 * 1.0 + 0.7152 * 0.78 + 0.0722 * 0.62);
 const SR_PINK = hueOver(0.98, 0.56, 0.62, 0.2126 * 0.98 + 0.7152 * 0.56 + 0.0722 * 0.62);
 const SR_SHADE = hueOver(0.5, 0.32, 0.5, 0.2126 * 0.42 + 0.7152 * 0.28 + 0.0722 * 0.5);
+/** D73: Sunrise's clouds at the other sunlit hours: [shade's lean to the sky's hue, shade's ceiling vs the sky,
+ * lit floor (looking into the sun every card turns its shade to us)].
+ * `?sro=hue,ceil` while tuning. */
+const SR_OTHER = (() => {
+  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('sro') ?? '');
+  const [a, b, c] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
+  const f = (v: number | undefined, dflt: number) => (Number.isFinite(v) ? (v as number) : dflt);
+  return [f(a, 0.3), f(b, 0.85), f(c, 0.35)] as const;
+})();
 export const SR_CLOUD = (() => {
   const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('src') ?? '');
   const [a, b, c] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
@@ -395,7 +404,12 @@ export function createCloudCards(
   const toEye = vec3(cameraPosition.x.sub(center.x), 0, cameraPosition.z.sub(center.z));
   const fwd = normalize(toEye.add(vec3(0.0001, 0, 0)));
   const right = vec3(fwd.z, 0, fwd.x.negate());
-  const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: DoubleSide });
+  const material = new MeshBasicNodeMaterial({
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    side: DoubleSide,
+  });
   material.name = 'cloudCards.material';
   material.positionNode = center.add(right.mul(corner.x.sub(0.5).mul(size.x))).add(vec3(0, corner.y.mul(size.y), 0));
 
@@ -632,19 +646,32 @@ export function createCloudCards(
   });
   // Sunrise's clouds by the hour (s40; the Sunrise render): stratocumulus lit from below by a low sun, pink-peach on the
   // side turned to it and on the thin base, mauve cores darker than the sky. Ratios on the card's own light (19c's rule).
-  const sunriseBodyFn = Fn(([c, d, wr, base, g, skyL]: [V3, V3, F, F, F, F]) => {
+  // D73: Sunrise's style also at Sunset (its own weight, HourPreset.sunsetLook); `?cst=0` the old Sunset clouds
+  const srOther = (SR_STYLE ? u.sunsetLook : float(0)) as unknown as F;
+  const sunriseBodyFn = Fn(([c, d, wr, base, g, skyL, skyC]: [V3, V3, F, F, F, F, V3]) => {
     const out = vec3(0).toVar();
     out.assign(c);
-    If(u.sunrise.greaterThan(0.001), () => {
-      const k = u.sunrise;
+    // D73: Sunrise's shading at Sunset too, lit in Sunset's own sun colour
+    const kAll = (u.sunrise as unknown as F).max(srOther);
+    If(kAll.greaterThan(0.001), () => {
+      const k = kAll;
       const l = lum(out);
       const toward = smoothstep(-0.3, 0.95, dot(normalize(vec3(d.x, 0, d.z)), sunFlat()));
       const lit = smoothstep(0.15, 0.65, wr.mul(0.6).add(g.mul(0.6))).max(base.mul(0.9));
-      const litHue = mix(SR_PINK, SR_CREAM, toward);
+      const ownHue = mix(SR_PINK, SR_CREAM, toward);
+      const keyHue = (u.keyColor as unknown as V3).div(lum(u.keyColor as unknown as V3).max(1e-4));
+      // at Sunrise its own pink-peach; at other hours that hour's sun, a little of the peach kept
+      const litHue = mix(ownHue, mix(ownHue, keyHue, 0.6), srOther);
       // lit parts brighter than the sky behind them, shaded cores darker (the render's contrast)
+      const other = srOther;
+      const litF = lit.max(other.mul(SR_OTHER[2]));
       const litC = litHue.mul(l.mul(SR_CLOUD.lift).max(skyL.mul(float(1.05).add(toward.mul(0.35)))));
-      const shadeC = SR_SHADE.mul(l.mul(SR_CLOUD.shade).min(skyL.mul(0.78)));
-      out.assign(mix(out, mix(shadeC, litC, lit), k));
+      // D73: at other hours the shade leans to that hour's sky and sits nearer it (Sunrise's soft layer; full mauve
+      // cores read as dark purple lumps on a gold sky)
+      const skyHue = skyC.div(skyL.max(1e-4));
+      const shadeHue = mix(SR_SHADE, mix(SR_SHADE, skyHue, SR_OTHER[0]), other);
+      const shadeC = shadeHue.mul(l.mul(SR_CLOUD.shade).min(skyL.mul(mix(float(0.78), float(SR_OTHER[1]), other))));
+      out.assign(mix(out, mix(shadeC, litC, litF), k));
     });
     return out;
   });
@@ -727,13 +754,17 @@ export function createCloudCards(
     out.assign(al);
     If(u.sunsetLook.add(u.duskLook).add(u.blueClouds.mul(BH_EDGE[1])).greaterThan(0.001), () => {
       const part = out.mul(float(1).sub(out));
-      const t = u.sunsetLook.mul(SS_CLOUD.thick).add(u.duskLook.mul(DK_CLOUD.thick)).add(u.blueClouds.mul(BH_EDGE[1]));
+      const t = u.sunsetLook
+        .mul(SR_STYLE ? 0 : SS_CLOUD.thick)
+        .add(u.duskLook.mul(DK_CLOUD.thick))
+        .add(u.blueClouds.mul(BH_EDGE[1]));
       out.assign(out.add(part.mul(t).mul(smoothstep(0.02, 0.12, out))).clamp(0, 1));
     });
     return out;
   });
   const hourly = (c: V3): V3 => {
-    const s = SUNSET_ON ? (sunsetBodyFn(c, dir, wrap, cloudBase, g, lum(sky)) as unknown as V3) : c;
+    // D73: under Sunrise's style Sunset's own cloud look is off (its heavy lumps)
+    const s = SUNSET_ON && !SR_STYLE ? (sunsetBodyFn(c, dir, wrap, cloudBase, g, lum(sky)) as unknown as V3) : c;
     return DUSK_ON ? (duskBodyFn(s, dir, wrap, cloudBase, lum(sky)) as unknown as V3) : s;
   };
   const tinted = bclOn ? (blueBodyFn(hourly(body), dir, wrap, cloudBase) as unknown as V3) : hourly(body);
@@ -742,7 +773,7 @@ export function createCloudCards(
     GD_CLOUD.amount > 0
       ? (goldenBodyFn(dawned, dir, wrap, cloudBase, g, lum(sky), isSunBank) as unknown as V3)
       : dawned;
-  const col = mix(sunriseBodyFn(golded, dir, wrap, cloudBase, g, lum(sky)) as unknown as V3, sky, info.z);
+  const col = mix(sunriseBodyFn(golded, dir, wrap, cloudBase, g, lum(sky), sky) as unknown as V3, sky, info.z);
   material.colorNode = col;
   const a2 = SUNSET_ON || DUSK_ON || BH_EDGE[1] > 0 ? (ssDkAlphaFn(a) as unknown as F) : a;
   const blueA = bclOn ? (blueAlphaFn(a2, dir) as unknown as F) : a2;
@@ -845,10 +876,12 @@ export function createCloudCards(
         const z = pos[i * 3 + 2] as number;
         const d = Math.sqrt(dist2[i] as number);
         const k = d > DRAW_MAX ? DRAW_MAX / d : 1;
-        const worldW = b.size * grow * k * (b.bank || b.sunBank ? 1 : 1 + 0.35 * u.sunrise.value);
+        // D73: Sunrise's wider, flatter stratocumulus at Sunset too
+        const srK = SR_STYLE ? Math.max(u.sunrise.value, u.sunsetLook.value) : u.sunrise.value;
+        const worldW = b.size * grow * k * (b.bank || b.sunBank ? 1 : 1 + 0.35 * srK);
         // far banks are seen nearly edge-on: flattened to a quarter, as distance flattens real clouds
         // Sunrise's stratocumulus (s40): the field cards flattened into streaks, wider
-        const srFlat = b.bank || b.sunBank ? 1 : 1 + (SR_CLOUD.flat - 1) * u.sunrise.value;
+        const srFlat = b.bank || b.sunBank ? 1 : 1 + (SR_CLOUD.flat - 1) * srK;
         const worldH = ((worldW * card.h) / Math.max(card.w, 1e-3)) * (b.bank ? 0.28 : b.sunBank ? GD_BANK_H : srFlat);
         const cr = crops[b.card % meta.cards.length];
         const [u0, u1, v0, v1] = cr ?? [0, 1, 0, 1];
