@@ -477,3 +477,12 @@ their composition and mood intent; every place, ride and part (sky, light, atmos
 judged against The Witcher 3 and Black Myth: Wukong (and real photography), "% of the AAA bar", not "% of the render".
 Their methods may be used, never their assets (the no-game-assets rule, D58). Blacks stay `today` (D59/D63). Plan:
 `plans/2026-12-01-looks-100.md` "The bar (D70)".
+
+**D71 · 2026-12-02 · (owner, s44) The look's target machine is a strong desktop, not this laptop.** "my laptop isn't the
+end goal - like looking good in my laptop isn't the end, my friend who has powerful cpu and 5060 gpu with 32gb ram would
+be the perfect example for testing it when it's done". The 100 % look (D69, D70) is built for an RTX 5060-class desktop
+(32 GB RAM), in a new top setting above ultra; this laptop (Intel UHD) only previews it: shots and stills are judged here
+(slow frames are fine), the frame rate is judged on the friend's machine when the look is done. The lower tiers and the
+phone come back after the look (D69). WebGPU's limits stand on any GPU: no hardware ray tracing and no Nanite, but
+compute shaders, many shadow cascades, full-resolution volumetrics, dense scanned-texture detail and heavy screen-space
+light (GTAO, SSGI) are within a 5060's reach.

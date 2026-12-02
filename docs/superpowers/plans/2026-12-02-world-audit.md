@@ -5,10 +5,11 @@ aspect and detail to be 100%". Judged at 1920 × 1080 full size from `.superpowe
 `?sky=vol`) and the crops `aud-*.png`, against The Witcher 3 / Black Myth: Wukong and real photography. Brutal; the
 % is "of the AAA bar", not of the render. Methods from those games may be used, never their assets.
 
-Honest limit, said once: Wukong's look rests on film-quality scanned meshes (Nanite) and ray-traced bounce light (Lumen)
-on a high-end GPU. A browser can come close in a frame, with scanned CC0 textures, baked and screen-space light and
-many layers of detail, but "Wukong exactly" is not on the table. I will aim for the closest a browser can draw and say
-where the gap stays.
+Target machine (D71): an RTX 5060-class desktop with 32 GB RAM (the owner's friend), in a new top setting; this
+laptop only previews (stills judged here, frame rate judged there when done). Honest limit: Wukong's look rests on
+film-quality scanned meshes (Nanite) and ray-traced bounce light (Lumen); WebGPU has neither, but on a 5060 it has
+compute shaders, many shadow cascades, full-resolution volumetrics, dense scanned-texture detail and heavy screen-space
+light (GTAO, SSGI). I will aim for the closest a browser on that machine can draw and say where the gap stays.
 
 ## Every element (place-independent; each lifts all nine places)
 
