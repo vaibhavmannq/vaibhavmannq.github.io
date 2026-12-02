@@ -20,6 +20,30 @@ export const FILL_SHARE = 0.25;
 export const AURORA_AMBIENT: RGB = [0.02, 0.1, 0.05];
 
 /**
+ * The world audit's item 1 (s44, D70), behind `?w1=1`: shade lit by the cool sky away from the sun. The sky's light on
+ * the land is the whole dome's average (prep_sky.py), warm at Golden, Sunset and Sunrise because it counts the bright
+ * side round the sun; a surface in shadow sees mostly the other side, bluer and violet. Warm key against cool shade is
+ * where a low sun's depth comes from (every AAA golden hour). `?w1c=share` (default 0.6) while tuning.
+ */
+const W1_ON = typeof location !== 'undefined' && new URLSearchParams(location.search).get('w1') === '1';
+const W1_COOL = (() => {
+  const v = Number.parseFloat(
+    typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('w1c') ?? ''),
+  );
+  return Number.isFinite(v) ? v : 0.6;
+})();
+/** the shade's hue (unit luminance): a blue-violet dusk sky away from the sun */
+const COOL_SHADE: RGB = [0.82, 0.95, 1.55];
+
+/** Pure: `c` moved toward `COOL_SHADE` by `k`, keeping its luminance. */
+export function coolShade(c: RGB, k: number): RGB {
+  if (k <= 0) return c;
+  const y = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  const ty = 0.2126 * COOL_SHADE[0] + 0.7152 * COOL_SHADE[1] + 0.0722 * COOL_SHADE[2];
+  return [0, 1, 2].map((i) => c[i] + ((COOL_SHADE[i] as number) * (y / ty) - c[i]) * k) as RGB;
+}
+
+/**
  * How much of an aurora a moon of this phase leaves (reference book §1: a bright moon washes an aurora out). A
  * crescent (phase up to 0.2 from new) leaves all of it; a full moon (0.5) half.
  */
@@ -203,7 +227,14 @@ export function lightValues(
     keyDir: toThree(hour.key.dir),
     keyColor: hour.key.color,
     keyStrength: hour.key.strength * KEY_SCALE,
-    ambSky: add3(mix3(ambA.ambientSky, ambB.ambientSky, skyWeight), AURORA_AMBIENT, hour.aurora),
+    ambSky: add3(
+      coolShade(
+        mix3(ambA.ambientSky, ambB.ambientSky, skyWeight),
+        W1_ON ? W1_COOL * Math.min(1, hour.grade + hour.sunsetLook + hour.sunrise) : 0,
+      ),
+      AURORA_AMBIENT,
+      hour.aurora,
+    ),
     ambGround: mix3(ambA.ambientGround, ambB.ambientGround, skyWeight),
     fogColor: scale3(hour.fogColor, FOG_COLOUR_SCALE),
     fogDensity: hour.fogAmount * FOG_SCALE * (1 + (NIGHT_HAZE - 1) * sstep(-6, -18, hour.world.sunEl)),
