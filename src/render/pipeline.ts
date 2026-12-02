@@ -140,9 +140,19 @@ export async function createPipeline(
   upscale: Upscale = { up: false, sharp: 0.5 },
   aaModes: readonly AaMode[] = ['off'],
 ): Promise<Pipeline> {
+  // s44 (audit item 2): the scanned surfaces need more than WebGPU's default 16 textures per shader: ask for what the
+  // adapter offers (this laptop's Intel 48; desktop GPUs more), never more than it has (the request would fail)
+  const requiredLimits: Record<string, number> = {};
+  const gpu = (navigator as { gpu?: { requestAdapter(): Promise<{ limits: Record<string, number> } | null> } }).gpu;
+  if (!forceWebGL && gpu) {
+    const adapter = await gpu.requestAdapter().catch(() => null);
+    for (const k of ['maxSampledTexturesPerShaderStage', 'maxSamplersPerShaderStage'])
+      if (adapter && typeof adapter.limits[k] === 'number') requiredLimits[k] = adapter.limits[k] as number;
+  }
   const renderer = new WebGPURenderer({
     antialias: false,
     forceWebGL,
+    requiredLimits,
     // `?gpu`: the GPU's own time per frame, for the cost table (plan M2 Task 7); off for visitors.
     trackTimestamp: gpuTimer,
     // Opaque: every pixel is drawn, and the compositor need not blend the page under it.

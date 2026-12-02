@@ -47,6 +47,7 @@ import { EYE_ONLY_LAYER } from './meadow';
 import type { WorldPart } from './part';
 import { type FreshWater, seaWetNode, tideBands } from './rock';
 import type { Sky } from './sky';
+import { mixSurface, surfaceAt, surfaces, toViewNormal, W2, W2K } from './surface';
 
 const dequant = (q: number, lo: number, hi: number) => lo + (q * (hi - lo)) / 65535;
 
@@ -170,7 +171,14 @@ const TINT = { rock: [0.86, 0.87, 0.92], grass: [1, 1, 1], sand: [1.06, 1.02, 0.
  * that ground's brightness detail (prep_ground.py) and tint, faded out with distance. Rock on a face reads its detail
  * sideways (projected along the face's main horizontal direction), so a cliff shows strata, not stretched streaks.
  */
-function groundDetail(tex: Texture, macroTex: Texture, wxy: Node<'vec2'>, z: Node<'float'>): Node<'vec3'> {
+function groundDetail(
+  tex: Texture,
+  macroTex: Texture,
+  wxy: Node<'vec2'>,
+  z: Node<'float'>,
+  /** s44 (`?w2=1`): how much of the painted close-up detail stays under the scanned surfaces (1: all, as before) */
+  keep = 1,
+): Node<'vec3'> {
   for (const t of [macroTex]) {
     t.wrapS = RepeatWrapping;
     t.wrapT = RepeatWrapping;
@@ -222,7 +230,7 @@ function groundDetail(tex: Texture, macroTex: Texture, wxy: Node<'vec2'>, z: Nod
     .add(1);
   const macroFade = smoothstep(MACRO_FAR, MACRO_FAR * 0.4, cameraPosition.sub(positionWorld).length());
   const macro = mix(vec3(1), grassHue.mul(shade), macroFade);
-  return near.mul(macro) as Node<'vec3'>;
+  return (keep >= 1 ? near.mul(macro) : mix(vec3(1), near, keep).mul(macro)) as Node<'vec3'>;
 }
 
 /** Sunset's eye (coast x, y) for its dry meadow ring, and the ring's strength (s33 16e D). */
@@ -343,7 +351,9 @@ export function ringGeometry(q: Uint16Array, r: RingMeta, base: GridMeta): Buffe
 
 /** Dusk's turf toward the violet (s41): its share (0 none). `?dkt=`. */
 const DUSK_TURF = (() => {
-  const v = Number.parseFloat(typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('dkt') ?? ''));
+  const v = Number.parseFloat(
+    typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('dkt') ?? ''),
+  );
   return Number.isFinite(v) ? v : 0.6;
 })();
 
@@ -355,7 +365,10 @@ export function createTerrain(
   sky: Sky,
   cut?: { x: number; y: number; rx: number; ry: number },
   fresh?: FreshWater,
-  light?: Pick<LightUniforms, 'keyDir' | 'keyColor' | 'keyStrength' | 'moonStrength' | 'baked' | 'dawnRose' | 'sunrise' | 'duskLook'>,
+  light?: Pick<
+    LightUniforms,
+    'keyDir' | 'keyColor' | 'keyStrength' | 'moonStrength' | 'baked' | 'dawnRose' | 'sunrise' | 'duskLook'
+  >,
   /** the base grid already built (in slices, `baseGeometrySteps`); otherwise it is built here at once */
   baseGeo?: BufferGeometry,
   /** the ground's close-up detail (prep_ground.py: R rock, G grass, B sand); none: the colour map alone */
@@ -407,7 +420,11 @@ export function createTerrain(
     .rgb.mul(variation)
     .mul(ribs)
     .mul(tideBands(z, normalWorld.y, seaWetNode(wxy, fresh)))
-    .mul(groundTex ? groundDetail(groundTex.detail, groundTex.macro, wxy, z) : vec3(1));
+    .mul(
+      groundTex
+        ? groundDetail(groundTex.detail, groundTex.macro, wxy, z, W2 && surfaces() !== null ? W2K.keep : 1)
+        : vec3(1),
+    );
   // Under the moon the eye sees little colour (reference book §1, the Purkinje shift; plan M6 Task 4): in the moon's
   // hours the turf greys toward a cool blue, keeping a third of its own green (Midnight's hills read as daylight turf).
   const moonlit = light ? smoothstep(0.0, 4.0, light.moonStrength) : float(0);
@@ -493,6 +510,39 @@ export function createTerrain(
   // a crescent behind the turf lights no glow through it (Midnight's hills glowed daylight green, plan M6 Task 4)
   material.emissiveNode = sheen.add(backlit.mul(float(1).sub(moonlit)));
   material.roughnessNode = mix(float(0.92), mix(float(0.62), float(0.22), film), wet);
+  // s44, audit item 2 (`?w2=1`): scanned ground by kind (sea rock, turf, sand with a shingle band at the tide line,
+  // soil): real grain, stones and blades in the light, the colour map's art colour kept on average
+  const sf = W2 ? surfaces() : null;
+  if (sf) {
+    const [gRock, gGrass, gSand, gSoil] = groundWeightsNode(
+      normalWorld.y as Node<'float'>,
+      z,
+      float(0) as Node<'float'>,
+    );
+    const shingle = smoothstep(0.15, 0.45, z)
+      .mul(smoothstep(1.6, 1.0, z))
+      .mul(gSand);
+    const sandS = mixSurface(surfaceAt(sf.sand, 1.7), surfaceAt(sf.shingle, 1.3), shingle);
+    const rockS = surfaceAt(sf.rock, 3.0);
+    const turfS = surfaceAt(sf.turf, 2.2);
+    const soilS = surfaceAt(sf.soil, 2.0);
+    const tot = gRock.add(gGrass).add(gSand).add(gSoil).max(1e-3);
+    const wR = gRock.div(tot);
+    const wG = gGrass.div(tot);
+    const wS = gSand.div(tot);
+    const wD = gSoil.div(tot);
+    const albedo = rockS.albedo.mul(wR).add(turfS.albedo.mul(wG)).add(sandS.albedo.mul(wS)).add(soilS.albedo.mul(wD));
+    const nrm = normalize(
+      rockS.normal.mul(wR).add(turfS.normal.mul(wG)).add(sandS.normal.mul(wS)).add(soilS.normal.mul(wD)),
+    );
+    const rgh = rockS.rough.mul(wR).add(turfS.rough.mul(wG)).add(sandS.rough.mul(wS)).add(soilS.rough.mul(wD));
+    const occ = rockS.ao.mul(wR).add(turfS.ao.mul(wG)).add(sandS.ao.mul(wS)).add(soilS.ao.mul(wD));
+    // wet sand stays smooth and dark where the film lies; elsewhere the scan's roughness
+    material.colorNode = (material.colorNode as Node<'vec3'>).mul(albedo);
+    material.normalNode = toViewNormal(mix(nrm, normalWorld as unknown as Node<'vec3'>, wet.mul(0.7)) as Node<'vec3'>);
+    material.roughnessNode = mix(rgh, material.roughnessNode as Node<'float'>, wet);
+    material.aoNode = occ;
+  }
   // No baked sky share on the ground (s30, R225): it barely read in any of the 90 views and cost the phone a tier's worth of
   // reads on every ground pixel at every hour. The plants keep theirs (one read gives both).
   material.metalnessNode = float(0);

@@ -111,6 +111,7 @@ import { createSkylight, openRoof, roofAbove, SKYLIGHT } from '../world/skylight
 import { createSpotGlints } from '../world/spotGlints';
 import { createStacks, decodeStacks, stacksMetaFor } from '../world/stacks';
 import { STIR_SPACING, stir, waterHit } from '../world/stir';
+import { loadSurfaces, W2 } from '../world/surface';
 import { baseGeometrySteps, createTerrain } from '../world/terrain';
 import { scatterTussocks } from '../world/tussocks';
 import { createVines, vineLeaves } from '../world/vines';
@@ -372,6 +373,8 @@ async function loadBase(
   const patchParts = [];
   for (const p of patches)
     patchParts.push(await runSliced(baseGeometrySteps(p.q, p.meta, meta.heights), SLICE_MS, yieldTask));
+  // s44, audit item 2 (`?w2=1`): the scanned surfaces arrive before the materials that read them are built
+  if (W2) await loadSurfaces('/world/surfaces/').catch((e) => console.warn('surfaces', e));
   const terrain = createTerrain(
     heights,
     new Uint16Array(ringBuf),

@@ -3,6 +3,7 @@ import {
   atan,
   attribute,
   cameraPosition,
+  dot,
   Fn,
   float,
   If,
@@ -44,6 +45,7 @@ import type { WorldPart } from './part';
 import type { PassageData } from './passage';
 import { tideBands } from './rock';
 import type { Sky } from './sky';
+import { mixSurface, surfaceAt, surfaces, W2 } from './surface';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -598,8 +600,25 @@ export function createCave(
     });
     return out;
   });
-  const grain = CAVE_NEW ? ((grainFn(gp) as unknown as F).mul(mix(float(1), float(0.92), isFloor)) as F) : float(1);
+  // s44, audit item 2 (`?w2=1`): scanned sea rock on the walls and wet shingle on the floor in place of the noise grain:
+  // its colour as a ratio, its pits' occlusion, and its relief lit from the mouth (the shell is lit by hand, so the
+  // scan's normal turns the mouth's light by how much more or less it faces it than the shell)
+  const sf = W2 ? surfaces() : null;
+  let scanned: V3 | null = null;
+  if (sf) {
+    const s = mixSurface(surfaceAt(sf.rock, 1.8), surfaceAt(sf.shingle, 1.1), isFloor as F);
+    const relief = float(1)
+      .add(dot(s.normal, toMouth).sub(dot(normalWorld, toMouth)).mul(1.2))
+      .clamp(0.5, 1.6);
+    scanned = s.albedo.mul(relief).mul(s.ao) as V3;
+  }
+  const grain = scanned
+    ? float(1)
+    : CAVE_NEW
+      ? ((grainFn(gp) as unknown as F).mul(mix(float(1), float(0.92), isFloor)) as F)
+      : float(1);
   const banded = rockLit
+    .mul(scanned ?? vec3(1))
     .mul(grain)
     .mul(columns)
     .mul(tideBands(wz, normalWorld.y.abs(), float(1).sub(isFloor)))

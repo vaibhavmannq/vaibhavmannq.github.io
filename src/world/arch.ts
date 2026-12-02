@@ -29,6 +29,7 @@ import { STOP_IDS } from '../journey/types';
 import { ARCH_SEEN_FROM, ARCH_SEEN_ON } from './headland';
 import type { WorldPart } from './part';
 import { type FreshWater, seaWetNode, tideBands } from './rock';
+import { mixSurface, surfaceAt, surfaces, toViewNormal, W2 } from './surface';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
@@ -446,6 +447,17 @@ export function createRockMaterial(
   }
   material.roughnessNode = float(0.9).sub(sheen.mul(0.9 - WET_SHEEN.rough));
   material.metalnessNode = float(0);
+  // s44, audit item 2 (`?w2=1`): scanned sea rock and moss over the columns: real grain, pits and lichen in the light
+  const sf = W2 ? surfaces() : null;
+  if (sf) {
+    const s = mixSurface(surfaceAt(sf.rock, 2.6), surfaceAt(sf.moss, 2.2), moss);
+    material.colorNode = (material.colorNode as V3).mul(s.albedo);
+    material.normalNode = toViewNormal(s.normal);
+    material.roughnessNode = mix(material.roughnessNode as F, s.rough, 0.6)
+      .sub(sheen.mul(0.3))
+      .max(0.05);
+    material.aoNode = ao ? ao.mul(s.ao) : s.ao;
+  }
   return material;
 }
 
