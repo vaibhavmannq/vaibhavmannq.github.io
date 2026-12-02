@@ -57,8 +57,8 @@ export const FAR_FROM = 22;
 /** Sunset's flowers' stalks × this, heads unchanged (s33: tried 1.7 with true-size heads; read as pink mushrooms; 1 keeps the approved look, scatter's flowerScale sizes them). */
 export const SUNSET_TALL = 1;
 
-/** The backlit grass glow (0.25 before s33; 0.45 matches the render's gold tips). */
-const GRASS_GLOW = 0.45;
+/** The backlit grass glow (0.25 before s33; 0.45 matched the render's gold tips; 1.1 with the tips-only power, s44). */
+const GRASS_GLOW = 1.1;
 
 /**
  * The cove's ground cover (plan M3 Task 1): tall tufts, a short meadow and three flowers, one instanced draw per
@@ -80,7 +80,29 @@ interface Shape {
   heads?: number[];
 }
 
-function blade(s: Shape, r: () => number, x: number, z: number, h: number, w: number, lean: number, segs: number) {
+/** s44 L2 (looks plan): `?gf=1` tall grass blades with a midrib (the edges marked through `part`, below a head's 0.3, so
+ * backlit edges glow and the middle stays darker, as real grass against a low sun) and one more joint. */
+export const GF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('gf') === '1';
+/** `part` on a ribbed blade's edge (a head starts at 0.3) */
+export const RIB_EDGE = 0.2;
+/** `?gfk=rim,mid`: the extra backlit glow at a ribbed blade's edge, and its middle's brightness against its edges */
+const GFK = (() => {
+  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('gfk') ?? '');
+  const v = q.split(',').map((x) => (x === '' ? Number.NaN : Number(x)));
+  return [Number.isFinite(v[0]) ? (v[0] as number) : 1.2, Number.isFinite(v[1]) ? (v[1] as number) : 0.8] as const;
+})();
+
+function blade(
+  s: Shape,
+  r: () => number,
+  x: number,
+  z: number,
+  h: number,
+  w: number,
+  lean: number,
+  segs: number,
+  rib = false,
+) {
   const a = r() * 2 * Math.PI;
   const lx = Math.cos(a) * lean;
   const lz = Math.sin(a) * lean;
@@ -95,11 +117,48 @@ function blade(s: Shape, r: () => number, x: number, z: number, h: number, w: nu
     rows.push([x + lx * curve * h, f * h * (1 - 0.15 * curve), z + lz * curve * h, w * (1 - f * 0.85)]);
   }
   const tip: [number, number, number] = [x + lx * h, h * 0.85, z + lz * h];
-  const v = (p: [number, number, number], b: number) => {
+  const v = (p: [number, number, number], b: number, e = 0) => {
     s.pos.push(...p);
     s.bend.push(b);
-    s.part.push(0);
+    s.part.push(e);
   };
+  if (rib) {
+    const E = RIB_EDGE;
+    for (let k = 0; k < rows.length; k++) {
+      const [px, py, pz, pw] = rows[k] as [number, number, number, number];
+      const b0 = k / (segs + 1);
+      const L: [number, number, number] = [px - cx * pw, py, pz - cz * pw];
+      const M: [number, number, number] = [px, py, pz];
+      const R: [number, number, number] = [px + cx * pw, py, pz + cz * pw];
+      if (k + 1 < rows.length) {
+        const [qx, qy, qz, qw] = rows[k + 1] as [number, number, number, number];
+        const b1 = (k + 1) / (segs + 1);
+        const L2: [number, number, number] = [qx - cx * qw, qy, qz - cz * qw];
+        const M2: [number, number, number] = [qx, qy, qz];
+        const R2: [number, number, number] = [qx + cx * qw, qy, qz + cz * qw];
+        v(L, b0, E);
+        v(M, b0);
+        v(M2, b1);
+        v(L, b0, E);
+        v(M2, b1);
+        v(L2, b1, E);
+        v(M, b0);
+        v(R, b0, E);
+        v(R2, b1, E);
+        v(M, b0);
+        v(R2, b1, E);
+        v(M2, b1);
+      } else {
+        v(L, b0, E);
+        v(M, b0);
+        v(tip, 1, E * 0.5);
+        v(M, b0);
+        v(R, b0, E);
+        v(tip, 1, E * 0.5);
+      }
+    }
+    return;
+  }
   for (let k = 0; k < rows.length; k++) {
     const [px, py, pz, pw] = rows[k] as [number, number, number, number];
     const b0 = k / (segs + 1);
@@ -131,7 +190,7 @@ export function tallTuft(): Shape {
   for (let i = 0; i < 9; i++) {
     const rr = 0.09 * Math.sqrt(r());
     const a = r() * 2 * Math.PI;
-    blade(s, r, Math.cos(a) * rr, Math.sin(a) * rr, 0.5 + 0.5 * r(), 0.011, 0.18 + 0.25 * r(), 1);
+    blade(s, r, Math.cos(a) * rr, Math.sin(a) * rr, 0.5 + 0.5 * r(), 0.011, 0.18 + 0.25 * r(), GF ? 2 : 1, GF);
   }
   return s;
 }
@@ -544,7 +603,7 @@ const GM = (() => {
   const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('gm') ?? '');
   const v = q.split(',').map((x) => (x === '' ? Number.NaN : Number(x)));
   const f = (i: number, d: number) => (Number.isFinite(v[i]) ? (v[i] as number) : d);
-  return [f(0, 0.6), f(1, 1.1), f(2, 0.3), f(3, 2.5), f(4, 0.7)] as const;
+  return [f(0, 0.6), f(1, GRASS_GLOW), f(2, 0.3), f(3, 2.5), f(4, 0.7)] as const;
 })();
 export function createMeadow(plants: Plants, light: LightUniforms): Meadow {
   const amp = uniform(swayAmplitude(0));
@@ -670,11 +729,20 @@ export function createMeadow(plants: Plants, light: LightUniforms): Meadow {
   // heather (plan M6 Task 2; research/m6-midnight-references.md): dark woody stems, the flowering upper half mauve;
   // the moon's light and the grade turn it grey-violet
   const heather = mix(vec3(0.022, 0.02, 0.018), vec3(0.3, 0.15, 0.3), smoothstep(0.35, 0.85, bend));
-  const albedo = mix(mix(grass, flower, step(1.5, kind)), heather, step(4.5, kind).mul(float(1).sub(isRed))).mul(vary);
+  const albedo0 = mix(mix(grass, flower, step(1.5, kind)), heather, step(4.5, kind).mul(float(1).sub(isRed))).mul(vary);
   // light through the blades when the sun is behind them (reference book §8: bright yellow-green edges backlit,
   // duller front-lit); the tips glow most, a flower head a little
   const toSun = saturate(dot(normalize(positionWorld.sub(cameraPosition)), light.keyDir));
+  // L2 (`?gf=1`): a ribbed blade's edges (part 0..RIB_EDGE, grass only) glow more backlit; its middle a little darker
+  const rib = GF
+    ? smoothstep(0.0, RIB_EDGE, part)
+        .mul(float(1).sub(step(0.3, part)))
+        .mul(float(1).sub(step(1.5, kind)))
+    : float(0);
+  const tallRib = GF ? float(1).sub(step(0.1, kind)) : float(0);
+  const albedo = albedo0.mul(mix(float(1), mix(float(GFK[1]), float(1), rib), tallRib));
   const through = pow(toSun, 3.0)
+    .mul(rib.mul(GFK[0]).add(1))
     .mul(GM[3] === 1 ? bend : pow(bend, GM[3]))
     .mul(float(1).sub(float(GM[4]).mul(fract(rnd.mul(13.7)))))
     .mul(band.mul(0.25).add(1))
