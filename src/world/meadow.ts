@@ -510,6 +510,15 @@ const SSG = (() => {
   const v = q.split(',').map((x) => (x === '' ? Number.NaN : Number(x)));
   return [Number.isFinite(v[0]) ? (v[0] as number) : 1, Number.isFinite(v[1]) ? (v[1] as number) : 1];
 })();
+/** s44 (D72 s45, Golden/Sunset grass; compared at full size, old beside new): `?gm=green,glow,glowHue,tipPow,spread`: share of tall grass that stays green (by plant),
+ * the backlit glow (GRASS_GLOW), the glow's hue from gold (0) to yellow-green (1), the glow's power along the blade (1:
+ * linear in bend; higher keeps it to the tips), its spread plant to plant (0: all alike). `?gm=0,0.45,0,1,0` is the look before. */
+const GM = (() => {
+  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('gm') ?? '');
+  const v = q.split(',').map((x) => (x === '' ? Number.NaN : Number(x)));
+  const f = (i: number, d: number) => (Number.isFinite(v[i]) ? (v[i] as number) : d);
+  return [f(0, 0.6), f(1, 1.1), f(2, 0.3), f(3, 2.5), f(4, 0.7)] as const;
+})();
 export function createMeadow(plants: Plants, light: LightUniforms): Meadow {
   const amp = uniform(swayAmplitude(0));
   /** Sunset's gust (Task 16e): its strength 0..1 and its front, metres along the wind (three.js x, z) */
@@ -597,7 +606,14 @@ export function createMeadow(plants: Plants, light: LightUniforms): Meadow {
   // weight (`?ssl=0` off); `?ssg=bases,cool` while tuning.
   const ssk = light.sunsetLook;
   const bendS = mix(bend, bend.mul(bend), ssk.mul(SSG[0]));
-  const tall = mix(vec3(0.035, 0.04, 0.015), vec3(0.3, 0.28, 0.09), bendS);
+  const straw = mix(vec3(0.035, 0.04, 0.015), vec3(0.3, 0.28, 0.09), bendS);
+  // some plants still green, their tips only touched with straw (the reference meadows: green under gold, not all straw)
+  const greenBlade = mix(
+    vec3(0.018, 0.045, 0.012),
+    mix(vec3(0.12, 0.22, 0.045), vec3(0.3, 0.28, 0.09), bendS.mul(bendS)),
+    bendS,
+  );
+  const tall = mix(straw, greenBlade, float(GM[0]).mul(fract(rnd.mul(7.31)).mul(0.6).add(0.4)));
   const short = mix(vec3(0.03, 0.05, 0.016), vec3(0.14, 0.2, 0.055), bend);
   const stem = mix(vec3(0.03, 0.05, 0.02), vec3(0.08, 0.14, 0.04), bend);
   // poppies (M8.5 #4, owner: "fill the empty meadow with red flowers"): kind 6, a true red, not the thrift's pink
@@ -632,7 +648,8 @@ export function createMeadow(plants: Plants, light: LightUniforms): Meadow {
   // duller front-lit); the tips glow most, a flower head a little
   const toSun = saturate(dot(normalize(positionWorld.sub(cameraPosition)), light.keyDir));
   const through = pow(toSun, 3.0)
-    .mul(bend)
+    .mul(GM[3] === 1 ? bend : pow(bend, GM[3]))
+    .mul(float(1).sub(float(GM[4]).mul(fract(rnd.mul(13.7)))))
     .mul(band.mul(0.25).add(1))
     .mul(mix(float(1), float(0.4), bright.min(1)));
   // a poppy's petals are thin and glow red against a low sun (M8.5 #4; owner's meadow photo: rim-lit, not dull)
@@ -640,9 +657,9 @@ export function createMeadow(plants: Plants, light: LightUniforms): Meadow {
   // s33 (16c; s25 photo 4, the Sunset render): backlit tips glow gold, not olive, and brighter
   const glow = light.keyColor
     .mul(light.keyStrength)
-    .mul(vec3(0.8, 0.6, 0.18))
+    .mul(mix(vec3(0.8, 0.6, 0.18), vec3(0.62, 0.72, 0.16), GM[2]))
     .mul(through)
-    .mul(GRASS_GLOW)
+    .mul(GM[1])
     .add(
       light.keyColor
         .mul(light.keyStrength)
