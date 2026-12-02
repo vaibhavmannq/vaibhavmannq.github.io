@@ -95,3 +95,23 @@ ship and stop (see DECISIONS D72).
 2. Grass and flowers at Golden and Sunset only (meadow.ts): judged against `.superpowers/refs/meadow-and-flowers/`
    (the backlit field `adam-pluchrat-…`, the poppy field `anna-prokudina-…`). Three key-stop shots while iterating.
 3. Then stop: s46 is the one weakest frame the owner names, s47 speed + push + done.
+
+## Day 2, later (2026-12-02): D73–D75, live at /coast/, looks plan L1–L3
+
+- D73: switch review closed (w2 + live shadows default, w1 dropped, rays off, Sunrise cards at Sunset only `?cst=0`).
+- D74: the world is no longer the portfolio (moonlit stays); purpose: a short shareable experience, the portfolio's lead
+  project. A four-stop version was built (`?stops=4`), ridden by the owner ("odd, long, out of place") and removed.
+- Live: https://vaibhavmannq.github.io/coast/ (repo `vaibhavmannq/coast`, built site only, noindex). Asset paths go
+  through Vite's base (`src/shared/base.ts`). Redeploy steps in memory `coast-live-deploy`. Known: on some cold loads
+  the land shows 10–30 s late (S1 owns it).
+- Grass `?gm=` new default ("new is better").
+- D75: plan `docs/superpowers/plans/2026-12-02-looks-then-speed.md`: L1–L13 looks (two review rounds each), then S1–S4.
+- Built for the owner's first review batch (all default OFF until the owner says yes):
+  - L1 flowers `?fl=1` (thrift 0.7× on taller stalks, cupped poppies, petals backlit `?flh= ?flg=`).
+  - L2 grass form `?gf=1` (midrib blades: edges glow backlit, middle darker `?gfk=`).
+  - L3 trees `?tr=1` (leaf-edge glow under Golden's sun too).
+- Review URLs (:4181): old `/?stop=sunset`, new `/?stop=sunset&fl=1&gf=1&tr=1` (also golden, dusk, midnight).
+
+### Next (exact)
+1. Owner reviews L1–L3 (round 1). Kept → make default (drop the flag check), dropped → remove the code.
+2. L4 shore and surf, L5 sand and pebbles, L6 lantern paper; then review batch 2.
