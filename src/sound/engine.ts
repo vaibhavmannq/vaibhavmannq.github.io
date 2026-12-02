@@ -1,6 +1,7 @@
 import { HOURS } from '../journey/hours';
 import { SHOTS } from '../journey/shots';
 import { STOP_IDS, type StopId, toThree, type Vec3 } from '../journey/types';
+import { WORLD } from '../shared/base';
 import { fallsPan, type Levels, LOOPS, type LoopId, mix } from './mixer';
 
 /**
@@ -49,7 +50,7 @@ export interface Sound {
 
 const stopEye = (id: StopId): Vec3 => toThree([SHOTS[id].cam[0], SHOTS[id].cam[1], SHOTS[id].eyeZ]);
 
-export function createSound(base = '/world/sound/'): Sound {
+export function createSound(base = `${WORLD}sound/`): Sound {
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
   let pan: StereoPannerNode | null = null;

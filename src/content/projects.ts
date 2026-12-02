@@ -1,3 +1,4 @@
+import { BASE } from '../shared/base';
 /**
  * Projects, as data (spec §5.7). Adding a project is one new entry here: the list on the Projects
  * page, its dialog and its deep link (#/projects/<slug>) all come from this file.
@@ -62,18 +63,18 @@ export const projects: readonly Project[] = [
     // Measured 2026-09-26, plan 1 Task 7 (docs/superpowers/specs/2026-09-13-moonlit-portfolio-design.md S39).
     metric: { value: '31.6 → 58 fps', label: 'the sea at 80% sharpness on an Intel UHD laptop' },
     cover: {
-      src: '/projects/moonlit-cover.jpg',
+      src: `${BASE}projects/moonlit-cover.jpg`,
       alt: 'The full moon on wet black sand, rendered by the site',
       caption: 'Frame from the live shader · full moon',
     },
     extras: {
       clip: {
-        src: '/projects/moonlit-voyage.mp4',
-        poster: '/projects/moonlit-voyage-poster.jpg',
+        src: `${BASE}projects/moonlit-voyage.mp4`,
+        poster: `${BASE}projects/moonlit-voyage-poster.jpg`,
         label: 'Sea to shore · six seconds of the live scene',
       },
       compare: {
-        src: '/projects/moonlit-tiers.jpg',
+        src: `${BASE}projects/moonlit-tiers.jpg`,
         alt: 'The same full-moon moment at the lowest tier and at tier 3, side by side: the left is softer, with no glow',
         before: 'Tier 0 · 40% sharpness, no glow',
         after: 'Tier 3 · 80% sharpness, with glow',
@@ -100,21 +101,21 @@ export const projects: readonly Project[] = [
     metric: { value: '800 sent → 800 saved', label: 'server killed 15 times mid-write, none lost or doubled' },
     // Captured 2026-11-08 from the real app (the eventide repo's build) with invented demo data: no real names or money.
     cover: {
-      src: '/projects/eventide-cover.jpg',
-      narrow: '/projects/eventide-card.jpg',
+      src: `${BASE}projects/eventide-cover.jpg`,
+      narrow: `${BASE}projects/eventide-card.jpg`,
       alt: 'Eventide on a laptop: the Goa trip group, “You’re owed ₹12,234.87” beside a half moon, the three payments that settle it, and the activity by day',
       caption: 'The app on a laptop · a trip’s balances (demo data)',
     },
-    thumb: { src: '/projects/eventide-card.jpg', focus: '98% 40%' },
+    thumb: { src: `${BASE}projects/eventide-card.jpg`, focus: '98% 40%' },
     extras: {
       screens: [
         {
-          src: '/projects/eventide-groups.jpg',
+          src: `${BASE}projects/eventide-groups.jpg`,
           alt: 'The groups screen on a phone: each group has a moon that fills as its debts are settled; Friday dinner is full and reads “Everyone’s even”',
           label: 'Each moon fills as a group settles',
         },
         {
-          src: '/projects/eventide-split.jpg',
+          src: `${BASE}projects/eventide-split.jpg`,
           alt: 'Adding an expense on a phone: ₹3,860.50 split by percentage, 40, 20, 20 and 20, with each share worked out to the paisa',
           label: 'Split equally, exactly, by percent or by shares',
         },

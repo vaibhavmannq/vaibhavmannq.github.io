@@ -22,3 +22,4 @@ desktop.ini
 # Claude Code: per-machine files (project settings.json is shared)
 .claude/worktrees/
 .claude/settings.local.json
+dist-coast/

@@ -1,11 +1,12 @@
 import type { FrameState } from '../journey/timeline';
 import type { Stop } from '../journey/types';
+import { WORLD } from '../shared/base';
 
 /**
  * The HTML over the world: the place label, the stills (M0 shows each place as its render while the camera rests),
  * and the veil used by jumps and by reduced motion's cross-fades.
  */
-export function createStage(stops: readonly Stop[], base = '/world/') {
+export function createStage(stops: readonly Stop[], base = WORLD) {
   const place = document.getElementById('place') as HTMLElement;
   const stills = document.getElementById('stills') as HTMLElement;
   const veil = document.getElementById('veil') as HTMLElement;

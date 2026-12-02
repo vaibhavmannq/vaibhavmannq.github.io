@@ -9,6 +9,7 @@ import {
 } from 'three/webgpu';
 import type { FrameState } from '../journey/timeline';
 import { STOP_IDS } from '../journey/types';
+import { WORLD } from '../shared/base';
 import type { SkyMode } from '../world/skyClouds';
 import type { Manifest, SkyAmbient } from './manifest';
 import type { SkyDecodeReply } from './skyDecode.worker';
@@ -157,7 +158,7 @@ function release(t: Texture): void {
 }
 
 export function createSkyStore(manifest: Manifest, fallback: Texture, options: SkyStoreOptions = {}): SkyStore {
-  const base = options.base ?? '/world/';
+  const base = options.base ?? WORLD;
   const loadTexture =
     options.loadTexture ??
     (typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' ? workerLoader() : canvasLoader());

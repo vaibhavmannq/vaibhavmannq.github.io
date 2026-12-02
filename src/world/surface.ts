@@ -29,6 +29,7 @@ import {
   type Texture,
   UnsignedByteType,
 } from 'three/webgpu';
+import { WORLD } from '../shared/base';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
@@ -88,7 +89,7 @@ export const surfaces = (): Surfaces | null => loaded;
  * Loads every set into two texture arrays (albedo; normal, roughness, occlusion): a material samples them through two
  * samplers whatever the number of sets (WebGPU allows 16 per stage; seven sets as separate textures took 14).
  */
-export async function loadSurfaces(base = '/world/surfaces/'): Promise<Surfaces> {
+export async function loadSurfaces(base = `${WORLD}surfaces/`): Promise<Surfaces> {
   const decode = async (url: string): Promise<ImageBitmap> => {
     const r = await fetch(url);
     if (!r.ok) throw new Error(`${url}: ${r.status}`);

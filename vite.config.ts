@@ -1,8 +1,8 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  // User site (vaibhavmannq.github.io) is served from the domain root
-  base: '/',
+  // The root by default; the live world (s44) is built with `BASE=/coast/` for vaibhavmannq.github.io/coast/
+  base: process.env.BASE ?? '/',
   build: {
     target: 'es2023',
     // Sourcemaps are for local debugging only — shipping them added 5.3 MB to every production

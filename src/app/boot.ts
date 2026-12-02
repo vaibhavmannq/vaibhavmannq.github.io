@@ -37,6 +37,7 @@ import { aaFor, aaModesFor, cutBetween } from '../render/aa';
 import { createPipeline, type Pipeline } from '../render/pipeline';
 import { createScroll, type ScrollController } from '../scroll/scroll';
 import { createTouchSnap, easeInOutSine } from '../scroll/touchSnap';
+import { WORLD } from '../shared/base';
 import { runSliced } from '../shared/slice';
 import { createSound } from '../sound/engine';
 import { mountSoundToggle } from '../sound/toggle';
@@ -335,7 +336,7 @@ async function loadBase(
       ? Promise.resolve(null)
       : (async () => {
           // the opening hour's pair before the first view, the other hours after it (Task 11e: −2.6 MB on a first visit)
-          const m = await loadBakedMaps('/world/', yieldTask, opening(), STOP_IDS);
+          const m = await loadBakedMaps(WORLD, yieldTask, opening(), STOP_IDS);
           const first = m.order[0];
           const layer = first ? await m.loadHour(first) : -1;
           // the first upload must carry every layer (the empty ones are lit everywhere), not only the one just filled
@@ -346,15 +347,15 @@ async function loadBase(
   const [heightsBuf, ringBuf, colour, dressingBuf, auroraData, groundTex] = await Promise.all([
     fetchBinary('base/heights.bin'),
     fetchBinary('base/ring.bin'),
-    new TextureLoader().loadAsync('/world/base/colour.webp'),
+    new TextureLoader().loadAsync(`${WORLD}base/colour.webp`),
     dressingMeta ? fetchBinary(dressingMeta.file) : null,
     auroraMeta ? fetchJson<AuroraData>(auroraMeta.file) : null,
     // the ground's close-up detail (Task 9): a failed download leaves the colour map alone, as before
     new URLSearchParams(location.search).get('ground') === 'off'
       ? undefined // `?ground=off`: the colour map alone, as before Task 9 (an A/B for the owner)
       : Promise.all([
-          new TextureLoader().loadAsync('/world/base/ground.jpg'),
-          new TextureLoader().loadAsync('/world/base/ground-macro.jpg'),
+          new TextureLoader().loadAsync(`${WORLD}base/ground.jpg`),
+          new TextureLoader().loadAsync(`${WORLD}base/ground-macro.jpg`),
         ]).then(
           ([detail, macro]) => ({ detail, macro }),
           () => undefined,
@@ -382,7 +383,7 @@ async function loadBase(
   for (const p of patches)
     patchParts.push(await runSliced(baseGeometrySteps(p.q, p.meta, meta.heights), SLICE_MS, yieldTask));
   // s44, audit item 2 (`?w2=1`): the scanned surfaces arrive before the materials that read them are built
-  if (W2) await loadSurfaces('/world/surfaces/').catch((e) => console.warn('surfaces', e));
+  if (W2) await loadSurfaces(`${WORLD}surfaces/`).catch((e) => console.warn('surfaces', e));
   const terrain = createTerrain(
     heights,
     new Uint16Array(ringBuf),
@@ -1100,7 +1101,7 @@ export async function boot(): Promise<App> {
     jumps.ready = (i) => Promise.all([skies.ready(i), setShown(app, STOP_IDS[i], 3000)]).then(() => undefined);
   const mode = skyMode(location.search);
   // s43b: the volumetric clouds (`?sky=vol`): their noise arrives before the sky is built (8.5 MB; no cards with them)
-  const volNoise = volCloudsOn() ? await loadVolNoise('/world/clouds/').catch(() => null) : null;
+  const volNoise = volCloudsOn() ? await loadVolNoise(`${WORLD}clouds/`).catch(() => null) : null;
   const sky = createSky(light, skies, blank, volNoise);
   // Distance fades into the sky's own horizon colour, not a separate fog colour (see sky.ts horizonAt).
   // First light's mist (plan M3 Task 3) is height fog in the same colour, folded into the one fog: no draw, and the
@@ -1128,9 +1129,9 @@ export async function boot(): Promise<App> {
     const cards = createCloudCards(light, atlas, (d, dark) => sky.colorAt(d, dark), cloudMap);
     app.addPart(cards, 'clouds');
     Promise.all([
-      fillCloudMap(atlas, '/world/sky/cards.png'),
-      fillCloudMap(cloudMap, '/world/sky/clouds.png'),
-      fetch('/world/sky/cards.json').then((r) => r.json() as Promise<CardMeta>),
+      fillCloudMap(atlas, `${WORLD}sky/cards.png`),
+      fillCloudMap(cloudMap, `${WORLD}sky/clouds.png`),
+      fetch(`${WORLD}sky/cards.json`).then((r) => r.json() as Promise<CardMeta>),
     ]).then(
       ([, , meta]) => cards.ready(meta),
       (e: unknown) => console.warn('cloud cards failed to load', e),
