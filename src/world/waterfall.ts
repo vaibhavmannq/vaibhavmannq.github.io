@@ -1,7 +1,9 @@
 import {
   attribute,
   cameraPosition,
+  Fn,
   float,
+  If,
   mix,
   normalize,
   positionGeometry,
@@ -14,6 +16,7 @@ import {
   uv,
   vec2,
   vec3,
+  vec4,
 } from 'three/tsl';
 import {
   BufferAttribute,
@@ -371,17 +374,32 @@ export function createWaterfall(f: FallsLayout, u: LightUniforms): WorldPart {
     color = color.mul(gain);
     sheetA = sheet.mul(mix(float(0.94), float(1.1), low));
   }
-  {
-    // L10 (s45, owner approved; Abiqua, Svartifoss at night): thick ropes brighter, the veils between them dimmer and
-    // thinner, so the sheet reads as layers of falling water with depth, not one even grey curtain
-    const rope = remap(streaks, 0.45, 0.9);
-    color = color.mul(mix(float(1), mix(float(0.62), float(1.35), rope), isSheet.mul(broken)));
-    sheetA = sheetA.mul(mix(float(1), mix(float(0.55), float(1.15), rope), isSheet));
-  }
-  material.colorNode = color;
-  // (no curtain under `?nf`: its noise is left out of the shader)
-  const parts = (sheetA.mul(isSheet) as F).add(foam.mul(isFoam)).add(puff.mul(isSpray));
-  material.opacityNode = (f.skirt ? parts.add(skirt.mul(isSkirt)) : parts).clamp(0, 1);
+  // S2 (s45): each pixel works out only its own kind's noise. A pixel is one kind (sheet, foam, spray or skirt; the
+  // kind is a vertex attribute, the same across a triangle), but every pixel ran all of their noise, ~14 octaves, on
+  // layers of transparent spray: the falls were 7-9 ms of the laptop's Night frame. Same look.
+  const shaded = Fn(() => {
+    const rgb = vec3(color).toVar();
+    const a = float(0).toVar();
+    If(isSheet.greaterThan(0.5), () => {
+      // L10 (s45, owner approved; Abiqua, Svartifoss at night): thick ropes brighter, the veils between them dimmer
+      // and thinner, so the sheet reads as layers of falling water with depth, not one even grey curtain
+      const rope = remap(streaks, 0.45, 0.9);
+      rgb.assign(rgb.mul(mix(float(1), mix(float(0.62), float(1.35), rope), broken)));
+      a.assign(sheetA.mul(mix(float(0.55), float(1.15), rope)));
+    })
+      .ElseIf(isFoam.greaterThan(0.5), () => {
+        a.assign(foam);
+      })
+      .ElseIf(isSpray.greaterThan(0.5), () => {
+        a.assign(puff);
+      })
+      .Else(() => {
+        // (no curtain under `?nf`: its noise is left out of the shader)
+        if (f.skirt) a.assign(skirt);
+      });
+    return vec4(rgb, a.clamp(0, 1));
+  })();
+  material.colorNode = shaded;
 
   const geometry = fallsGeometry(f);
   const mesh = new Mesh(geometry, material);
