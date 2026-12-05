@@ -81,6 +81,12 @@ it read as violet shards, not one bank; `?sunbank=1` brings it back). Blue hour:
 bad"; round 2 kept ("bottom is better"): Sunrise's wider, flatter cards in Blue hour's own colours (`?bc=0` before).
 Carry: Blue hour's bands are smooth inside (no detail); a fix needs new card textures. `?sky=vol` stays opt-in (8.5 MB,
 over Golden's 5 MB budget; a late upgrade after first view belongs to S1 if wanted).
+L8 mist and distance, 2026-12-05: closed with no change (Claude's call, shown to the owner). Tried: the distance fog
+denser near the sea and thinner up the cliffs (air's scale height 60–90 m, up to 2x at the sea): no visible change at
+any stop (the far land at these hours reads as silhouettes on the sky; the fog is too thin to layer them); a faint sea
+mist at Golden, Sunset, Dusk, Blue hour, Before dawn: at Blue hour a glowing line at the stacks' feet (the 2 m layer
+seen from 500 m), at Dusk the shore washed flat (the "flat ghost" the owner rejected when Dusk's fog was halved).
+Code removed. Real layered distance would need a taller evening mist layer with its own top; carried, not planned.
 
 Reviews: the owner reviews **L1–L3** together, then **L4–L6**, then **L7–L9**, then **L10–L13**. After the last
 review the owner says "looks closed" and Phase 2 starts; nothing in the table is reopened after that.
