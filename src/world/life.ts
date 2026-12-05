@@ -88,21 +88,15 @@ function from(stop: StopId, da: number, d: number, el: number): [number, number,
   return [s.cam[0] + Math.sin(yaw) * d, s.cam[1] + Math.cos(yaw) * d, s.eyeZ + Math.tan(el * D2R) * d];
 }
 
-/** L11 (s45): `?lf=1` adds a nearer gull (read once, not per frame). */
-const LF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('lf') === '1';
-
 function gulls(stop: StopId, t: number, groundAt: HeightAt, out: Sprite[]) {
   const s = SHOTS[stop];
   const si = STOP_IDS.indexOf(stop);
-  const lf = LF;
-  for (let i = 0; i < (lf ? 4 : 3); i++) {
+  for (let i = 0; i < 3; i++) {
     const r = rngFor(100, si, i);
-    // L11 (`?lf=1`): a fourth gull circles nearer (45-60 m), so one reads as a bird, not a speck
-    const near = lf && i === 3;
     const [cx, cy, cz] = from(
       stop,
-      near ? 8 + (r() - 0.5) * 10 : -16 + 16 * i + (r() - 0.5) * 8,
-      near ? 45 + 15 * r() : 95 + 45 * r(),
+      -16 + 16 * i + (r() - 0.5) * 8,
+      95 + 45 * r(),
       Math.max(s.look[1], 0) + 5 + 6 * r(),
     );
     const rad = 15 + 13 * r();

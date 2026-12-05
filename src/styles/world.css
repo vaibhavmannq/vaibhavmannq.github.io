@@ -465,119 +465,9 @@ html.is-scene-ready .poster {
   transform: translate3d(-100px, -100px, 0);
 }
 
-/* The lantern room (plan world-to-100 Task 6): the canvas shows from the start, the poster and hairline step aside (the
-   lantern's glow is the progress); the hint waits a moment, then leaves once the lantern is lit. */
-.room-hint {
-  position: fixed;
-  left: 50%;
-  bottom: 14vh;
-  transform: translateX(-50%);
-  margin: 0;
-  font-size: 0.95rem;
-  letter-spacing: 0.04em;
-  color: rgb(255 240 220 / 0.78);
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity 700ms ease;
-}
-
-html.is-room .room-hint {
-  visibility: visible;
-  opacity: 1;
-  transition-delay: 900ms;
-}
-
-html.is-room-lit .room-hint {
-  opacity: 0;
-  transition-delay: 0ms;
-}
-
-/* The flame's breath as a layer over the canvas (s29 Task 7b): only transform and opacity move, so the compositor keeps
-   it breathing while the world's build holds the main thread (the canvas itself waits for the next frame). boot.ts
-   places it on the paper each room frame; it is shown once lit and leaves with the room. */
-.room-glow {
-  position: fixed;
-  left: 0;
-  top: 0;
-  width: 100px;
-  height: 100px;
-  pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-  mix-blend-mode: screen;
-  will-change: transform;
-  transition: opacity 400ms ease;
-}
-
-.room-glow > div {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgb(255 176 96 / 0.24) 0%, rgb(255 140 64 / 0.1) 38%, rgb(255 120 50 / 0) 70%);
-  animation:
-    room-breath 2.9s ease-in-out infinite alternate,
-    room-shiver 0.37s steps(2) infinite;
-}
-
-@keyframes room-breath {
-  from {
-    transform: scale(0.94);
-  }
-  to {
-    transform: scale(1.06);
-  }
-}
-
-@keyframes room-shiver {
-  from {
-    opacity: 0.9;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-html.is-room-lit .room-glow {
-  visibility: visible;
-  opacity: 1;
-}
-
-html.is-room-out .room-glow {
-  opacity: 0;
-  transition-duration: 300ms;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .room-glow > div {
-    animation: none;
-  }
-}
-
-html.is-room .world {
-  opacity: 1;
-  transition: none;
-}
-
-html.is-room .poster,
-html.is-room .hairline {
-  visibility: hidden;
-}
-
-html.is-room-out .world {
-  opacity: 0;
-  transition: none;
-}
-
-/* the journey's own labels wait until the night begins */
-html.is-room .place,
-html.is-room .rail,
-html.is-room .ride {
-  visibility: hidden;
-}
-
-/* ── L13 (s45): the loading screen, three versions behind ?ld= (src/loading/screen.ts). HTML and CSS only: the GPU
-   is left to the world compiling underneath. --p (0..1) is the share loaded; html.is-ld-out plays the exit. ── */
+/* ── L13 (s45, owner picked c of three): the loading screen (src/loading/screen.ts; `?ld=off` skips it). HTML and CSS
+   only: the GPU is left to the world compiling underneath. --p (0..1) is the share loaded; html.is-ld-out plays the
+   exit. ── */
 .loader {
   display: none;
 }
@@ -599,6 +489,12 @@ html[data-ld] .loader {
 html.is-stills .loader,
 html.is-ld-gone .loader {
   display: none;
+}
+
+/* the script has arrived: from here its own cap (45 s) decides, not the CSS give-up (s45: slow loads lost the screen at
+   30 s and showed the world half-built) */
+html.is-ld-live .loader {
+  animation: none;
 }
 
 @keyframes ld-giveup {
@@ -684,258 +580,16 @@ html[data-ld] .world {
   color: rgb(255 236 214 / 0.72);
 }
 
-/* ── a · lantern: dusk violet, a paper lantern whose light is the progress; at the end it rises away and the dark
-   lifts off the world ── */
-html[data-ld="lantern"] .loader {
-  background:
-    radial-gradient(120% 60% at 50% 105%, rgb(120 62 52 / 0.55), transparent 60%),
-    linear-gradient(180deg, #0b0912 0%, #17111f 55%, #2a1824 100%);
-  transition: opacity 1500ms cubic-bezier(0.4, 0, 0.2, 1) 700ms;
-}
-
-html[data-ld="lantern"] .ld-lantern,
-html[data-ld="lantern"] .ld-halo,
-html[data-ld="lantern"] .ld-title,
-html[data-ld="lantern"] .ld-note {
+/* the opening view itself (captured from the live world), dark and out of focus, coming into focus as it loads; at
+   the end it crosses into the live world, the same picture moving */
+html[data-ld] .ld-still,
+html[data-ld] .ld-title,
+html[data-ld] .ld-note,
+html[data-ld] .ld-bar {
   display: block;
 }
 
-html[data-ld="lantern"] .loader {
-  --lw: clamp(104px, 10vw, 150px);
-}
-
-html[data-ld="lantern"] .ld-lantern {
-  position: absolute;
-  left: 50%;
-  top: 24%;
-  width: var(--lw);
-  transform: translate(-50%, 0);
-  overflow: visible;
-  transition:
-    transform 2600ms cubic-bezier(0.5, 0, 0.25, 1),
-    opacity 1200ms ease 1400ms;
-  animation: ld-sway 5.5s ease-in-out infinite alternate;
-}
-
-@keyframes ld-sway {
-  from {
-    rotate: -1.2deg;
-  }
-  to {
-    rotate: 1.2deg;
-  }
-}
-
-.ld-body-lit {
-  opacity: calc(0.08 + 0.92 * var(--p));
-  transition: opacity 900ms ease;
-}
-
-.ld-flame {
-  opacity: calc(0.15 + 0.85 * var(--p));
-  transition: opacity 900ms ease;
-  animation: ld-flicker 0.31s steps(2) infinite;
-}
-
-@keyframes ld-flicker {
-  from {
-    filter: brightness(0.94);
-  }
-  to {
-    filter: brightness(1.04);
-  }
-}
-
-.ld-folds {
-  stroke: rgb(120 70 40 / calc(0.2 + 0.25 * var(--p)));
-  stroke-width: 0.6;
-}
-
-.ld-rim {
-  stroke: rgb(255 240 220 / calc(0.25 + 0.5 * var(--p)));
-  stroke-width: 0.9;
-}
-
-.ld-base {
-  fill: #1c1412;
-}
-
-html[data-ld="lantern"] .ld-halo {
-  position: absolute;
-  left: 50%;
-  top: calc(24% + var(--lw) * 0.62);
-  width: 90vmin;
-  height: 90vmin;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgb(255 190 110 / 0.5) 0%, rgb(255 150 70 / 0.16) 30%, rgb(255 120 50 / 0) 62%);
-  transform: translate(-50%, -50%) scale(calc(0.35 + 0.75 * var(--p)));
-  opacity: calc(0.1 + 0.9 * var(--p));
-  mix-blend-mode: screen;
-  transition:
-    transform 900ms ease,
-    opacity 900ms ease;
-}
-
-html[data-ld="lantern"] .ld-title {
-  top: calc(24% + var(--lw) * 1.2 + 5vh);
-  transition: opacity 600ms ease;
-}
-
-html[data-ld="lantern"] .ld-note {
-  bottom: 9vh;
-  transition: opacity 500ms ease;
-}
-
-html[data-ld="lantern"].is-ld-out .loader {
-  opacity: 0;
-}
-
-html[data-ld="lantern"].is-ld-out .ld-lantern {
-  transform: translate(-50%, -48vh) scale(0.55);
-  opacity: 0;
-}
-
-html[data-ld="lantern"].is-ld-out .ld-halo {
-  opacity: 0;
-  transition: opacity 1200ms ease;
-}
-
-html[data-ld="lantern"].is-ld-out .ld-title,
-html[data-ld="lantern"].is-ld-out .ld-note {
-  opacity: 0;
-}
-
-/* ── b · horizon: a dark sea and sky; a line of light at the world's own horizon grows from the middle and warms into
-   a dawn glow; the title comes in letter by letter; at the end it opens like an eyelid onto the world ── */
-html[data-ld="horizon"] .ld-half,
-html[data-ld="horizon"] .ld-line,
-html[data-ld="horizon"] .ld-title,
-html[data-ld="horizon"] .ld-note {
-  display: block;
-}
-
-html[data-ld="horizon"] .ld-half {
-  position: absolute;
-  left: 0;
-  right: 0;
-  overflow: hidden;
-  transition: transform 1700ms cubic-bezier(0.7, 0, 0.18, 1) 380ms;
-}
-
-html[data-ld="horizon"] .ld-top {
-  top: 0;
-  height: 55%;
-  background: linear-gradient(180deg, #07060c 0%, #0e0b16 70%, #1a1220 100%);
-}
-
-html[data-ld="horizon"] .ld-bottom {
-  top: 55%;
-  bottom: 0;
-  background: linear-gradient(180deg, #120d17 0%, #08070b 100%);
-}
-
-html[data-ld="horizon"] .ld-sun {
-  display: block;
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 90vw;
-  height: 46vh;
-  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
-  background: radial-gradient(
-    60% 100% at 50% 100%,
-    rgb(255 196 120 / 0.55) 0%,
-    rgb(236 120 80 / 0.2) 40%,
-    rgb(120 60 90 / 0) 75%
-  );
-  transform: translateX(-50%) scaleY(calc(0.25 + 0.75 * var(--p)));
-  transform-origin: 50% 100%;
-  opacity: calc(0.05 + 0.95 * var(--p));
-  transition:
-    transform 1100ms ease,
-    opacity 1100ms ease;
-}
-
-html[data-ld="horizon"] .ld-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 55%;
-  height: 1px;
-  margin-top: -0.5px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgb(255 232 196 / 0.95) 20%,
-    #fff6e6 50%,
-    rgb(255 232 196 / 0.95) 80%,
-    transparent
-  );
-  box-shadow: 0 0 12px rgb(255 200 140 / 0.6);
-  transform: scaleX(calc(0.04 + 0.96 * var(--p)));
-  transition:
-    transform 1100ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 700ms ease 900ms;
-}
-
-html[data-ld="horizon"] .ld-title {
-  bottom: calc(45% + 9vh);
-}
-
-html[data-ld="horizon"] .ld-name > span,
-html[data-ld="horizon"] .ld-eyebrow {
-  opacity: 0;
-  filter: blur(10px);
-  translate: 0 0.35em;
-  animation: ld-letter 1100ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  animation-delay: calc(300ms + var(--i, 0) * 45ms);
-}
-
-html[data-ld="horizon"] .ld-eyebrow {
-  animation-delay: 1400ms;
-}
-
-@keyframes ld-letter {
-  to {
-    opacity: 1;
-    filter: blur(0);
-    translate: 0 0;
-  }
-}
-
-html[data-ld="horizon"] .ld-note {
-  top: calc(55% + 5vh);
-  transition: opacity 400ms ease;
-}
-
-html[data-ld="horizon"].is-ld-out .ld-top {
-  transform: translateY(-101%);
-}
-
-html[data-ld="horizon"].is-ld-out .ld-bottom {
-  transform: translateY(101%);
-}
-
-html[data-ld="horizon"].is-ld-out .ld-line {
-  opacity: 0;
-}
-
-html[data-ld="horizon"].is-ld-out .ld-title,
-html[data-ld="horizon"].is-ld-out .ld-note {
-  opacity: 0;
-  transition: opacity 450ms ease;
-}
-
-/* ── c · still: the opening view itself (captured from the live world), dark and out of focus, coming into focus
-   as it loads; at the end it crosses into the live world, the same picture moving ── */
-html[data-ld="still"] .ld-still,
-html[data-ld="still"] .ld-title,
-html[data-ld="still"] .ld-note,
-html[data-ld="still"] .ld-bar {
-  display: block;
-}
-
-html[data-ld="still"] .ld-still {
+html[data-ld] .ld-still {
   position: absolute;
   inset: 0;
   background: #1a1220 url("/world/stills/golden-ld.webp") center / cover no-repeat;
@@ -949,24 +603,24 @@ html[data-ld="still"] .ld-still {
 }
 
 @media (max-aspect-ratio: 4 / 5) {
-  html[data-ld="still"] .ld-still {
+  html[data-ld] .ld-still {
     background-image: url("/world/stills/golden-ld-portrait.webp");
   }
 }
 
-html[data-ld="still"] .ld-title {
+html[data-ld] .ld-title {
   top: 36%;
   padding: 3rem 0;
   background: radial-gradient(50% 50% at 50% 50%, rgb(20 12 18 / 0.42), rgb(20 12 18 / 0));
   transition: opacity 600ms ease;
 }
 
-html[data-ld="still"] .ld-note {
+html[data-ld] .ld-note {
   bottom: calc(9vh + 1.2rem);
   transition: opacity 500ms ease;
 }
 
-html[data-ld="still"] .ld-bar {
+html[data-ld] .ld-bar {
   position: absolute;
   left: 50%;
   bottom: 9vh;
@@ -978,7 +632,7 @@ html[data-ld="still"] .ld-bar {
   transition: opacity 500ms ease;
 }
 
-html[data-ld="still"] .ld-bar::after {
+html[data-ld] .ld-bar::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -988,105 +642,47 @@ html[data-ld="still"] .ld-bar::after {
   transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* The hand-off to the live world (s45, owner: "100 to actual golden hour is really cheap and bad"; the plain cross-fade
-   is kept as `?ldx=fade`): the words leave first, letter by letter, rising into blur; then the sun flares (a warm glow
-   that blooms out from the sun and fades), and under its peak the still gives way to the live world, so the small
-   difference between the picture and the live frame is never seen as a jump. Opacity and transform only: the
-   compositor runs it even while the page is busy (a mask grown through a custom property stalled with the page). The
-   journey's labels come in last. */
-html[data-ld="still"] .ld-flare {
-  display: block;
-  position: absolute;
-  left: 37%;
-  top: 54%;
-  width: 90vmax;
-  height: 90vmax;
-  margin: -45vmax 0 0 -45vmax;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    rgb(255 248 228 / 1) 0%,
-    rgb(255 226 170 / 0.85) 14%,
-    rgb(255 190 120 / 0.42) 34%,
-    rgb(255 160 90 / 0) 62%
-  );
-  mix-blend-mode: screen;
+/* The hand-off to the live world (s45, owner: the cross-fade was "cheap", a sun flare then read as a "boom"): the
+   words leave first, letter by letter, rising into blur; then the picture dissolves slowly into the live world under
+   it. Opacity only, so the compositor runs it even while the page is busy; the screen leaves only once the world runs
+   calm (screen.ts), so the fade never lands in a freeze. The journey's labels come in last. */
+html[data-ld].is-ld-out .ld-still {
   opacity: 0;
-  transform: scale(0.12);
-  will-change: transform, opacity;
+  transition: opacity 1400ms cubic-bezier(0.45, 0, 0.25, 1) 500ms;
 }
 
-@media (max-aspect-ratio: 4 / 5) {
-  html[data-ld="still"] .ld-flare {
-    left: 40%;
-    top: 52%;
-  }
-}
-
-html[data-ld="still"]:not([data-ldx="fade"]).is-ld-out .ld-flare {
-  animation: ld-flare 2300ms cubic-bezier(0.3, 0, 0.2, 1) 450ms forwards;
-}
-
-@keyframes ld-flare {
-  0% {
-    opacity: 0;
-    transform: scale(0.12);
-  }
-  42% {
-    opacity: 0.92;
-    transform: scale(1.25);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(2.4);
-  }
-}
-
-html[data-ld="still"]:not([data-ldx="fade"]).is-ld-out .ld-still {
-  opacity: 0;
-  transition: opacity 650ms ease 1100ms;
-}
-
-html[data-ld="still"] .ld-name > span {
+html[data-ld] .ld-name > span {
   transition:
     opacity 700ms ease,
     filter 700ms ease,
     translate 900ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-html[data-ld="still"].is-ld-out .ld-name > span {
+html[data-ld].is-ld-out .ld-name > span {
   opacity: 0;
   filter: blur(8px);
   translate: 0 -0.5em;
   transition-delay: calc(var(--i, 0) * 22ms);
 }
 
-html[data-ld="still"].is-ld-out .ld-title {
+html[data-ld].is-ld-out .ld-title {
   background: none;
   transition: background 900ms ease 300ms;
 }
 
-html[data-ld="still"].is-ld-out .ld-eyebrow,
-html[data-ld="still"].is-ld-out .ld-note,
-html[data-ld="still"].is-ld-out .ld-bar {
+html[data-ld].is-ld-out .ld-eyebrow,
+html[data-ld].is-ld-out .ld-note,
+html[data-ld].is-ld-out .ld-bar {
   opacity: 0;
   transition: opacity 450ms ease;
 }
 
-html[data-ld="still"].is-ld-out .ld-eyebrow {
+html[data-ld].is-ld-out .ld-eyebrow {
   transition-delay: 150ms;
 }
 
-html[data-ld="still"]:not([data-ldx="fade"]).is-ld-out .stage {
-  transition-delay: 2600ms;
-}
-
-html[data-ld="still"][data-ldx="fade"].is-ld-out .ld-still {
-  opacity: 0;
-}
-
-html[data-ld="still"][data-ldx="fade"].is-ld-out .ld-title {
-  opacity: 0;
+html[data-ld].is-ld-out .stage {
+  transition-delay: 1700ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1095,13 +691,6 @@ html[data-ld="still"][data-ldx="fade"].is-ld-out .ld-title {
     animation: none;
     transition-duration: 300ms;
     transition-delay: 0ms;
-  }
-
-  html[data-ld="horizon"] .ld-name > span,
-  html[data-ld="horizon"] .ld-eyebrow {
-    opacity: 1;
-    filter: none;
-    translate: 0 0;
   }
 
   html[data-ld].is-ld-out .loader {

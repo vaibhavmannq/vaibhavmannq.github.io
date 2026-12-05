@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { LD_CAP_MS, LD_MIN_MS, loadingVersion, mayLeave, shownShare } from '../../src/loading/screen';
+import { LD_CAP_MS, LD_MIN_MS, loadingOn, mayLeave, shownShare } from '../../src/loading/screen';
 
 describe('loading screen (L13)', () => {
-  it('reads the version from ?ld=, null for anything else', () => {
-    expect(loadingVersion('?ld=lantern')).toBe('lantern');
-    expect(loadingVersion('?stop=golden&ld=horizon')).toBe('horizon');
-    expect(loadingVersion('?ld=still')).toBe('still');
-    expect(loadingVersion('?ld=room')).toBeNull();
-    expect(loadingVersion('')).toBeNull();
+  it('is on unless ?ld=off', () => {
+    expect(loadingOn('')).toBe(true);
+    expect(loadingOn('?stop=golden')).toBe(true);
+    expect(loadingOn('?stop=golden&ld=off')).toBe(false);
   });
 
   it('creeps on its own but never claims done before the world is whole', () => {

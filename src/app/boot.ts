@@ -21,16 +21,7 @@ import { loadThread, saveThread } from '../journey/thread';
 import { buildTrack, type FrameState, frameAt, nearestStop, type Track } from '../journey/timeline';
 import { STOP_IDS, type StopId, toThree, type Vec3 } from '../journey/types';
 import { createWalk } from '../journey/walk';
-import { createLoadingFlow, lightsLantern } from '../loading/flow';
-import { createLanternRoom, type LanternRoom, type RoomLook } from '../loading/lanternRoom';
-import {
-  installLoadingScreen,
-  LD_STALL_MS,
-  type LoadingScreen,
-  loadingVersion,
-  mayLeave,
-  settled,
-} from '../loading/screen';
+import { installLoadingScreen, LD_STALL_MS, type LoadingScreen, loadingOn, mayLeave, settled } from '../loading/screen';
 import { installHud } from '../overlay/hud';
 import { createJumps, snapStops, targetFromLocation } from '../overlay/links';
 import { installNightCursor } from '../overlay/nightCursor';
@@ -202,7 +193,7 @@ const html = document.documentElement;
 /** How long past stage A the first view may wait for the opening stop's parts (plan M8 Task 5), ms. */
 const REVEAL_WAIT_MS = 3000;
 /** The hairline under the name (owner-sites: Originkit "Hairline Loader"): 0..1 of the first view loaded. */
-/** The first view's load share, 0..1, as last shown (the lantern room's glow reads it). */
+/** The first view's load share, 0..1, as last shown. */
 let loadShare = 0;
 /** A visitor rests this long at a place before the next place's set is fetched. */
 const REST_BEFORE_FETCH_MS = 1500;
@@ -238,8 +229,6 @@ const yieldTask = () =>
   });
 /** A build sliced for the lantern room (shared/slice.ts) runs this long before the browser may draw (s29 Task 7b). */
 const SLICE_MS = 8;
-/** The lantern room never holds a first visit longer than this (spec §4.1: 5–15 s). */
-const ROOM_CAP_MS = 15000;
 /** L13 (s45): the loading screen when `?ld=` asks for one (src/loading/screen.ts); null for the old path. */
 let loadingScreen: LoadingScreen | null = null;
 const showProgress = (share: number) => {
@@ -896,107 +885,10 @@ export async function boot(): Promise<App> {
     }
   }
   if (!pipeline) html.classList.add('is-stills');
-  // The lantern room (plan world-to-100 Task 6): on a visitor's first visit on this device (remembered across days,
-  // R215: per tab, a visitor coming back tomorrow sat through it again), from the moment the GPU is ready. Test browsers
-  // skip it unless `?room=` asks for it (R213); `?room=a|b|c` always shows it; `?room=off` skips it.
-  const deviceStore = (() => {
-    try {
-      return window.localStorage;
-    } catch {
-      return null;
-    }
-  })();
-  const flow = createLoadingFlow({ storage: deviceStore, nowMs: () => performance.now(), capMs: ROOM_CAP_MS });
-  const roomParam = new URLSearchParams(location.search).get('room');
-  // L13 (s45): with a loading screen (`?ld=`) there is no lantern room; the screen holds every visit, not only the first
-  const ldVersion = pipeline ? loadingVersion(location.search) : null;
-  if (ldVersion) loadingScreen = installLoadingScreen(ldVersion);
-  let roomOn =
-    pipeline !== null &&
-    loadingScreen === null &&
-    roomParam !== 'off' &&
-    (roomParam !== null || (!flow.skip && navigator.webdriver !== true));
-  let room: LanternRoom | null = null;
-  let worldLooping = false;
-  let roomStep: (nowMs: number) => void = () => undefined;
-  /** Set once the journey's lantern exists: the room's lantern becomes the visitor's if they lit it. */
-  let claimFromRoom: () => void = () => undefined;
-  if (roomOn && pipeline) {
-    const look: RoomLook = roomParam === 'b' || roomParam === 'c' ? roomParam : 'a';
-    const r = createLanternRoom(pipeline.renderer, look, host.clientWidth / Math.max(1, host.clientHeight));
-    room = r;
-    html.classList.add('is-room');
-    new ResizeObserver(() => r.resize(host.clientWidth, host.clientHeight)).observe(host);
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const held = new URLSearchParams(location.search).has('roomhold');
-    const glowLayer = document.getElementById('room-glow');
-    const t0 = performance.now();
-    let lastMs = t0;
-    let glow = 0;
-    let releaseAt = -1;
-    const finish = () => {
-      roomOn = false;
-      flow.release();
-      if (flow.litByVisitor()) claimFromRoom();
-      r.dispose();
-      room = null;
-      if (!worldLooping) {
-        // the world is not drawing yet (a slow stage A at the cap): the poster and its hairline take over as before
-        html.classList.remove('is-room', 'is-room-lit');
-        return;
-      }
-      html.classList.add('is-room-out');
-      requestAnimationFrame(() => {
-        html.classList.remove('is-room', 'is-room-lit', 'is-room-out');
-        html.classList.add('is-scene-ready');
-      });
-    };
-    roomStep = (nowMs) => {
-      const dt = Math.min(0.1, Math.max(0, (nowMs - lastMs) / 1000));
-      lastMs = nowMs;
-      flow.progress(loadShare);
-      if (!held) flow.tick();
-      const st = flow.state();
-      html.classList.toggle('is-room-lit', !flow.hint());
-      // unlit, the paper fills faintly as the world loads; lit, the flame grows with it
-      const target = st === 'waiting' ? 0.14 * loadShare : 0.4 + 0.6 * loadShare;
-      glow += (target - glow) * (1 - Math.exp(-3 * dt));
-      // the flame catches at once when lit (s28, phone: easing up from dark, a tap looked like it did nothing)
-      if (st !== 'waiting') glow = Math.max(glow, 0.4);
-      if (st === 'ready' && releaseAt < 0) releaseAt = nowMs;
-      let lift = 0;
-      let dark = 0;
-      if (releaseAt >= 0) {
-        const e = (nowMs - releaseAt) / 1000;
-        lift = reduced ? 0 : Math.min(1, e / 1.5);
-        dark = Math.min(1, Math.max(0, (e - (reduced ? 0.2 : 0.9)) / 0.5));
-      }
-      r.update((nowMs - t0) / 1000, glow, lift, dark);
-      r.render();
-      if (glowLayer) {
-        const g = r.lanternOnScreen(host.clientWidth, host.clientHeight);
-        const scale = (g.r * 2.6) / 50;
-        glowLayer.style.transform = `translate3d(${(g.x - 50).toFixed(1)}px, ${(g.y - 50).toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
-      }
-      if (dark >= 1 && roomOn) finish();
-    };
-    // the room's shaders built before its first frame, off the frame (s29 Task 7b)
-    const startRoom = () => {
-      if (roomOn && !worldLooping) pipeline.renderer.setAnimationLoop(roomStep);
-    };
-    r.compile().then(startRoom, startRoom);
-    const lightUp = (event: Event) => {
-      if (!roomOn) return;
-      if (event instanceof KeyboardEvent && !lightsLantern(event.key)) return;
-      if (event.target instanceof Element && event.target.closest('a, button')) return;
-      if (event instanceof KeyboardEvent) event.preventDefault();
-      flow.light();
-      // the hint answers the touch at once, even while loading holds back the next frame
-      html.classList.toggle('is-room-lit', !flow.hint());
-    };
-    window.addEventListener('pointerdown', lightUp);
-    window.addEventListener('keydown', lightUp);
-  }
+  // L13 (s45): the loading screen (index.html, src/loading/screen.ts) holds every visit until the opening stop is whole
+  // and the world runs calm; `?ld=off` skips it. With no GPU path the stills show and the screen steps aside at once.
+  if (pipeline && loadingOn(location.search)) loadingScreen = installLoadingScreen();
+  else delete html.dataset.ld;
   // A phone may drop the GPU when the browser goes to the background (plan M8 Task 10; threejs-r186-notes §4): three
   // then stops drawing and the visitor would keep a frozen frame. The stills take over, as on a device with no GPU path
   // (WebGPU's device lost and WebGL2's context lost both arrive here).
@@ -1211,9 +1103,6 @@ export async function boot(): Promise<App> {
     saveThread(store, thread);
     duskLanterns.setMine(true);
     projectLanterns.setCount(projects.length, true);
-  };
-  claimFromRoom = () => {
-    if (!thread.claimed) claimLantern();
   };
   if (thread.claimed) {
     lantern.claim();
@@ -1561,8 +1450,6 @@ export async function boot(): Promise<App> {
     const first = frame(performance.now(), 1 / 60);
     for (const part of parts) part.update(first);
     await active.warmUp();
-    // the warm-up drew the world to the screen: the room draws over it in the same task, so that frame never shows
-    if (room) roomStep(performance.now());
     // The first view waits for what the opening stop shows (plan M8 Task 5): the poster stays up while the ground, the
     // sea and that stop's packs join, so a first visit no longer sees the lantern over a bare plane and then the land
     // snap in. Capped, so a slow connection still gets the world; the hairline under the name shows the progress.
@@ -1628,11 +1515,6 @@ export async function boot(): Promise<App> {
     const loop = createLoop((nowMs, dtS) => {
       const f = frame(nowMs, dtS);
       updateSets(f.state);
-      // the lantern room is up: it draws, the world keeps loading behind it
-      if (room) {
-        roomStep(nowMs);
-        return;
-      }
       for (const part of parts) part.update(f);
       sound.eye(f.pose.position, f.pose.yaw);
       sound.gust(gustAt(f.timeS, GUST_TIMES).amp * lifeWeight(f.state, SUNSET_INDEX));
@@ -1692,7 +1574,6 @@ export async function boot(): Promise<App> {
       for (const fn of app.onFrame) fn(f.state, nowMs, dtS * 1000);
     });
     loop.start(active.renderer);
-    worldLooping = true;
 
     // Stage B: the world base (ground and sea), compiled off-screen before it joins the scene (spec §12).
     const opening = (): StopId =>
@@ -1707,11 +1588,6 @@ export async function boot(): Promise<App> {
     const watchReveal = () => {
       const share = joinedShare(new Set(app.joined.keys()), wanted);
       showProgress(0.3 + 0.7 * share);
-      // with the lantern room up, the room reveals the world (it waits up to its own cap, 15 s)
-      if (roomOn) {
-        requestAnimationFrame(watchReveal);
-        return;
-      }
       // the loading screen waits for the whole opening stop (capped), then for the world to run calm, then plays its
       // exit over the world
       if (loadingScreen) {

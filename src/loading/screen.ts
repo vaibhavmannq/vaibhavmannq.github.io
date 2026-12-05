@@ -1,28 +1,23 @@
 /**
- * The loading screen (plan looks-then-speed L13; owner s44: "update the loading screen too - it's really bad"). Plain
- * HTML and CSS over the canvas, so it costs the GPU nothing while the world compiles behind it, and it is on screen
- * from the first paint (index.html), before any script runs. It stays until the opening stop is whole (every part it
- * shows has joined), then leaves with its own exit and the world is already there underneath: no half-built land.
- * Versions, `?ld=`: lantern (a paper lantern whose light is the progress, rising away at the end), horizon (a line of
- * light that grows into a dawn glow, then opens like an eyelid), still (the opening view itself, coming into focus,
- * crossing into the live world). Without `?ld=` the old path runs (poster, hairline, the lantern room).
+ * The loading screen (plan looks-then-speed L13; owner s44: "update the loading screen too - it's really bad"; s45 the
+ * owner picked the still of three versions). Plain HTML and CSS over the canvas, so it costs the GPU nothing while the
+ * world compiles behind it, and it is on screen from the first paint (index.html), before any script runs: the opening
+ * view itself, dark and out of focus, coming into focus as the world loads. It stays until the opening stop is whole
+ * and the world runs calm, then the title lifts away and the picture dissolves into the live world under it.
+ * `?ld=off` skips it (the old path: the blurred poster).
  */
-export type LoadingVersion = 'lantern' | 'horizon' | 'still';
 
-const VERSIONS: readonly LoadingVersion[] = ['lantern', 'horizon', 'still'];
-
-/** Pure: the version a page address asks for, or null for the old path. */
-export function loadingVersion(search: string): LoadingVersion | null {
-  const v = new URLSearchParams(search).get('ld');
-  return VERSIONS.find((x) => x === v) ?? null;
+/** Pure: whether a page address keeps the screen (everything but `?ld=off`). */
+export function loadingOn(search: string): boolean {
+  return new URLSearchParams(search).get('ld') !== 'off';
 }
 
 /** Never shown for less than this from the page's start, so a cached visit still gets a beat, not a flash. */
 export const LD_MIN_MS = 1800;
 /** Never held longer than this from the page's start: only a safety net (s45: a slowed load had no land at 20 s). */
 export const LD_CAP_MS = 45000;
-/** Each version's exit, in ms (matches world.css). */
-export const LD_EXIT_MS: Record<LoadingVersion, number> = { lantern: 2600, horizon: 2100, still: 2900 };
+/** The exit, in ms (matches world.css: the picture's 1.4 s dissolve after 0.5 s). */
+export const LD_EXIT_MS = 2000;
 /** At 100 the screen holds this long before it leaves (s45: a jump from the creep's 94 straight into the exit read as cheap). */
 export const LD_HOLD_MS = 650;
 
@@ -56,17 +51,17 @@ export function mayLeave(elapsedMs: number, real: number): boolean {
 }
 
 export interface LoadingScreen {
-  readonly version: LoadingVersion;
   /** The real share loaded, 0..1. */
   progress(real: number): void;
   /** Plays the exit; resolves once the screen is gone. */
   leave(): Promise<void>;
 }
 
-export function installLoadingScreen(version: LoadingVersion): LoadingScreen | null {
+export function installLoadingScreen(): LoadingScreen | null {
   const el = document.getElementById('loader');
   if (!el) return null;
   const html = document.documentElement;
+  html.classList.add('is-ld-live');
   let real = 0;
   let lastSet = -1;
   let gone = false;
@@ -84,7 +79,6 @@ export function installLoadingScreen(version: LoadingVersion): LoadingScreen | n
   const timer = window.setInterval(paint, 120);
   paint();
   return {
-    version,
     progress(share) {
       real = Math.max(real, share);
     },
@@ -94,8 +88,6 @@ export function installLoadingScreen(version: LoadingVersion): LoadingScreen | n
       window.clearInterval(timer);
       gone = true;
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      // `?ldx=fade` (s45 A/B): the plain cross-fade of the first round, 1.5 s
-      const fade = html.dataset.ldx === 'fade';
       return new Promise((resolve) => {
         window.setTimeout(
           () => {
@@ -106,7 +98,7 @@ export function installLoadingScreen(version: LoadingVersion): LoadingScreen | n
                 html.classList.add('is-ld-gone');
                 resolve();
               },
-              reduced ? 700 : fade ? 1500 : LD_EXIT_MS[version],
+              reduced ? 700 : LD_EXIT_MS,
             );
           },
           reduced ? 0 : LD_HOLD_MS,
