@@ -97,6 +97,9 @@ Batch 4, 2026-12-05 (s45), built and sent, waiting for the owner: L13 three load
 (HTML/CSS, held until the opening stop is whole); L10 `?wf=1` falls with rope contrast (cave relief tried twice,
 dropped); L11 `?lf=1` a nearer gull (gusts at Golden/Sunrise tried, dropped: invisible); L12 Midnight -> Before dawn's
 ~1.5 s black start fixed (default); moor stretches and the moon blob on Blue hour -> Night carried. Detail: s45 log.
+Batch 4 review, 2026-12-05: L13 c kept (round 2: the flare removed, a slow dissolve; the only screen, `?ld=off` the
+old path; the lantern room deleted); L10 `wf` kept, on by default; L11 gull dropped ("looks fake"), gusts dropped
+earlier. All of L1-L13 reviewed: waiting for the owner's "looks closed" to start Phase 2 (S1 cold load first).
 
 Reviews: the owner reviews **L1–L3** together, then **L4–L6**, then **L7–L9**, then **L10–L13**. After the last
 review the owner says "looks closed" and Phase 2 starts; nothing in the table is reopened after that.
