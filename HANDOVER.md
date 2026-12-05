@@ -4,8 +4,8 @@ Read this file first, then `docs/handover/DECISIONS.md`, then the newest file in
 That is the whole ritual: three files, ten minutes, and you know exactly what to do. Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-12-05, session s44 day 3 (see `docs/handover/sessions/2026-12-01-s44-volumetric-clouds.md`,
-"Day 3" and its "Next (exact)"). **The plan now is D75: `docs/superpowers/plans/2026-12-02-looks-then-speed.md`**
+Last updated: 2026-12-05, session s45 (see `docs/handover/sessions/2026-12-05-s45-batch4.md` and its "Next (exact)":
+batch 4 (L10–L13) built and sent to the owner; waiting for his L13 pick and keep/drop on `?wf=1`, `?lf=1`). **The plan now is D75: `docs/superpowers/plans/2026-12-02-looks-then-speed.md`**
 (looks L1–L13, two review rounds each, then speed S1–S4 and ship). L1–L9 closed (L8, L9 with no change); batch 4
 (L10–L13) next. The world is not the portfolio (D74); it is live at /coast/ (2 Dec build). Older plans
 (`plans/2026-11-29-phase3-finish.md`, `plans/2026-12-02-world-audit.md`, `plans/2026-12-01-looks-100.md`) are

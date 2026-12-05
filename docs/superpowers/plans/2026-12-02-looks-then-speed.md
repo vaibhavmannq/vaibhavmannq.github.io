@@ -93,6 +93,11 @@ hills only. Midnight's "plastic" green slope behind the tree is the ridge's own 
 mountain is the deliberately soft massif of s38 (peaks.ts, owner night-sky refs), so neither is reached by a far-terrain
 shader. Carried: Midnight's mid slope needs its own surface (heath clumps, rock) as geometry or texture work.
 
+Batch 4, 2026-12-05 (s45), built and sent, waiting for the owner: L13 three loading screens `?ld=lantern|horizon|still`
+(HTML/CSS, held until the opening stop is whole); L10 `?wf=1` falls with rope contrast (cave relief tried twice,
+dropped); L11 `?lf=1` a nearer gull (gusts at Golden/Sunrise tried, dropped: invisible); L12 Midnight -> Before dawn's
+~1.5 s black start fixed (default); moor stretches and the moon blob on Blue hour -> Night carried. Detail: s45 log.
+
 Reviews: the owner reviews **L1–L3** together, then **L4–L6**, then **L7–L9**, then **L10–L13**. After the last
 review the owner says "looks closed" and Phase 2 starts; nothing in the table is reopened after that.
 
