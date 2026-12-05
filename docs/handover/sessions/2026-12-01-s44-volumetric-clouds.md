@@ -115,3 +115,26 @@ ship and stop (see DECISIONS D72).
 ### Next (exact)
 1. Owner reviews L1–L3 (round 1). Kept → make default (drop the flag check), dropped → remove the code.
 2. L4 shore and surf, L5 sand and pebbles, L6 lantern paper; then review batch 2.
+
+## Day 3 (2026-12-05): L1–L9 closed, 9 of 13 looks done
+
+Results (detail in the plan's "Review log"):
+- L1–L3 kept, default (`?fl=0 ?gf=0 ?tr=0` old). Cost: tall tuft 27 → 90 triangles, thrift 129, buttercup 83
+  (tests' budgets raised); fps not measured, S2's first suspect (cheapest cut: L2's extra joint, 54).
+- L4 shore (swash line every ~11 s + Worley lace, sized from the depth's screen slope), L5 wet pebbles (800, mixed
+  sizes, the rock's wet sheen), L6 lantern paper: kept, default (`?sh=0 ?sd=0 ?lp=0`).
+- L7 clouds: Golden's sun bank off (`?sunbank=1` back); Blue hour round 2 kept: Sunrise's wide flat cards in Blue
+  hour's own colours (`?bc=0` old). Sunrise style at Golden/Blue hour tried again: Golden fine, Blue hour "bad".
+  `?sky=vol` stays opt-in (8.5 MB; a late swap-in after first view would be S1's, owner not asked yet).
+- L8 mist and L9 far land: closed with no change (nothing visibly better; code removed; carries logged).
+- New tool: `.superpowers/w100/s44/motionshots.mjs <out> <stop> <frames> <gapMs> <x,y,w,h> "label=query"`.
+- Owner asked about Blender renders (also on a friend's RTX 5060 PC): advised no; the friend's PC is for S2/S4
+  (a recorded ride of the live world at 1440p/4K).
+- Process note: TaskStop ends the shell, not vite; check the port and stop the node process too.
+- Not pushed: every commit since 3c0d26e on `world` (ask first). /coast/ still the 2 Dec build.
+
+### Next (exact)
+1. Batch 4: L10 falls and cave (`?wf=`), L11 life and wind (`?lf=`), L12 rides (all 8 flights, motionshots),
+   L13 loading screen (2–3 runnable versions, owner picks). Owner reviews on the phone: send stacked old/new JPGs
+   with SendUserFile (owner checks through Remote Control).
+2. Then "looks closed" → S1–S4.
