@@ -22,7 +22,9 @@ export const LD_MIN_MS = 1800;
 /** Never held longer than this from the page's start: only a safety net (s45: a slowed load had no land at 20 s). */
 export const LD_CAP_MS = 45000;
 /** Each version's exit, in ms (matches world.css). */
-export const LD_EXIT_MS: Record<LoadingVersion, number> = { lantern: 2600, horizon: 2100, still: 1500 };
+export const LD_EXIT_MS: Record<LoadingVersion, number> = { lantern: 2600, horizon: 2100, still: 2900 };
+/** At 100 the screen holds this long before it leaves (s45: a jump from the creep's 94 straight into the exit read as cheap). */
+export const LD_HOLD_MS = 650;
 
 /**
  * Pure: the share to show at `elapsedMs` when `real` (0..1) is loaded. The opening stop's parts compile side by side and
@@ -33,6 +35,19 @@ export function shownShare(elapsedMs: number, real: number): number {
   const creep = 0.9 * (1 - Math.exp(-elapsedMs / 5000));
   if (real >= 1) return 1;
   return Math.min(0.97, Math.max(creep, real));
+}
+
+/** Frames this long (ms) count as a stall: the world is still settling. */
+export const LD_STALL_MS = 200;
+/** Once whole, the world must run this long without a stall before the screen leaves (s45: a 2.6-3 s freeze came
+ * ~1 s after the last part joined, right inside the hand-off). */
+export const LD_CALM_MS = 1200;
+/** ...but the screen never waits for calm longer than this after the world is whole. */
+export const LD_CALM_CAP_MS = 8000;
+
+/** Pure: whether the world has settled: no stall for LD_CALM_MS, or LD_CALM_CAP_MS since it was whole. */
+export function settled(nowMs: number, lastStallMs: number, wholeAtMs: number): boolean {
+  return nowMs - lastStallMs >= LD_CALM_MS || nowMs - wholeAtMs >= LD_CALM_CAP_MS;
 }
 
 /** Pure: whether the screen may leave now. */
@@ -79,15 +94,22 @@ export function installLoadingScreen(version: LoadingVersion): LoadingScreen | n
       window.clearInterval(timer);
       gone = true;
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      html.classList.add('is-ld-out');
+      // `?ldx=fade` (s45 A/B): the plain cross-fade of the first round, 1.5 s
+      const fade = html.dataset.ldx === 'fade';
       return new Promise((resolve) => {
         window.setTimeout(
           () => {
-            el.hidden = true;
-            html.classList.add('is-ld-gone');
-            resolve();
+            html.classList.add('is-ld-out');
+            window.setTimeout(
+              () => {
+                el.hidden = true;
+                html.classList.add('is-ld-gone');
+                resolve();
+              },
+              reduced ? 700 : fade ? 1500 : LD_EXIT_MS[version],
+            );
           },
-          reduced ? 700 : LD_EXIT_MS[version],
+          reduced ? 0 : LD_HOLD_MS,
         );
       });
     },

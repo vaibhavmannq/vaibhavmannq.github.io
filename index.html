@@ -18,6 +18,7 @@
       (function () {
         var ld = new URLSearchParams(location.search).get('ld');
         if (ld === 'lantern' || ld === 'horizon' || ld === 'still') document.documentElement.dataset.ld = ld;
+        if (new URLSearchParams(location.search).get('ldx') === 'fade') document.documentElement.dataset.ldx = 'fade';
       })();
     </script>
   </head>
@@ -53,6 +54,7 @@
     <!-- L13 (s45): the loading screen, HTML and CSS only (no GPU); shown when <html data-ld> is set; src/loading/screen.ts -->
     <div class="loader" id="loader" aria-hidden="true">
       <div class="ld-still"></div>
+      <div class="ld-flare"></div>
       <div class="ld-half ld-top"><div class="ld-sun"></div></div>
       <div class="ld-half ld-bottom"></div>
       <div class="ld-line"></div>
@@ -82,8 +84,8 @@
         <rect class="ld-base" x="22" y="102" width="56" height="5" rx="1.5" />
       </svg>
       <div class="ld-title">
-        <p class="ld-eyebrow">nine hours of light</p>
-        <h2 class="ld-name" id="ld-name">One Night on the Coast</h2>
+        <p class="ld-eyebrow">from golden hour to sunrise</p>
+        <h2 class="ld-name" id="ld-name">Where the Light Goes</h2>
       </div>
       <p class="ld-note"><span class="ld-note-text">lighting the coast</span> <span class="ld-pct" data-ld-pct>0</span></p>
       <span class="ld-bar"></span>
@@ -93,6 +95,15 @@
       (function () {
         var h = document.getElementById('ld-name');
         if (!h || !document.documentElement.dataset.ld) return;
+        // s45 (owner: change both lines): the words, `?ldt=1|2|3` to compare; 1 is the default
+        var words = {
+          1: ['from golden hour to sunrise', 'Where the Light Goes'],
+          2: ['one coast, one night', 'The Long Light'],
+          3: ['a walk by the sea', 'Until Morning'],
+        }[new URLSearchParams(location.search).get('ldt') || '1'] || ['from golden hour to sunrise', 'Where the Light Goes'];
+        var eb = document.querySelector('.ld-eyebrow');
+        if (eb) eb.textContent = words[0];
+        h.textContent = words[1];
         var t = h.textContent;
         h.setAttribute('aria-label', t);
         h.textContent = '';

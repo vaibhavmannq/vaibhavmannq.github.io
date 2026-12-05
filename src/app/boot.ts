@@ -23,7 +23,14 @@ import { STOP_IDS, type StopId, toThree, type Vec3 } from '../journey/types';
 import { createWalk } from '../journey/walk';
 import { createLoadingFlow, lightsLantern } from '../loading/flow';
 import { createLanternRoom, type LanternRoom, type RoomLook } from '../loading/lanternRoom';
-import { installLoadingScreen, type LoadingScreen, loadingVersion, mayLeave } from '../loading/screen';
+import {
+  installLoadingScreen,
+  LD_STALL_MS,
+  type LoadingScreen,
+  loadingVersion,
+  mayLeave,
+  settled,
+} from '../loading/screen';
 import { installHud } from '../overlay/hud';
 import { createJumps, snapStops, targetFromLocation } from '../overlay/links';
 import { installNightCursor } from '../overlay/nightCursor';
@@ -1010,6 +1017,9 @@ export async function boot(): Promise<App> {
   });
   const named = new Map<string, WorldPart>();
   let tier: Tier = params.tier ?? bootTier(caps);
+  /** The tier the visit started at: the loading screen hands it back (s45: behind it the governor read the load's stalls
+   *  as a weak device and halved the canvas). */
+  const startTier: Tier = tier;
   /** set when the tier changes; the next frame throws away the temporal history */
   let tierChanged = false;
   let lastPose: Pose | null = null;
@@ -1691,6 +1701,9 @@ export async function boot(): Promise<App> {
       .then(() => governor.reset(app.tier, performance.now()))
       .catch((error: unknown) => console.warn('world base failed to load', error))
       .finally(() => app.setsRegistered());
+    let lastWatch = performance.now();
+    let lastStall = lastWatch;
+    let wholeAt = -1;
     const watchReveal = () => {
       const share = joinedShare(new Set(app.joined.keys()), wanted);
       showProgress(0.3 + 0.7 * share);
@@ -1699,11 +1712,25 @@ export async function boot(): Promise<App> {
         requestAnimationFrame(watchReveal);
         return;
       }
-      // the loading screen waits for the whole opening stop (capped at 20 s), then plays its exit over the world
+      // the loading screen waits for the whole opening stop (capped), then for the world to run calm, then plays its
+      // exit over the world
       if (loadingScreen) {
-        if (mayLeave(performance.now(), share)) {
-          html.classList.add('is-scene-ready');
-          void loadingScreen.leave();
+        const now = performance.now();
+        if (now - lastWatch > LD_STALL_MS) lastStall = now;
+        lastWatch = now;
+        if (share >= 1 && wholeAt < 0) wholeAt = now;
+        const calm = wholeAt >= 0 && settled(now, lastStall, wholeAt);
+        if (mayLeave(now, share) && (calm || share < 1)) {
+          // the work that waits for the first view (the other hours' light maps) starts once the screen has gone, so
+          // its uploads do not stall the hand-off (s45: a 2.6 s freeze as the exit began)
+          void loadingScreen.leave().then(() => {
+            html.classList.add('is-scene-ready');
+            // the load's stalls say nothing about the device: start judging it now, from the tier the visit began at
+            if (params.tier === undefined) {
+              if (app.tier < startTier) applyTier(startTier);
+              governor.reset(app.tier, performance.now());
+            }
+          });
         } else requestAnimationFrame(watchReveal);
         return;
       }

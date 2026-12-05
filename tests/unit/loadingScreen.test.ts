@@ -25,3 +25,12 @@ describe('loading screen (L13)', () => {
     expect(mayLeave(LD_CAP_MS, 0)).toBe(true);
   });
 });
+
+describe('loading screen calm (L13 round 2)', () => {
+  it('waits for the world to run without a stall, capped', async () => {
+    const { settled, LD_CALM_MS, LD_CALM_CAP_MS } = await import('../../src/loading/screen');
+    expect(settled(1000, 500, 0)).toBe(false);
+    expect(settled(500 + LD_CALM_MS, 500, 0)).toBe(true);
+    expect(settled(LD_CALM_CAP_MS, LD_CALM_CAP_MS - 10, 0)).toBe(true);
+  });
+});
