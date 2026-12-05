@@ -46,6 +46,33 @@ export interface Project {
 
 export const projects: readonly Project[] = [
   {
+    slug: 'coast',
+    title: 'Coast',
+    aside: 'from golden hour to sunrise',
+    year: 2026,
+    kind: 'WebGPU world',
+    role: 'Design, code and art direction',
+    tools: ['TypeScript', 'Three.js', 'WebGPU and TSL shaders', 'Blender', 'Python', 'Vite'],
+    summary: 'A coast you travel through from golden hour to sunrise: nine places, drawn live in the browser.',
+    details: [
+      'A real-time world on WebGPU: a beach, a clifftop meadow, a headland, an arch in the flats, a lagoon under the aurora, a ridge, a cave, and the rides between them. The land was built and its light baked in Blender and Python; the sky, sea, grass and light are drawn live each frame by shaders written in three.js’s TSL.',
+    ],
+    hardPart:
+      'Making it run on the laptop it was built on. Its Intel graphics took 1 to 7 seconds to compile each shader, and the page froze whenever one was needed mid-frame. Now every shader is built off the frame while the loading screen is up, and the sea and the waterfall only work out the noise a pixel can actually show.',
+    // Measured 2026-12-05 (s45): the slowest of the nine stops, low tier, before S2 (72d2436) and after (8294b95).
+    metric: { value: '28 → 39 fps', label: 'the slowest of nine places, on an Intel UHD laptop' },
+    cover: {
+      src: '/projects/coast-cover.jpg',
+      alt: 'Night at the lagoon: a waterfall under a green aurora, two paper lanterns glowing on the dark water',
+      caption: 'Frame from the live world · Night, the lagoon',
+    },
+    thumb: { src: '/projects/coast-cover.jpg', focus: '74% 50%' },
+    links: {
+      live: 'https://vaibhavmannq.github.io/coast/',
+      repo: 'https://github.com/vaibhavmannq/vaibhavmannq.github.io/tree/world',
+    },
+  },
+  {
     slug: 'moonlit',
     title: 'Moonlit',
     aside: 'you’re standing in it',
