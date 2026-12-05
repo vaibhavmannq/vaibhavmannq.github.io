@@ -29,6 +29,7 @@ import { mulberry32 } from '../shared/random';
 import { FALL_ROWS, type FallsLayout, nightFalls } from './bowl';
 import type { LightUniforms } from './light';
 import { fbm2, remap } from './noise';
+import { WF } from './surface';
 import type { WorldPart } from './part';
 
 type F = Node<'float'>;
@@ -370,6 +371,13 @@ export function createWaterfall(f: FallsLayout, u: LightUniforms): WorldPart {
       .add(isFoam);
     color = color.mul(gain);
     sheetA = sheet.mul(mix(float(0.94), float(1.1), low));
+  }
+  if (WF) {
+    // L10 (`?wf=1`; Abiqua, Svartifoss at night): thick ropes brighter, the veils between them dimmer and thinner, so the
+    // sheet reads as layers of falling water with depth, not one even grey curtain
+    const rope = remap(streaks, 0.45, 0.9);
+    color = color.mul(mix(float(1), mix(float(0.62), float(1.35), rope), isSheet.mul(broken)));
+    sheetA = sheetA.mul(mix(float(1), mix(float(0.55), float(1.15), rope), isSheet));
   }
   material.colorNode = color;
   // (no curtain under `?nf`: its noise is left out of the shader)

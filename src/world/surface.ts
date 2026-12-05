@@ -42,6 +42,8 @@ type V3 = Node<'vec3'>;
  * detail: the albedo relative to its own mean (the hour's art colour stays, the grain is real), the normal bent by the
  * scan's (whiteout blend), roughness and occlusion from the scan. Behind `?w2=1` while judged.
  */
+/** L10 (s45, `?wf=1`): the falls' ropes in contrast (plan looks-then-speed; a stronger cave relief was tried and dropped). */
+export const WF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('wf') === '1';
 export const W2 = typeof location !== 'undefined' && new URLSearchParams(location.search).get('w2') !== '0';
 /** `?w2k=albedo,normal,keep` while tuning: the scans' strengths (default 1, 1) and how much of the painted ground
  * detail stays under them (default 1: all of it) */
