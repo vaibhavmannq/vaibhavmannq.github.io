@@ -72,6 +72,8 @@ export interface PipelineTier {
 export interface Pipeline {
   readonly renderer: WebGPURenderer;
   readonly backend: 'webgpu' | 'webgl2';
+  /** The GPU's vendor and architecture, lower case ('' when hidden or on WebGL2). */
+  readonly gpu: { vendor: string; architecture: string };
   setScene(scene: Scene, camera: Camera, light: LightUniforms): void;
   setTier(t: PipelineTier, devicePixelRatio: number): void;
   resize(width: number, height: number): void;
@@ -202,9 +204,12 @@ export async function createPipeline(
     pipeline.needsUpdate = true;
   };
 
+  const info = (renderer.backend as { device?: { adapterInfo?: { vendor?: string; architecture?: string } } }).device
+    ?.adapterInfo;
   return {
     renderer,
     backend,
+    gpu: { vendor: (info?.vendor ?? '').toLowerCase(), architecture: (info?.architecture ?? '').toLowerCase() },
     pendingBuilds: () => offFrame.size,
     setScene(scene, camera, light) {
       view = { scene, camera };
