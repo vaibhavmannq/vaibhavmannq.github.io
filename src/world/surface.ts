@@ -29,6 +29,7 @@ import {
   type Texture,
   UnsignedByteType,
 } from 'three/webgpu';
+import { type GpuHints, strongGpu } from '../quality/gpu';
 import { WORLD } from '../shared/base';
 
 type F = Node<'float'>;
@@ -44,27 +45,16 @@ type V3 = Node<'vec3'>;
  */
 export const W2 = typeof location !== 'undefined' && new URLSearchParams(location.search).get('w2') !== '0';
 
-/** What the device says about its GPU (pipeline.ts reads it from the WebGPU device). */
-export interface GpuHints {
-  backend: 'webgpu' | 'webgl2';
-  coarsePointer: boolean;
-  /** GPUAdapterInfo's vendor and architecture, lower case ('' when the browser hides them) */
-  vendor: string;
-  architecture: string;
-}
-
 /**
  * Pure: whether this visit loads the scanned surfaces (S2, s45, owner agreed). On this laptop's Intel UHD they cost two
  * thirds of the frames (20-23 fps against a steady 60 without: the rock's and ground's shaders read 70-117 texels a
- * pixel), so they stay on only on discrete NVIDIA and AMD graphics (D71: good on this laptop, better on strong machines).
- * Integrated graphics, phones, unknown GPUs and the WebGL2 path go without. `?w2=1` and `?w2=0` decide over the device.
+ * pixel), so they are for strong GPUs only (quality/gpu.ts). `?w2=1` and `?w2=0` decide over the device.
  */
-export function scansFor(search: string, gpu: GpuHints): boolean {
+export function scansFor(search: string, gpu: GpuHints | null): boolean {
   const q = new URLSearchParams(search).get('w2');
   if (q === '1') return true;
   if (q === '0') return false;
-  if (gpu.backend !== 'webgpu' || gpu.coarsePointer) return false;
-  return gpu.vendor === 'nvidia' || gpu.vendor === 'amd';
+  return strongGpu(gpu);
 }
 /** `?w2k=albedo,normal,keep` while tuning: the scans' strengths (default 1, 1) and how much of the painted ground
  * detail stays under them (default 1: all of it) */

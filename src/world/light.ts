@@ -35,8 +35,16 @@ const LIVE_K = (() => {
     .split(',')
     .map(Number.parseFloat);
   const v = (i: number, d: number) => (Number.isFinite(k[i]) ? (k[i] as number) : d);
-  return { far: v(0, 300), map: v(1, 2048), cascades: v(2, 4) };
+  return { far: v(0, 300), map: v(1, 2048), cascades: Number.isFinite(k[2]) ? (k[2] as number) : undefined };
 })();
+/**
+ * The live shadow's cascades for a device (S2, s45, owner: "2 cascades as you say"): four on a strong GPU, two
+ * elsewhere. On this laptop's Intel UHD four cost 4-13 ms a frame (Sunset's meadow casts into each); two save about
+ * half of it and look nearly the same at the stops (the lantern keeps its contact shadow). `?w1sk=,,n` decides.
+ */
+export function shadowCascades(strong: boolean): number {
+  return LIVE_K.cascades ?? (strong ? 4 : 2);
+}
 /** the parts that cast a live shadow (the bake has the land's, the rock's and the crowns') */
 export const LIVE_CASTERS =
   /^(meadow|scrub|lantern|lanterns|projectLanterns|pebbles|dressing|nearrocks|crags-.*|vines|lonetree|rimtrees)$/;
@@ -264,7 +272,7 @@ export function lightValues(
 }
 
 /** The shared TSL uniforms every material reads, and the scene's three lights. */
-export function createLightUniforms() {
+export function createLightUniforms(cascades = 4) {
   const u = {
     keyDir: uniform(new Vector3(0, 0.1, -1)),
     keyColor: uniform(new Color(1, 0.62, 0.36)),
@@ -334,7 +342,7 @@ export function createLightUniforms() {
     key.shadow.camera.near = 1;
     key.shadow.camera.far = 2000;
     const csm = new CSMShadowNode(key, {
-      cascades: LIVE_K.cascades,
+      cascades,
       maxFar: LIVE_K.far,
       mode: 'practical',
       lightMargin: 300,

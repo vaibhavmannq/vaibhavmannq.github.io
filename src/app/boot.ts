@@ -30,6 +30,7 @@ import { createRail } from '../overlay/rail';
 import { createRide } from '../overlay/ride';
 import { createStage } from '../overlay/stage';
 import { DEFAULT_GOVERNOR, Governor } from '../quality/governor';
+import { gpuHints, strongGpu } from '../quality/gpu';
 import { ARRIVE_FROM, boostSettings, RestBoost } from '../quality/restBoost';
 import { bootTier, TIERS, type Tier, type TierSettings } from '../quality/tiers';
 import { aaFor, aaModesFor, cutBetween } from '../render/aa';
@@ -87,6 +88,7 @@ import {
   LIVE_SHADOWS,
   type LightUniforms,
   lightValues,
+  shadowCascades,
 } from '../world/light';
 import { createMeadow, EYE_ONLY_LAYER, PLANT_STOPS } from '../world/meadow';
 import { createMist } from '../world/mist';
@@ -404,10 +406,7 @@ async function loadBase(
     patchParts.push(await runSliced(baseGeometrySteps(p.q, p.meta, meta.heights), SLICE_MS, yieldTask));
   // s44, audit item 2: the scanned surfaces arrive before the materials that read them are built; S2 (s45): only on
   // discrete graphics (without them loaded every material builds as before the scans)
-  const gpu = app.pipeline
-    ? { backend: app.pipeline.backend, coarsePointer: matchMedia('(pointer: coarse)').matches, ...app.pipeline.gpu }
-    : null;
-  if (gpu && scansFor(location.search, gpu))
+  if (scansFor(location.search, gpuHints(app.pipeline)))
     await loadSurfaces(`${WORLD}surfaces/`).catch((e) => console.warn('surfaces', e));
   performance.mark('boot:surfaces');
   const terrain = createTerrain(
@@ -1031,7 +1030,7 @@ export async function boot(): Promise<App> {
     new URLSearchParams(location.search).get('fp') === 'old' ? flightPathsS43 : flightPaths
   ) as FlightPath[];
   const ambients = skyAmbients(manifest);
-  const light = createLightUniforms();
+  const light = createLightUniforms(shadowCascades(strongGpu(gpuHints(pipeline))));
   light.install(scene);
   const blank = blankSky();
   const skies = createSkyStore(manifest, blank, {

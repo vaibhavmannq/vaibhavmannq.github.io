@@ -16,8 +16,19 @@ describe('scans for a device', () => {
     expect(scansFor('', { backend: 'webgpu', coarsePointer: true, vendor: 'nvidia', architecture: '' })).toBe(false);
     expect(scansFor('', { backend: 'webgl2', coarsePointer: false, vendor: 'nvidia', architecture: '' })).toBe(false);
   });
+  it('leaves them off with no GPU path', () => {
+    expect(scansFor('', null)).toBe(false);
+  });
   it('follows ?w2= over the device', () => {
     expect(scansFor('?w2=1', { ...pc, vendor: 'intel', architecture: '' })).toBe(true);
     expect(scansFor('?stop=night&w2=0', { ...pc, vendor: 'nvidia', architecture: '' })).toBe(false);
+  });
+});
+
+describe('shadow cascades for a device (S2)', () => {
+  it('four on a strong GPU, two elsewhere', async () => {
+    const { shadowCascades } = await import('../../src/world/light');
+    expect(shadowCascades(true)).toBe(4);
+    expect(shadowCascades(false)).toBe(2);
   });
 });
