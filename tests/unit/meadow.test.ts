@@ -32,14 +32,18 @@ describe('the cove plants (plan M3 Task 1)', () => {
   });
 
   it('keeps every shape cheap (triangles per plant)', () => {
-    expect(tallTuft().pos.length / 9).toBeLessThanOrEqual(30);
+    // s44 L2 (owner kept it): a midrib and one more joint, 9 blades of 10 (was 27); ?gf=0 is the old 27. If S2's
+    // sweep finds the meadow slower, the first cut is the extra joint (54 a tuft).
+    expect(tallTuft().pos.length / 9).toBeLessThanOrEqual(90);
     // s41: the 16 blades narrower instead of more of them (26 cost ~0.5 ms at Sunset on low)
     expect(shortTuft().pos.length / 9).toBeLessThanOrEqual(16);
     // s16: 58, five-sided heads (the four-sided ones read as diamonds up close); s33: 67, four round heads of 15
     // s34: + a lower half per head (a dome on a stalk read as a mushroom cap): 87
-    expect(flowerClump().pos.length / 9).toBeLessThanOrEqual(90);
+    // s44 L1 (owner kept it): six heads a clump (was four) and rounded petals of three triangles: 129
+    expect(flowerClump().pos.length / 9).toBeLessThanOrEqual(130);
+    // s44 L1: buttercups take the rounded petals too (83)
     for (const shape of [daisyClump(), buttercupClump(), poppyClump()])
-      expect(shape.pos.length / 9).toBeLessThanOrEqual(70);
+      expect(shape.pos.length / 9).toBeLessThanOrEqual(85);
   });
 
   it('draws far flowers as their heads alone, at the same places and size, for a fraction of the triangles (s33)', () => {

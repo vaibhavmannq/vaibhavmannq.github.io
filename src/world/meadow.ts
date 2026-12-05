@@ -80,9 +80,9 @@ interface Shape {
   heads?: number[];
 }
 
-/** s44 L2 (looks plan): `?gf=1` tall grass blades with a midrib (the edges marked through `part`, below a head's 0.3, so
+/** s44 L2 (looks plan, owner kept it): on by default (`?gf=0` the blades before); tall grass blades with a midrib (the edges marked through `part`, below a head's 0.3, so
  * backlit edges glow and the middle stays darker, as real grass against a low sun) and one more joint. */
-export const GF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('gf') === '1';
+export const GF = typeof location === 'undefined' || new URLSearchParams(location.search).get('gf') !== '0';
 /** `part` on a ribbed blade's edge (a head starts at 0.3) */
 export const RIB_EDGE = 0.2;
 /** `?gfk=rim,mid`: the extra backlit glow at a ribbed blade's edge, and its middle's brightness against its edges */
@@ -214,9 +214,9 @@ export function shortTuft(): Shape {
   return s;
 }
 
-/** s44 L1 (looks plan): `?fl=1` the new flowers: thrift heads near their real size on taller stalks, poppies cupped
- * with rounded petals, light through every petal against the sun. `?fl=0` the flowers before. */
-export const FL = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fl') === '1';
+/** s44 L1 (looks plan, owner kept it): on by default (`?fl=0` the flowers before); the new flowers: thrift heads near their real size on taller stalks, poppies cupped
+ * with rounded petals, light through every petal against the sun. */
+export const FL = typeof location === 'undefined' || new URLSearchParams(location.search).get('fl') !== '0';
 /** the petals' backlight under `?fl=1` (`?flg=`; 0.3 turned Sunset's thrift into a candy-pink wall) */
 const FL_GLOW = (() => {
   const v = Number.parseFloat(

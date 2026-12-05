@@ -68,6 +68,10 @@ Not in this plan (and why): light and shadow, rock and ground scans (done s44: l
 the grade (owner kept the original, D73); sea waves (D48, the owner's call, not asked for); sky colour and sun/moon
 (audit 55–65, the best-scoring); sound (later, outside the look).
 
+**Review log.** Batch 1 (L1–L3), round 1, 2026-12-05: owner "everything new looks better", all three kept and on by
+default (`?fl=0`, `?gf=0`, `?tr=0` give the look before). Cost found on the way: L2 tripled a tall tuft's triangles
+(27 → 90), L1 took thrift 87 → 129 and buttercups to 83; fps not measured yet, carried to S2.
+
 Reviews: the owner reviews **L1–L3** together, then **L4–L6**, then **L7–L9**, then **L10–L13**. After the last
 review the owner says "looks closed" and Phase 2 starts; nothing in the table is reopened after that.
 
@@ -76,7 +80,7 @@ review the owner says "looks closed" and Phase 2 starts; nothing in the table is
 | # | Item | Bar | Files | How it is checked |
 |---|---|---|---|---|
 | S1 | **Cold load** | First view < 5 s on 10 Mbit/s (D9); land never shows late; the cave never waits 20 s; behind L13's screen: the first stop complete before it lifts, every stop's shaders compiled early, the rest streamed while the visitor is at Golden (not all 62 MB up front) | `src/app/boot.ts`, `src/world/setStreamer.ts`, `src/loading/*` | `coastcheck.mjs` ×3 cold loads per stop: land present at 8 s every time |
-| S2 | **Laptop frame rate** | 60 fps at rest on the default tier, no stutter in rides | `src/quality/*`, heavy parts from the L-items | gpu-sweep old vs new, run alone (speed-verdict rule) |
+| S2 | **Laptop frame rate** | 60 fps at rest on the default tier, no stutter in rides | `src/quality/*`, heavy parts from the L-items (first: L2's tall tuft 27 → 90 triangles; cheapest cut its extra joint, 54) | gpu-sweep old vs new, run alone (speed-verdict rule) |
 | S3 | **Phone** | smooth on the owner's OnePlus over USB (localhost for WebGPU) | `src/quality/tiers.ts` | adb + CDP measure (phone-usb-measuring) |
 | S4 | **Ship** | live /coast/ updated, noindex removed, linked from moonlit | coast-deploy, moonlit repo | live nine-stop check on the real URL; owner yes |
 

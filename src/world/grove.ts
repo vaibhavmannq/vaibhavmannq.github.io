@@ -304,9 +304,9 @@ function leafAtlas(): CanvasTexture {
 
 /** The crown edge's glow (Task 16i): strength, the lobe's power toward the sun, how strictly the outermost leaves. */
 const LEAF_EDGE: number[] = [0.8, 5, 8];
-/** s44 L3 (looks plan): `?tr=1` the leaf-edge glow also under Golden's sun (up to ~7°; it was Sunset's 1–3° only and
+/** s44 L3 (looks plan, owner kept it): on by default (`?tr=0` the look before); the leaf-edge glow also under Golden's sun (up to ~7°; it was Sunset's 1–3° only and
  * Golden's crowns were flat black cut-outs against the gold), not Sunrise's 12°. */
-export const TR = typeof location !== 'undefined' && new URLSearchParams(location.search).get('tr') === '1';
+export const TR = typeof location === 'undefined' || new URLSearchParams(location.search).get('tr') !== '0';
 {
   const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('lg') ?? '');
   q.split(',').forEach((v, i) => {
