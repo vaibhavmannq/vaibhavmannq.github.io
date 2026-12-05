@@ -72,6 +72,13 @@ type N3 = Node<'vec3'>;
 type N1 = Node<'float'>;
 
 /**
+ * s44 L6 (looks plan): `?lp=1` the paper as paper in the light (the owner's getty clip, the lantern photos): cloudy
+ * thickness and long fibres the candle shows through, a hotter core low on each face, and Golden's handwriting as a few
+ * larger strokes instead of rows of dots. `?lp=0` the paper before.
+ */
+export const LP = typeof location !== 'undefined' && new URLSearchParams(location.search).get('lp') === '1';
+
+/**
  * The paper look, shared by every lantern (owner `lanterns` video 4, frames 0.5–9.2 s; m3-cove-references "Lanterns"):
  * the paper is pale cream, almost white, at the top and orange only low down where the candle is; the candle shows
  * as a soft hot spot low on each face; the edges are soft (a little dimmer), never a dark frame; paper fibres break
@@ -91,10 +98,17 @@ export function paperLook(p: N3, w: number, h: number, glow: N1 | number): N3 {
     .sub(smoothstep(0.72, 1.0, side).mul(0.3))
     .sub(smoothstep(0.9, 1.0, y.mul(2).sub(1).negate()).mul(0.25)) // the foot, in the float's shadow
     .add(smoothstep(0.955, 0.99, y).mul(0.35)); // the cut rim at the open top catches the candle
-  const fibres = mx_noise_float(p.mul(vec3(90, 14, 90)))
-    .mul(0.06)
-    .add(1);
-  return tint.mul(spot.mul(0.65).add(0.55)).mul(edge).mul(fibres).mul(glow) as unknown as N3;
+  const fibres = LP
+    ? // L6: thicker and thinner paper (cloudy, a few cm across) and long fibres, both seen as light let through
+      mx_noise_float(p.mul(28))
+        .mul(0.14)
+        .add(mx_noise_float(p.mul(vec3(160, 22, 160))).mul(0.08))
+        .add(1)
+    : mx_noise_float(p.mul(vec3(90, 14, 90)))
+        .mul(0.06)
+        .add(1);
+  const core = LP ? spot.pow(1.6).mul(0.85).add(0.64) : spot.mul(0.65).add(0.55);
+  return tint.mul(core).mul(edge).mul(fibres).mul(glow) as unknown as N3;
 }
 
 /**
@@ -183,10 +197,20 @@ export function goldenPaper(p: N3, w: number, h: number, glow: N1 | number): N3 
   const onZ = step(abs(p.x), abs(p.z));
   const u = mix(p.z, p.x, onZ);
   const written = mix(step(0, p.x), step(0, p.z), onZ); // two of the four walls
-  const line = p.y.div(0.016).add(mx_noise_float(vec3(u.mul(9), p.y.mul(3), 1.7)).mul(0.25));
-  const inLine = smoothstep(0.32, 0.12, abs(fract(line).sub(0.5)));
-  const strokes = smoothstep(0.1, 0.32, mx_noise_float(vec3(u.mul(260), line.floor().mul(7.3), 0.3)).abs()).oneMinus();
-  const words = smoothstep(-0.15, 0.05, mx_noise_float(vec3(u.mul(28), line.floor().mul(3.1), 5.1)));
+  // L6: lines 2.6 cm apart (was 1.6) with longer, looser strokes and fewer words, as a hand writes on a lantern
+  const LH = LP ? 0.026 : 0.016;
+  const line = p.y.div(LH).add(mx_noise_float(vec3(u.mul(9), p.y.mul(3), 1.7)).mul(LP ? 0.4 : 0.25));
+  const inLine = LP
+    ? smoothstep(0.22, 0.06, abs(fract(line).sub(0.5)))
+    : smoothstep(0.32, 0.12, abs(fract(line).sub(0.5)));
+  const strokes = smoothstep(
+    0.1,
+    0.32,
+    mx_noise_float(vec3(u.mul(LP ? 45 : 260), line.floor().mul(7.3), 0.3)).abs(),
+  ).oneMinus();
+  const words = LP
+    ? smoothstep(0.05, 0.2, mx_noise_float(vec3(u.mul(16), line.floor().mul(3.1), 5.1)))
+    : smoothstep(-0.15, 0.05, mx_noise_float(vec3(u.mul(28), line.floor().mul(3.1), 5.1)));
   const margin = smoothstep(w * 0.5, w * 0.36, abs(u))
     .mul(smoothstep(0.1, 0.18, y))
     .mul(smoothstep(0.9, 0.82, y));
