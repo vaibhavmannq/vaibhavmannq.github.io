@@ -8,8 +8,8 @@ Last updated: 2026-12-05, session s45 (see `docs/handover/sessions/2026-12-05-s4
 **The plan is D75: `docs/superpowers/plans/2026-12-02-looks-then-speed.md`.** Looks L1–L13 closed by the owner.
 Phase 2: S1 and S2 done as far as this session took them (no freezes, slowest stop 28 -> 39 fps here; the < 5 s first
 view and 60 fps at Sunset/Sunrise not met, D76); **S4 shipped**: the world is live and indexable at
-https://vaibhavmannq.github.io/coast/ (from `world` 2333bca). Waiting on the owner: yes to push moonlit's Coast entry
-(`main` 1f6a0fb in `../wt-main`, not pushed) and keep/drop the meadow's cast shadow. **Next: S3, the phone over USB**,
+https://vaibhavmannq.github.io/coast/ (from `world` 2333bca). Moonlit links it as the lead project (live, `main`
+eeb569c; three projects bring back the sideways row). Waiting on the owner: keep/drop the meadow's cast shadow. **Next: S3, the phone over USB**,
 then the world is done (D72's rule after). The world is not the portfolio (D74). Older plans are records, not to-do lists.
 **After the three files of the ritual, also read
 `docs/superpowers/specs/2026-11-11-world-design-amendment-1.md` and `docs/handover/research/README.md`.**
