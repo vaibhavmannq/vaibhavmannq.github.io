@@ -101,6 +101,16 @@ Batch 4 review, 2026-12-05: L13 c kept (round 2: the flare removed, a slow disso
 old path; the lantern room deleted); L10 `wf` kept, on by default; L11 gull dropped ("looks fake"), gusts dropped
 earlier. All of L1-L13 reviewed: waiting for the owner's "looks closed" to start Phase 2 (S1 cold load first).
 
+Owner, 2026-12-05: "looks closed for now, go ahead": Phase 2 started (s45).
+Phase 2, 2026-12-05 (s45). **S1** cold load: no mid-frame shader builds (pipelines built off the frame, shadow roles
+before compile, the rest compiled one by one after Golden); scans only on discrete NVIDIA/AMD (owner agreed). Screen
+lifts at 15-26 s here, no freeze; the < 5 s first-view bar is **not met** (Golden's own compile). **S2** frame rate:
+shadow 2 cascades off strong GPUs (owner), sea foam and falls noise only where it shows (same look); slowest stop
+27.1 -> 19.8 ms (28 -> 39 fps), no ride frame over 250 ms; 60 fps at rest **not met** at Sunset/Sunrise. Open with the
+owner: the meadow's cast shadow (3-4 ms). **S4** shipped out of order on the owner's word ("push it now, phone test
+after S4"): /coast/ live, noindex removed, all nine stops checked cold; moonlit's link committed, waiting for the
+owner's yes. **S3** phone: next. Detail: s45 log.
+
 Reviews: the owner reviews **L1–L3** together, then **L4–L6**, then **L7–L9**, then **L10–L13**. After the last
 review the owner says "looks closed" and Phase 2 starts; nothing in the table is reopened after that.
 

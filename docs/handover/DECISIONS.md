@@ -547,3 +547,11 @@ loads would be good: Claude advised no (it competes with the load for the GPU, a
 the world) and yes to the instinct: compile every stop's shaders and finish the first stop behind a designed screen,
 stream the rest while the visitor is at Golden (S1). Grass e (`?gm=`) is the new default: "new is better". Replaces D72's
 session count; D72's rule after the end (new work only for a real reason) stands.
+
+**D76 · 2026-12-05 · (owner, s45) Speed by device, measured as visitors use it; ship before the phone.** Looks closed
+("looks closed for now, go ahead"). The scanned surfaces (`w2`) cost this laptop's Intel UHD two thirds of its frames:
+on Claude's recommendation, "i agree", they load only on discrete NVIDIA/AMD graphics (WebGPU, not touch);
+`?w2=1/0` force. The live sun shadow: "2 cascades as you say" off strong GPUs, four on them (`src/quality/gpu.ts`
+holds the one strong-GPU rule; `?w1sk=,,n` forces). Measuring: "nobody would open site with nothing else open
+realistically": speed runs need not close other apps; old and new still run back to back. Order: "push it now, phone
+test after S4": the world shipped to /coast/ (noindex removed) before S3; moonlit's link waits for the owner's yes.
