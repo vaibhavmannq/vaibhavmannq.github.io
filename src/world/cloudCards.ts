@@ -105,12 +105,12 @@ const BANKS = 72;
 /**
  * Golden's bank across the sun (s35, Task 17; the Golden render: one dense dark-violet bank low across the sun, the sun
  * peeking under it, gold-white edges): big cards on the far ring toward the sun, a band ~4–7° up so the 3.6° sun shows
- * under its lower edge. Out only by the hour's Golden weight (HourPreset.grade); `?sunbank=0` for the A/B.
+ * under its lower edge. Out only by the hour's Golden weight (HourPreset.grade). s44 L7: off (owner kept it off; it read
+ * as violet shards through the puffs, not one bank); `?sunbank=1` brings it back.
  */
 const SUN_BANK = 12;
 const SUN_BANK_ON =
-  (typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('sunbank') ?? '')) !== '0' &&
-  BC === '';
+  (typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('sunbank') ?? '')) === '1';
 const TOTAL = COUNT + BANKS + SUN_BANK;
 /** Cards live in a square this wide around the eye and wrap as the wind carries them (m). */
 const BOX = 72_000;
@@ -648,9 +648,7 @@ export function createCloudCards(
   // Sunrise's clouds by the hour (s40; the Sunrise render): stratocumulus lit from below by a low sun, pink-peach on the
   // side turned to it and on the thin base, mauve cores darker than the sky. Ratios on the card's own light (19c's rule).
   // D73: Sunrise's style also at Sunset (its own weight, HourPreset.sunsetLook); `?cst=0` the old Sunset clouds
-  const srOther = (SR_STYLE ? u.sunsetLook : float(0))
-    .max(BC === 'sr' ? (u.grade as unknown as F).max(u.blueClouds as unknown as F) : float(0))
-    .min(1) as unknown as F;
+  const srOther = (SR_STYLE ? u.sunsetLook : float(0)) as unknown as F;
   const sunriseBodyFn = Fn(([c, d, wr, base, g, skyL, skyC]: [V3, V3, F, F, F, F, V3]) => {
     const out = vec3(0).toVar();
     out.assign(c);
@@ -882,7 +880,8 @@ export function createCloudCards(
         // D73: Sunrise's wider, flatter stratocumulus at Sunset too
         const srK = Math.max(
           SR_STYLE ? Math.max(u.sunrise.value, u.sunsetLook.value) : u.sunrise.value,
-          BC === 'sr' ? Math.min(1, Math.max(u.grade.value, u.blueClouds.value)) : 0,
+          // L7 round 2 (`?bc=bh`): Sunrise's card shape at Blue hour, not its colours
+          BC === 'bh' ? Math.min(1, u.blueClouds.value) : 0,
         );
         const worldW = b.size * grow * k * (b.bank || b.sunBank ? 1 : 1 + 0.35 * srK);
         // far banks are seen nearly edge-on: flattened to a quarter, as distance flattens real clouds
