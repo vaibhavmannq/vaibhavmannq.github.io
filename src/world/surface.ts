@@ -98,6 +98,7 @@ export async function loadSurfaces(base = `${WORLD}surfaces/`): Promise<Surfaces
   const bitmaps = await Promise.all(
     SURFACE_NAMES.map(async (name) => [await decode(`${base}${name}_a.webp`), await decode(`${base}${name}_n.webp`)]),
   );
+  performance.mark('surf:decoded');
   const size = bitmaps[0]?.[0]?.width ?? 2048;
   const canvas = new OffscreenCanvas(size, size);
   const ctx = canvas.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D;
@@ -127,6 +128,7 @@ export async function loadSurfaces(base = `${WORLD}surfaces/`): Promise<Surfaces
   };
   const a = array(pack(0), true);
   const n = array(pack(1), false);
+  performance.mark('surf:packed');
   for (const pair of bitmaps) for (const bm of pair) bm.close();
   loaded = Object.fromEntries(
     SURFACE_NAMES.map((name, i) => [name, { a, n, layer: i, contrast: CONTRAST[name], chroma: CHROMA[name] }]),

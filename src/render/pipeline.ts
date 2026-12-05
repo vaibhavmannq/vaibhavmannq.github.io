@@ -91,6 +91,8 @@ export interface Pipeline {
   setNearBlur(k: number): void;
   /** Throws away the temporal history (a cut: aa.ts `cutBetween`); a no-op unless the mode is `taau`. */
   resetHistory(): void;
+  /** Pipelines still being built off the frame (S1): the loading screen waits for none. */
+  pendingBuilds(): number;
   /**
    * The edge smoothing from now on (one of the modes given at creation). Only the last passes change, never the
    * world's shaders (TAAU's motion comes from the camera), so it follows the tier; call before `setTier`.
@@ -138,6 +140,7 @@ export async function createPipeline(
   });
   await renderer.init();
   keyBuildsByOwnContext(renderer);
+  const offFrame = buildsOffFrame(renderer);
   renderer.toneMapping = NoToneMapping;
   // item 1b (`?w1s=1`): the key's live shadow cascades (light.ts), soft-edged
   if (LIVE_SHADOWS) {
@@ -202,6 +205,7 @@ export async function createPipeline(
   return {
     renderer,
     backend,
+    pendingBuilds: () => offFrame.size,
     setScene(scene, camera, light) {
       view = { scene, camera };
       scenePass = pass(scene, camera);
@@ -501,4 +505,38 @@ export function keyBuildsByOwnContext(renderer: WebGPURenderer): void {
       }
     };
   };
+}
+
+/**
+ * S1 (s45). three.js r186 builds a render pipeline inside the frame that first needs it (createRenderPipeline, sync);
+ * only `compileAsync` builds off the frame, and it never reaches the shadow pass nor every pass a part is first drawn
+ * in. On the laptop's Intel GPU one pipeline takes 1-7 s to compile, so each was a 1-7 s freeze (2-6 s after the world
+ * showed, from the shadow pass). Now a scene object's pipeline is always asked for asynchronously: three skips its draw
+ * until it is ready (Pipelines.isReady), so a part or its shadow comes a moment late instead of the frame stopping.
+ * The full-screen passes (the grade, the edge smoothing, the output) stay as they were: one skipped would blank the
+ * frame. Returns the builds still pending.
+ */
+export function buildsOffFrame(renderer: WebGPURenderer): Set<Promise<unknown>> {
+  const pending = new Set<Promise<unknown>>();
+  type Pipes = { updateForRender(ro: unknown): void; getForRender(ro: unknown, promises: Promise<unknown>[]): unknown };
+  const r = renderer as unknown as { _pipelines?: Pipes; _renderObjectFunction: unknown };
+  const pipes = r._pipelines;
+  if (!pipes) return pending;
+  const own = pipes.updateForRender.bind(pipes);
+  pipes.updateForRender = (ro) => {
+    if ((ro as { object?: { isQuadMesh?: boolean } }).object?.isQuadMesh === true) {
+      own(ro);
+      return;
+    }
+    const sink: Promise<unknown>[] = [];
+    pipes.getForRender(ro, sink);
+    for (const p of sink) {
+      pending.add(p);
+      p.then(
+        () => pending.delete(p),
+        () => pending.delete(p),
+      );
+    }
+  };
+  return pending;
 }

@@ -260,14 +260,34 @@ function aimCamera(camera: PerspectiveCamera, pose: Pose): void {
  * objects, so a part that starts hidden is shown for the compile only; its first update decides. A part that fails
  * is left out with a warning; the rest of the world goes on (final review I1).
  */
+/**
+ * Item 1b: who casts and takes the live key shadow. Set before the part's compile (S1, s45): taking a shadow changes
+ * the shader, so flags set only when it joined made three rebuild the rock's and the ground's 100-120 kB shaders
+ * mid-frame (4-5 s freezes on the laptop).
+ */
+function shadowRoles(part: WorldPart, name: string): void {
+  if (!LIVE_SHADOWS) return;
+  const cast = LIVE_CASTERS.test(name);
+  const take = LIVE_RECEIVERS.test(name);
+  if (cast || take)
+    part.object.traverse((o) => {
+      o.castShadow = cast;
+      o.receiveShadow = take;
+    });
+}
+
 async function compileFor(app: App, part: WorldPart, name: string): Promise<void> {
+  shadowRoles(part, name);
   const shown = part.object.visible;
   part.object.visible = true;
+  const t0 = performance.now();
   try {
     // the sea is never drawn in its own mirror
     await app.pipeline?.compile(part.object, { mirror: name !== 'sea' });
   } finally {
     part.object.visible = shown;
+    // S1 (s45): each part's compile on the page's timeline (devtools, or performance.getEntriesByType('measure'))
+    performance.measure(`compile:${name}`, { start: t0, end: performance.now() });
   }
 }
 
@@ -384,6 +404,7 @@ async function loadBase(
     patchParts.push(await runSliced(baseGeometrySteps(p.q, p.meta, meta.heights), SLICE_MS, yieldTask));
   // s44, audit item 2 (`?w2=1`): the scanned surfaces arrive before the materials that read them are built
   if (W2) await loadSurfaces(`${WORLD}surfaces/`).catch((e) => console.warn('surfaces', e));
+  performance.mark('boot:surfaces');
   const terrain = createTerrain(
     heights,
     new Uint16Array(ringBuf),
@@ -640,6 +661,7 @@ async function loadBase(
       for (const hour of maps.order.slice(1)) {
         try {
           light.baked.markPresent(await maps.loadHour(hour));
+          performance.mark(`baked:${hour}`);
         } catch {
           // that hour keeps no baked shadow
         }
@@ -755,10 +777,14 @@ async function loadBase(
   const here = order.filter((n) => PART_STOPS[n]?.has(stop));
   // each part's compile starts a frame after the last: started together, their shader building ran as one block
   // that froze the lantern room for 0.5 s (R216); the GPU still builds them side by side
-  const staggered = async (names: string[]) => {
+  const staggered = async (names: string[], oneByOne = false) => {
     const started: Promise<void>[] = [];
     let since = performance.now();
     for (const n of names) {
+      if (oneByOne) {
+        await join(n);
+        continue;
+      }
       started.push(join(n));
       // cheap starts share a frame; once ~8 ms of building has run, the room gets its frame
       if (performance.now() - since > 8) {
@@ -768,11 +794,18 @@ async function loadBase(
     }
     await Promise.all(started);
   };
+  performance.mark('boot:built');
   await staggered(here);
   // opening at a place with a close-up set, that set compiles before the rest of the world (R211: it competed with the
   // second wave and missed the first view's 3 s cap at Before dawn)
   await setShown(app, stop, REVEAL_WAIT_MS);
-  await staggered(order.filter((n) => !here.includes(n)));
+  // S1 (s45): the rest one at a time. Started together they kept all four of the laptop's cores busy compiling (the GPU
+  // process alone ~45 CPU-s), and the world ran at 10-25 fps while the visitor looked at Golden; one at a time leaves
+  // the cores for drawing. `?wave=all` starts them together as before.
+  await staggered(
+    order.filter((n) => !here.includes(n)),
+    new URLSearchParams(location.search).get('wave') !== 'all',
+  );
   await Promise.all([rockReady, coveReady, nearJoined]);
 }
 
@@ -880,6 +913,7 @@ export async function boot(): Promise<App> {
   if (!params.nogl) {
     try {
       pipeline = await createPipeline(host, params.webgl, params.gpu, { up: params.up, sharp: params.sharp }, aaModes);
+      performance.mark('boot:pipeline');
     } catch (error) {
       console.warn('No GPU path; showing the stills.', error);
     }
@@ -932,6 +966,7 @@ export async function boot(): Promise<App> {
     return (params.up || aaAt(t) === 'taau') && s.scale < 1 ? { ...s, reflect: s.reflect * s.scale } : s;
   };
   const applyTier = (t: Tier) => {
+    if (t !== tier) performance.mark(`tier:${tier}>${t}`);
     if (t !== tier) tierChanged = true;
     tier = t;
     app.tier = t;
@@ -962,19 +997,11 @@ export async function boot(): Promise<App> {
     partsOff: new Set(),
     joined: new Map(),
     addPart(part, name) {
-      // item 1b (`?w1s=1`): who casts and takes the live key shadow
-      if (LIVE_SHADOWS) {
-        const cast = LIVE_CASTERS.test(name);
-        const take = LIVE_RECEIVERS.test(name);
-        if (cast || take)
-          part.object.traverse((o) => {
-            o.castShadow = cast;
-            o.receiveShadow = take;
-          });
-      }
+      shadowRoles(part, name);
       parts.push(part);
       named.set(name, part);
       app.joined.set(name, performance.now());
+      performance.mark(`join:${name}`);
       scene.add(part.object);
       part.setTier(settings(tier));
     },
@@ -1446,10 +1473,13 @@ export async function boot(): Promise<App> {
     // Stage A: the skies of the place the visit starts at (a link may open on any place), then a hidden warm-up frame,
     // then the fade-in (spec §12, review I2). A failed sky still fades in; the store retries.
     const start = frameAt(track, scroll.progress() * track.total, caps.reducedMotion);
+    performance.mark('boot:stageA');
     await Promise.all([skies.ready(start.a), skies.ready(start.b), nearReady]).catch(() => undefined);
+    performance.mark('boot:skies');
     const first = frame(performance.now(), 1 / 60);
     for (const part of parts) part.update(first);
     await active.warmUp();
+    performance.mark('boot:warmup');
     // The first view waits for what the opening stop shows (plan M8 Task 5): the poster stays up while the ground, the
     // sea and that stop's packs join, so a first visit no longer sees the lantern over a bare plane and then the land
     // snap in. Capped, so a slow connection still gets the world; the hairline under the name shows the progress.
@@ -1578,6 +1608,7 @@ export async function boot(): Promise<App> {
     // Stage B: the world base (ground and sea), compiled off-screen before it joins the scene (spec §12).
     const opening = (): StopId =>
       STOP_IDS[last ? (last.kind === 'stop' || last.t < 0.5 ? last.a : last.b) : 0] ?? 'golden';
+    performance.mark('boot:stageB');
     app.stageB = loadBase(app, sky, light, params.auroraActive, opening, caps.reducedMotion)
       .then(() => governor.reset(app.tier, performance.now()))
       .catch((error: unknown) => console.warn('world base failed to load', error))
@@ -1595,6 +1626,8 @@ export async function boot(): Promise<App> {
         if (now - lastWatch > LD_STALL_MS) lastStall = now;
         lastWatch = now;
         if (share >= 1 && wholeAt < 0) wholeAt = now;
+        // calm: no stall lately and no pipeline still building off the frame (nothing pops in after the exit)
+        if ((pipeline?.pendingBuilds() ?? 0) > 0) lastStall = now;
         const calm = wholeAt >= 0 && settled(now, lastStall, wholeAt);
         if (mayLeave(now, share) && (calm || share < 1)) {
           // the work that waits for the first view (the other hours' light maps) starts once the screen has gone, so
