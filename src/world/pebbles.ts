@@ -32,7 +32,14 @@ export interface Pebble {
   tilt: number;
 }
 
-export const PEBBLES = { n: 500, near: 1.5, far: 30, spread: 0.9, size: 0.42 };
+/**
+ * s44 L5 (looks plan): `?sd=1` the pebbles as wet stones: more of them in a wider spread of sizes (a few the size of a
+ * fist), half sunk, and wet (the rock material's sheen over the waterline), so at a low sun their tops glint instead
+ * of reading as black beads. `?sd=0` the pebbles before.
+ */
+export const SD = typeof location !== 'undefined' && new URLSearchParams(location.search).get('sd') === '1';
+
+export const PEBBLES = { n: SD ? 800 : 500, near: 1.5, far: 30, spread: 0.9, size: 0.42 };
 
 /** The beach stops that get pebbles: Golden, and First light at the far end of the same beach (s16). */
 export const PEBBLE_STOPS = ['golden', 'firstlight'] as const satisfies readonly StopId[];
@@ -59,7 +66,7 @@ export function pebbleField(groundAt: HeightAt, stop: (typeof PEBBLE_STOPS)[numb
       x,
       y,
       z,
-      r: (0.025 + 0.11 * r() ** 3) * PEBBLES.size,
+      r: (SD ? 0.03 + 0.16 * r() ** 2.2 : 0.025 + 0.11 * r() ** 3) * PEBBLES.size,
       flat: [0.6, 0.5, 0.7][Math.floor(r() * 3)] ?? 0.6,
       yaw: r() * 2 * Math.PI,
       tilt: (r() - 0.5) * 0.4,
@@ -107,7 +114,7 @@ export function createPebbles(groundAt: HeightAt, rock: MeshStandardNodeMaterial
       // coast axes: turned about z, tilted a little, sunk a third into the sand
       const x = p.x + lx * c - ly * s;
       const y = p.y + lx * s + ly * c;
-      const z = p.z + lz + lx * p.tilt * 0.3 - p.r * p.flat * 0.35;
+      const z = p.z + lz + lx * p.tilt * 0.3 - p.r * p.flat * (SD ? 0.5 : 0.35);
       const o = (i * nv + v) * 3;
       position[o] = x;
       position[o + 1] = z;
@@ -134,7 +141,8 @@ export function createPebbles(groundAt: HeightAt, rock: MeshStandardNodeMaterial
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(position, 3));
   geometry.setAttribute('light', new BufferAttribute(new Float32Array(field.length * nv).fill(1), 1));
-  geometry.setAttribute('moss', new BufferAttribute(new Float32Array(field.length * nv), 1));
+  // L5: below zero, the rock's wet sheen (arch.ts WET_SHEEN) on every pebble near the waterline
+  geometry.setAttribute('moss', new BufferAttribute(new Float32Array(field.length * nv).fill(SD ? -1 : 0), 1));
   geometry.setAttribute('column', new BufferAttribute(column, 2));
   geometry.setAttribute('normal', new BufferAttribute(normal, 3));
   geometry.computeBoundingSphere();
