@@ -56,15 +56,22 @@ function goldenCover(): number {
 export const SR_STYLE = typeof location === 'undefined' || new URLSearchParams(location.search).get('cst') !== '0';
 const SR_COVER = 0.4;
 const sr = (own: CloudWeather): CloudWeather => (SR_STYLE ? { cover: SR_COVER, opacity: 0.95, lean: 0 } : own);
+/**
+ * s44 L7 (looks plan): `?bc=` Golden's and Blue hour's clouds. `1`: their own clouds with Golden's sun bank off (it read
+ * as violet shards through the puffs, not one bank); `sr`: Sunrise's clouds there too (the owner's ask in D73, tried a
+ * second time with the lit side held up so the cards do not all show their shade into the sun).
+ */
+export const BC = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('bc') ?? '');
+const srBc = (own: CloudWeather): CloudWeather => (BC === 'sr' ? { cover: SR_COVER, opacity: 0.95, lean: 0 } : own);
 
 export const CLOUD_WEATHER: Record<StopId, CloudWeather> = {
   // scattered fair-weather cumulus
   // s40 (the Golden render: a clear gold sky with a few lit puffs and one bank across the sun): 0.4 read as a lid; `?gcv=`
-  golden: { cover: goldenCover(), opacity: 0.95, lean: 0 },
+  golden: srBc({ cover: goldenCover(), opacity: 0.95, lean: 0 }),
   sunset: sr({ cover: tuneCover('ssv', 0.5), opacity: 0.9, lean: 0 }),
   dusk: { cover: tuneCover('dkv', 0.36), opacity: 0.92, lean: 0 },
   // s37 (19c): the render's cloud is dense away from the glow and breaks toward the arch
-  bluehour: { cover: 0.46, opacity: 0.88, lean: 0.14 },
+  bluehour: srBc({ cover: 0.46, opacity: 0.88, lean: 0.14 }),
   // the aurora rules: a few thin moonlit clouds
   night: { cover: 0.08, opacity: 0.55, lean: 0 },
   // s38 (Task 21h): the render's midnight sky is clear; the few cards read as dark smudges over the aurora (`?mcl=1`)

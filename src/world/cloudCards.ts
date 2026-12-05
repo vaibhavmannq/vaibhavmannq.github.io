@@ -41,7 +41,7 @@ import { mulberry32 } from '../shared/random';
 import type { LightUniforms } from './light';
 import type { WorldPart } from './part';
 import { blueGlowAim, blueGlowAimXZ } from './sky';
-import { blendWeather, CLOUD_WEATHER, leanShare, SHARE_CAP, SR_STYLE, TOWARD_GLOW, towardGlow } from './skyClouds';
+import { BC, blendWeather, CLOUD_WEATHER, leanShare, SHARE_CAP, SR_STYLE, TOWARD_GLOW, towardGlow } from './skyClouds';
 
 type V3 = Node<'vec3'>;
 type F = Node<'float'>;
@@ -109,7 +109,8 @@ const BANKS = 72;
  */
 const SUN_BANK = 12;
 const SUN_BANK_ON =
-  (typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('sunbank') ?? '')) !== '0';
+  (typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('sunbank') ?? '')) !== '0' &&
+  BC === '';
 const TOTAL = COUNT + BANKS + SUN_BANK;
 /** Cards live in a square this wide around the eye and wrap as the wind carries them (m). */
 const BOX = 72_000;
@@ -647,7 +648,9 @@ export function createCloudCards(
   // Sunrise's clouds by the hour (s40; the Sunrise render): stratocumulus lit from below by a low sun, pink-peach on the
   // side turned to it and on the thin base, mauve cores darker than the sky. Ratios on the card's own light (19c's rule).
   // D73: Sunrise's style also at Sunset (its own weight, HourPreset.sunsetLook); `?cst=0` the old Sunset clouds
-  const srOther = (SR_STYLE ? u.sunsetLook : float(0)) as unknown as F;
+  const srOther = (SR_STYLE ? u.sunsetLook : float(0))
+    .max(BC === 'sr' ? (u.grade as unknown as F).max(u.blueClouds as unknown as F) : float(0))
+    .min(1) as unknown as F;
   const sunriseBodyFn = Fn(([c, d, wr, base, g, skyL, skyC]: [V3, V3, F, F, F, F, V3]) => {
     const out = vec3(0).toVar();
     out.assign(c);
@@ -877,7 +880,10 @@ export function createCloudCards(
         const d = Math.sqrt(dist2[i] as number);
         const k = d > DRAW_MAX ? DRAW_MAX / d : 1;
         // D73: Sunrise's wider, flatter stratocumulus at Sunset too
-        const srK = SR_STYLE ? Math.max(u.sunrise.value, u.sunsetLook.value) : u.sunrise.value;
+        const srK = Math.max(
+          SR_STYLE ? Math.max(u.sunrise.value, u.sunsetLook.value) : u.sunrise.value,
+          BC === 'sr' ? Math.min(1, Math.max(u.grade.value, u.blueClouds.value)) : 0,
+        );
         const worldW = b.size * grow * k * (b.bank || b.sunBank ? 1 : 1 + 0.35 * srK);
         // far banks are seen nearly edge-on: flattened to a quarter, as distance flattens real clouds
         // Sunrise's stratocumulus (s40): the field cards flattened into streaks, wider
