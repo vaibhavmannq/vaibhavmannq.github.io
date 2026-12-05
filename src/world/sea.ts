@@ -11,6 +11,7 @@ import {
   mix,
   mx_noise_float,
   mx_noise_vec3,
+  mx_worley_noise_vec2,
   normalize,
   positionWorld,
   reflect,
@@ -71,8 +72,26 @@ const RIPPLES: [number, number, number][] = [
 const RP: number[] = [0.6, 0.5, 0.012];
 /** How much of the foam Dusk takes away (s35b, 18e); `?fm=` while tuning. */
 const FOAM_DUSK = (() => {
-  const v = Number.parseFloat(typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('fm') ?? ''));
+  const v = Number.parseFloat(
+    typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('fm') ?? ''),
+  );
   return Number.isFinite(v) ? v : 0.6;
+})();
+/**
+ * s44 L4 (looks plan): `?sh=1` the shore as the owner's beach references show it: a thin bright foam line at the
+ * water's edge that runs up the shallows and slides back (swash, a set every ~11 s, its phase drifting along the
+ * beach), lace of foam cells left behind it and trailing seaward, in place of the soft pale band. `?sh=0` the shore
+ * before. `?shk=period s,reach (m of depth, at most),line m,lace m` while tuning.
+ */
+export const SH = typeof location !== 'undefined' && new URLSearchParams(location.search).get('sh') === '1';
+const SHK: number[] = (() => {
+  const d = [11, 0.22, 0.35, 3];
+  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('shk') ?? '');
+  q.split(',').forEach((t, i) => {
+    const v = Number.parseFloat(t);
+    if (Number.isFinite(v) && i < d.length) d[i] = v;
+  });
+  return d;
 })();
 /** Dusk's wind heading (shots.json dusk world.windAz): the ripples run with it. */
 const DUSK_WIND_AZ = 305;
@@ -383,9 +402,69 @@ export function createSea(
   const sheet = smoothstep(1.0, 0.15, depth)
     .mul(smoothstep(0, 0.12, depth))
     .mul(0.45);
-  const foam = max(edge.mul(foamEdge), sheet.mul(foamSheet))
-    .mul(lace)
-    .mul(smoothstep(160.0, 40.0, dist));
+  let foam0 = max(edge.mul(foamEdge), sheet.mul(foamSheet)).mul(lace);
+  if (SH) {
+    // L4: the swash. Where the run is (0 back, 1 up the beach): up fast, back slow; its phase drifts along the shore
+    const drift = mx_noise_float(vec3(p.mul(0.035), 0.0));
+    const phase = time.div(SHK[0]).add(drift.mul(0.9)).fract();
+    const run = smoothstep(0.0, 0.22, phase).mul(float(1).sub(smoothstep(0.3, 1.0, phase)));
+    // the beach's slope, so the run and the lace are metres wide, not depth wide:
+    // First light's flat beach turned 0.15 m of depth into a net of foam metres across
+    // the slope from the depth's change pixel to pixel (what is drawn, so a flat bar reads flat)
+    const slope = fwidth(depth).div(fwidth(p).length().max(1e-4)).max(0.004);
+    // the run up the shallows: SHK[1] m of depth at most, and never more than ~4 m of beach
+    const reach = slope.mul(4.0).min(SHK[1]);
+    const front = mix(reach, float(0.012), run);
+    // the lace: SHK[3] m wide behind the front, 0.7 of that before it, in depth
+    const band = slope.mul(SHK[3]);
+    // the line's width in depth, never under a pixel's worth (a thin line far off would crawl)
+    const w = max(slope.mul(SHK[2]), fwidth(depth).mul(1.5));
+    // foam cells: the gaps between Worley cells are the foam's threads (the lace of a spent wave)
+    const warp = mx_noise_vec3(vec3(p.mul(0.6), time.mul(0.05))).xy.mul(0.5);
+    const cells = mx_worley_noise_vec2(vec3(p.add(warp).mul(3.0), time.mul(0.12)));
+    // threads in patches, not one net: lace has holes and clots
+    const clots = smoothstep(
+      0.35,
+      0.75,
+      mx_noise_float(vec3(p.mul(0.9), time.mul(0.07)))
+        .mul(0.5)
+        .add(0.5),
+    );
+    // far off a cell is under a few pixels and the threads would fill in grey: there they fade to their average
+    const tiny = smoothstep(0.12, 0.45, fwidth(p).length().mul(3.0));
+    const threads = mix(float(1).sub(smoothstep(0.0, 0.1, cells.y.sub(cells.x))), float(0.18), tiny).mul(
+      clots.mul(0.85).add(0.15),
+    );
+    const fine = mx_noise_float(vec3(p.mul(7.0), time.mul(0.3)))
+      .mul(0.5)
+      .add(0.5);
+    const line = float(1)
+      .sub(smoothstep(w.mul(0.4), w, depth.sub(front).abs()))
+      .mul(smoothstep(0.15, 0.55, fine).mul(0.35).add(0.65));
+    // left behind as the water slides back: threads between the waterline and the front, thinning as it goes
+    const behind = smoothstep(front.add(w), front, depth)
+      .mul(smoothstep(front.sub(band), front, depth).pow(2))
+      .mul(smoothstep(0.0, 0.01, depth))
+      .mul(threads)
+      .mul(float(1).sub(run).mul(0.5).add(0.25));
+    // trailing seaward of the front, fading in ~0.15 m of depth
+    const trail = smoothstep(front.add(band.mul(0.7)), front, depth)
+      .pow(2)
+      .mul(step(front, depth))
+      .mul(threads)
+      .mul(0.45);
+    // the meniscus: a faint fixed line where the sand leaves the water
+    const rim = exp(depth.sub(0.008).div(0.012).pow(2).negate()).mul(0.35);
+    // on a near-flat bar a centimetre under (Golden's right), every point is "at the front" and "at the rim": foam
+    // there only as a little lace, or the whole bar fills white
+    const shelving = smoothstep(0.0015, 0.006, slope);
+    foam0 = max(line, rim)
+      .mul(shelving)
+      .max(max(behind, trail).mul(shelving.mul(0.85).add(0.15)))
+      .mul(foamEdge)
+      .add(sheet.mul(foamSheet).mul(0.25).mul(threads));
+  }
+  const foam = foam0.mul(smoothstep(160.0, 40.0, dist));
   col = mix(col, u.ambSky.mul(1.8).add(u.keyColor.mul(0.45)), foam.clamp(0, 1));
 
   const material = new MeshBasicNodeMaterial({ transparent: true });
