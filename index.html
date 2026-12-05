@@ -14,6 +14,11 @@
     <!-- owner, s33: the name and line hidden while the views are judged; back in M9 (?name=on shows them) -->
     <script>
       if (new URLSearchParams(location.search).get('name') !== 'on') document.documentElement.classList.add('no-masthead');
+      // L13 (s45): the loading screen's version, set before the first paint so the right one is drawn from the start
+      (function () {
+        var ld = new URLSearchParams(location.search).get('ld');
+        if (ld === 'lantern' || ld === 'horizon' || ld === 'still') document.documentElement.dataset.ld = ld;
+      })();
     </script>
   </head>
   <body>
@@ -44,6 +49,62 @@
       <div class="spots" id="lantern-twins" hidden></div>
       <button class="ride" id="ride" type="button" hidden>Next · <span class="ride__to"></span> <span aria-hidden="true">↓</span></button>
     </div>
+
+    <!-- L13 (s45): the loading screen, HTML and CSS only (no GPU); shown when <html data-ld> is set; src/loading/screen.ts -->
+    <div class="loader" id="loader" aria-hidden="true">
+      <div class="ld-still"></div>
+      <div class="ld-half ld-top"><div class="ld-sun"></div></div>
+      <div class="ld-half ld-bottom"></div>
+      <div class="ld-line"></div>
+      <div class="ld-halo"></div>
+      <svg class="ld-lantern" viewBox="0 0 100 120" aria-hidden="true">
+        <defs>
+          <linearGradient id="ld-paper" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#3a3038" />
+            <stop offset="1" stop-color="#4a3a34" />
+          </linearGradient>
+          <linearGradient id="ld-lit" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fff2d8" />
+            <stop offset="0.55" stop-color="#ffd08a" />
+            <stop offset="1" stop-color="#ff9a3c" />
+          </linearGradient>
+          <radialGradient id="ld-flame" cx="0.5" cy="0.85" r="0.55">
+            <stop offset="0" stop-color="#fff6e0" stop-opacity="1" />
+            <stop offset="0.35" stop-color="#ffc067" stop-opacity="0.8" />
+            <stop offset="1" stop-color="#ff8a30" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+        <path class="ld-body" d="M17 24 C28 18 38 25 50 21 C62 17 72 25 83 20 L80 103 C60 106 40 106 20 103 Z" fill="url(#ld-paper)" />
+        <path class="ld-body-lit" d="M17 24 C28 18 38 25 50 21 C62 17 72 25 83 20 L80 103 C60 106 40 106 20 103 Z" fill="url(#ld-lit)" />
+        <path class="ld-flame" d="M17 24 C28 18 38 25 50 21 C62 17 72 25 83 20 L80 103 C60 106 40 106 20 103 Z" fill="url(#ld-flame)" />
+        <path class="ld-folds" d="M36 23 L35 104 M64 21 L65 104 M18 62 C40 64 60 64 82 61" fill="none" />
+        <path class="ld-rim" d="M17 24 C28 18 38 25 50 21 C62 17 72 25 83 20" fill="none" />
+        <rect class="ld-base" x="22" y="102" width="56" height="5" rx="1.5" />
+      </svg>
+      <div class="ld-title">
+        <p class="ld-eyebrow">nine hours of light</p>
+        <h2 class="ld-name" id="ld-name">One Night on the Coast</h2>
+      </div>
+      <p class="ld-note"><span class="ld-note-text">lighting the coast</span> <span class="ld-pct" data-ld-pct>0</span></p>
+      <span class="ld-bar"></span>
+    </div>
+    <script>
+      // the horizon's title comes in letter by letter: one span per letter, its index for the stagger
+      (function () {
+        var h = document.getElementById('ld-name');
+        if (!h || !document.documentElement.dataset.ld) return;
+        var t = h.textContent;
+        h.setAttribute('aria-label', t);
+        h.textContent = '';
+        for (var i = 0; i < t.length; i++) {
+          var s = document.createElement('span');
+          s.textContent = t[i] === ' ' ? ' ' : t[i];
+          s.style.setProperty('--i', i);
+          s.setAttribute('aria-hidden', 'true');
+          h.appendChild(s);
+        }
+      })();
+    </script>
 
     <div class="track" id="track" aria-hidden="true"></div>
     <script type="module" src="/src/main.ts"></script>

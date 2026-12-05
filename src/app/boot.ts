@@ -23,6 +23,7 @@ import { STOP_IDS, type StopId, toThree, type Vec3 } from '../journey/types';
 import { createWalk } from '../journey/walk';
 import { createLoadingFlow, lightsLantern } from '../loading/flow';
 import { createLanternRoom, type LanternRoom, type RoomLook } from '../loading/lanternRoom';
+import { installLoadingScreen, type LoadingScreen, loadingVersion, mayLeave } from '../loading/screen';
 import { installHud } from '../overlay/hud';
 import { createJumps, snapStops, targetFromLocation } from '../overlay/links';
 import { installNightCursor } from '../overlay/nightCursor';
@@ -232,9 +233,12 @@ const yieldTask = () =>
 const SLICE_MS = 8;
 /** The lantern room never holds a first visit longer than this (spec §4.1: 5–15 s). */
 const ROOM_CAP_MS = 15000;
+/** L13 (s45): the loading screen when `?ld=` asks for one (src/loading/screen.ts); null for the old path. */
+let loadingScreen: LoadingScreen | null = null;
 const showProgress = (share: number) => {
   loadShare = Math.max(loadShare, share);
   showHairline(share);
+  loadingScreen?.progress(loadShare);
 };
 const showHairline = (share: number) =>
   document.getElementById('hairline')?.style.setProperty('--p', Math.min(1, Math.max(0, share)).toFixed(3));
@@ -897,8 +901,14 @@ export async function boot(): Promise<App> {
   })();
   const flow = createLoadingFlow({ storage: deviceStore, nowMs: () => performance.now(), capMs: ROOM_CAP_MS });
   const roomParam = new URLSearchParams(location.search).get('room');
+  // L13 (s45): with a loading screen (`?ld=`) there is no lantern room; the screen holds every visit, not only the first
+  const ldVersion = pipeline ? loadingVersion(location.search) : null;
+  if (ldVersion) loadingScreen = installLoadingScreen(ldVersion);
   let roomOn =
-    pipeline !== null && roomParam !== 'off' && (roomParam !== null || (!flow.skip && navigator.webdriver !== true));
+    pipeline !== null &&
+    loadingScreen === null &&
+    roomParam !== 'off' &&
+    (roomParam !== null || (!flow.skip && navigator.webdriver !== true));
   let room: LanternRoom | null = null;
   let worldLooping = false;
   let roomStep: (nowMs: number) => void = () => undefined;
@@ -1687,6 +1697,14 @@ export async function boot(): Promise<App> {
       // with the lantern room up, the room reveals the world (it waits up to its own cap, 15 s)
       if (roomOn) {
         requestAnimationFrame(watchReveal);
+        return;
+      }
+      // the loading screen waits for the whole opening stop (capped at 20 s), then plays its exit over the world
+      if (loadingScreen) {
+        if (mayLeave(performance.now(), share)) {
+          html.classList.add('is-scene-ready');
+          void loadingScreen.leave();
+        } else requestAnimationFrame(watchReveal);
         return;
       }
       if (share >= 1 || performance.now() >= revealBy) html.classList.add('is-scene-ready');
