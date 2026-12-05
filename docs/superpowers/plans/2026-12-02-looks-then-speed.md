@@ -87,6 +87,11 @@ any stop (the far land at these hours reads as silhouettes on the sky; the fog i
 mist at Golden, Sunset, Dusk, Blue hour, Before dawn: at Blue hour a glowing line at the stacks' feet (the 2 m layer
 seen from 500 m), at Dusk the shore washed flat (the "flat ghost" the owner rejected when Dusk's fog was halved).
 Code removed. Real layered distance would need a taller evening mist layer with its own top; carried, not planned.
+L9 far land, 2026-12-05: closed with no change (Claude's call). Tried `?fr=1`: two scales of patch and gully streaks
+on terrain past 60 m (then 25 m, double strength): no visible change at Midnight, a faint patchiness on Sunrise's far
+hills only. Midnight's "plastic" green slope behind the tree is the ridge's own near ground under the moon, and the far
+mountain is the deliberately soft massif of s38 (peaks.ts, owner night-sky refs), so neither is reached by a far-terrain
+shader. Carried: Midnight's mid slope needs its own surface (heath clumps, rock) as geometry or texture work.
 
 Reviews: the owner reviews **L1–L3** together, then **L4–L6**, then **L7–L9**, then **L10–L13**. After the last
 review the owner says "looks closed" and Phase 2 starts; nothing in the table is reopened after that.
