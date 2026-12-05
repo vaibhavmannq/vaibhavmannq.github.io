@@ -76,6 +76,11 @@ before). L4: a swash line every ~11 s with lace, sized from the depth's screen s
 white); L5: 800 wet pebbles in mixed sizes (was 500 dry); L6: cloudy paper, hotter core, sparser handwriting. Sand
 ripples not touched (Golden's foreground is the wet mirror). Costs carried to S2: L4 adds two noise and one Worley
 lookup per sea pixel near the shore; L5 +300 pebbles (~24k triangles, eye only).
+L7 clouds, 2026-12-05: Golden round 1, owner liked both `bc=1` and Sunrise's style; `bc=1` kept (the sun bank off:
+it read as violet shards, not one bank; `?sunbank=1` brings it back). Blue hour: round 1 (Sunrise's style) "looked
+bad"; round 2 kept ("bottom is better"): Sunrise's wider, flatter cards in Blue hour's own colours (`?bc=0` before).
+Carry: Blue hour's bands are smooth inside (no detail); a fix needs new card textures. `?sky=vol` stays opt-in (8.5 MB,
+over Golden's 5 MB budget; a late upgrade after first view belongs to S1 if wanted).
 
 Reviews: the owner reviews **L1–L3** together, then **L4–L6**, then **L7–L9**, then **L10–L13**. After the last
 review the owner says "looks closed" and Phase 2 starts; nothing in the table is reopened after that.

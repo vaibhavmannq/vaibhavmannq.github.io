@@ -57,11 +57,11 @@ export const SR_STYLE = typeof location === 'undefined' || new URLSearchParams(l
 const SR_COVER = 0.4;
 const sr = (own: CloudWeather): CloudWeather => (SR_STYLE ? { cover: SR_COVER, opacity: 0.95, lean: 0 } : own);
 /**
- * s44 L7 (looks plan): Golden's sun bank is off (owner kept `bc=1`; cloudCards.ts SUN_BANK_ON). Round 2 for Blue hour,
- * `?bc=bh`: Sunrise's wider, flatter cards (round 1's Sunrise style was less blobby but too white) in Blue hour's own
- * colours, its cover leaning away from the glow as before.
+ * s44 L7 (looks plan, owner kept both): Golden's sun bank is off (cloudCards.ts SUN_BANK_ON), and Blue hour has
+ * Sunrise's wider, flatter cards in its own colours (round 2; round 1's blobby crowd and the Sunrise style's white
+ * patches both read badly). `?bc=0` Blue hour's clouds before.
  */
-export const BC = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('bc') ?? '');
+export const BH_WIDE = typeof location === 'undefined' || new URLSearchParams(location.search).get('bc') !== '0';
 
 export const CLOUD_WEATHER: Record<StopId, CloudWeather> = {
   // scattered fair-weather cumulus
@@ -70,7 +70,7 @@ export const CLOUD_WEATHER: Record<StopId, CloudWeather> = {
   sunset: sr({ cover: tuneCover('ssv', 0.5), opacity: 0.9, lean: 0 }),
   dusk: { cover: tuneCover('dkv', 0.36), opacity: 0.92, lean: 0 },
   // s37 (19c): the render's cloud is dense away from the glow and breaks toward the arch
-  bluehour: BC === 'bh' ? { cover: SR_COVER, opacity: 0.92, lean: 0.14 } : { cover: 0.46, opacity: 0.88, lean: 0.14 },
+  bluehour: BH_WIDE ? { cover: SR_COVER, opacity: 0.92, lean: 0.14 } : { cover: 0.46, opacity: 0.88, lean: 0.14 },
   // the aurora rules: a few thin moonlit clouds
   night: { cover: 0.08, opacity: 0.55, lean: 0 },
   // s38 (Task 21h): the render's midnight sky is clear; the few cards read as dark smudges over the aurora (`?mcl=1`)

@@ -41,7 +41,16 @@ import { mulberry32 } from '../shared/random';
 import type { LightUniforms } from './light';
 import type { WorldPart } from './part';
 import { blueGlowAim, blueGlowAimXZ } from './sky';
-import { BC, blendWeather, CLOUD_WEATHER, leanShare, SHARE_CAP, SR_STYLE, TOWARD_GLOW, towardGlow } from './skyClouds';
+import {
+  BH_WIDE,
+  blendWeather,
+  CLOUD_WEATHER,
+  leanShare,
+  SHARE_CAP,
+  SR_STYLE,
+  TOWARD_GLOW,
+  towardGlow,
+} from './skyClouds';
 
 type V3 = Node<'vec3'>;
 type F = Node<'float'>;
@@ -880,8 +889,8 @@ export function createCloudCards(
         // D73: Sunrise's wider, flatter stratocumulus at Sunset too
         const srK = Math.max(
           SR_STYLE ? Math.max(u.sunrise.value, u.sunsetLook.value) : u.sunrise.value,
-          // L7 round 2 (`?bc=bh`): Sunrise's card shape at Blue hour, not its colours
-          BC === 'bh' ? Math.min(1, u.blueClouds.value) : 0,
+          // L7 (owner kept round 2): Sunrise's card shape at Blue hour, not its colours
+          BH_WIDE ? Math.min(1, u.blueClouds.value) : 0,
         );
         const worldW = b.size * grow * k * (b.bank || b.sunBank ? 1 : 1 + 0.35 * srK);
         // far banks are seen nearly edge-on: flattened to a quarter, as distance flattens real clouds
