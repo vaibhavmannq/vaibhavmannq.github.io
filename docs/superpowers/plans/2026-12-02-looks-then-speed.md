@@ -71,6 +71,11 @@ the grade (owner kept the original, D73); sea waves (D48, the owner's call, not 
 **Review log.** Batch 1 (L1–L3), round 1, 2026-12-05: owner "everything new looks better", all three kept and on by
 default (`?fl=0`, `?gf=0`, `?tr=0` give the look before). Cost found on the way: L2 tripled a tall tuft's triangles
 (27 → 90), L1 took thrift 87 → 129 and buttercups to 83; fps not measured yet, carried to S2.
+Batch 2 (L4–L6), round 1, 2026-12-05: owner "keep all three", on by default (`?sh=0`, `?sd=0`, `?lp=0` the look
+before). L4: a swash line every ~11 s with lace, sized from the depth's screen slope (a flat bar no longer fills
+white); L5: 800 wet pebbles in mixed sizes (was 500 dry); L6: cloudy paper, hotter core, sparser handwriting. Sand
+ripples not touched (Golden's foreground is the wet mirror). Costs carried to S2: L4 adds two noise and one Worley
+lookup per sea pixel near the shore; L5 +300 pebbles (~24k triangles, eye only).
 
 Reviews: the owner reviews **L1–L3** together, then **L4–L6**, then **L7–L9**, then **L10–L13**. After the last
 review the owner says "looks closed" and Phase 2 starts; nothing in the table is reopened after that.

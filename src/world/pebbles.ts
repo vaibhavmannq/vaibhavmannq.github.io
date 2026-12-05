@@ -33,11 +33,11 @@ export interface Pebble {
 }
 
 /**
- * s44 L5 (looks plan): `?sd=1` the pebbles as wet stones: more of them in a wider spread of sizes (a few the size of a
+ * s44 L5 (looks plan, owner kept it): on by default; the pebbles as wet stones: more of them in a wider spread of sizes (a few the size of a
  * fist), half sunk, and wet (the rock material's sheen over the waterline), so at a low sun their tops glint instead
  * of reading as black beads. `?sd=0` the pebbles before.
  */
-export const SD = typeof location !== 'undefined' && new URLSearchParams(location.search).get('sd') === '1';
+export const SD = typeof location === 'undefined' || new URLSearchParams(location.search).get('sd') !== '0';
 
 export const PEBBLES = { n: SD ? 800 : 500, near: 1.5, far: 30, spread: 0.9, size: 0.42 };
 

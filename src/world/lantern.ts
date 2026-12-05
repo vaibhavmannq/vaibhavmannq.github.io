@@ -72,11 +72,11 @@ type N3 = Node<'vec3'>;
 type N1 = Node<'float'>;
 
 /**
- * s44 L6 (looks plan): `?lp=1` the paper as paper in the light (the owner's getty clip, the lantern photos): cloudy
+ * s44 L6 (looks plan, owner kept it): on by default; the paper as paper in the light (the owner's getty clip, the lantern photos): cloudy
  * thickness and long fibres the candle shows through, a hotter core low on each face, and Golden's handwriting as a few
  * larger strokes instead of rows of dots. `?lp=0` the paper before.
  */
-export const LP = typeof location !== 'undefined' && new URLSearchParams(location.search).get('lp') === '1';
+export const LP = typeof location === 'undefined' || new URLSearchParams(location.search).get('lp') !== '0';
 
 /**
  * The paper look, shared by every lantern (owner `lanterns` video 4, frames 0.5–9.2 s; m3-cove-references "Lanterns"):

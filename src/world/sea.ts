@@ -78,12 +78,12 @@ const FOAM_DUSK = (() => {
   return Number.isFinite(v) ? v : 0.6;
 })();
 /**
- * s44 L4 (looks plan): `?sh=1` the shore as the owner's beach references show it: a thin bright foam line at the
+ * s44 L4 (looks plan, owner kept it): on by default; the shore as the owner's beach references show it: a thin bright foam line at the
  * water's edge that runs up the shallows and slides back (swash, a set every ~11 s, its phase drifting along the
  * beach), lace of foam cells left behind it and trailing seaward, in place of the soft pale band. `?sh=0` the shore
  * before. `?shk=period s,reach (m of depth, at most),line m,lace m` while tuning.
  */
-export const SH = typeof location !== 'undefined' && new URLSearchParams(location.search).get('sh') === '1';
+export const SH = typeof location === 'undefined' || new URLSearchParams(location.search).get('sh') !== '0';
 const SHK: number[] = (() => {
   const d = [11, 0.22, 0.35, 3];
   const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('shk') ?? '');
