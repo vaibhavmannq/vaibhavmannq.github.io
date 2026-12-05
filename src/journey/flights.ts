@@ -124,7 +124,11 @@ export const FLIGHT_OVERRIDES: Partial<Record<FlightKey, Vec3[]>> = {
   // s43b (no dead stretch; the generated 403 m glide was 2.5 s of empty haze): off the ridge down its flank, across the
   // moor ~50 m up (ground 25–72 m), then the cave's approach as before (APPROACH)
   'midnight>beforedawn': [
-    [560.0, -905.0, 255.0],
+    // L12 (s45): lift off the ridge before dropping down its flank: the old first point (560, -905, 255) took the camera
+    // down the slope while the gaze still held Midnight's westward view, the hillside filling the frame a few metres
+    // off (~1.5 s of near-black, t 0.08-0.18)
+    [588.0, -933.0, 290.0],
+    [552.0, -890.0, 258.0],
     [510.0, -850.0, 150.0],
     [440.0, -765.0, 85.0],
     [340.0, -640.0, 118.0],
