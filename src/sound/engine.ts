@@ -47,6 +47,10 @@ export interface Sound {
   gust(amp: number): void;
 }
 
+/** s50, temporary: `?rush=0` turns the air rush off, for the owner to compare by ear. */
+const RUSH_ON =
+  (typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('rush') ?? '')) !== '0';
+
 const stopEye = (id: StopId): Vec3 => toThree([SHOTS[id].cam[0], SHOTS[id].cam[1], SHOTS[id].eyeZ]);
 
 export function createSound(base = `${WORLD}sound/`): Sound {
@@ -111,7 +115,7 @@ export function createSound(base = `${WORLD}sound/`): Sound {
     const w = current.hourWeight;
     const beaufort = HOURS[a].world.beaufort * (1 - w) + HOURS[b].world.beaufort * w;
     const eye = eyeAt?.position ?? (w < 0.5 ? stopEye(a) : stopEye(b));
-    return mix({ a, b, w, beaufort, eye, gust: gustNow, speed });
+    return mix({ a, b, w, beaufort, eye, gust: gustNow, speed: RUSH_ON ? speed : 0 });
   };
 
   return {
