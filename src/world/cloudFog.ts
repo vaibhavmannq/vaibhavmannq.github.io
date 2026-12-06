@@ -58,7 +58,8 @@ export function createCloudFog(sky: Sky): CloudFog {
   material.opacityNode = opacity;
   const shell = new Mesh(new SphereGeometry(600, 32, 16), material);
   shell.name = 'cloudshell';
-  shell.renderOrder = 10;
+  // drawn before the pass's cards (renderOrder 9): they write no depth, so a shell drawn after would cover them
+  shell.renderOrder = 8;
   shell.frustumCulled = false;
   shell.visible = false;
   return {

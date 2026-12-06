@@ -111,6 +111,7 @@ import {
   shellSampler,
   WALK_DEPTH,
 } from '../world/passage';
+import { createPassClouds, placePassCards } from '../world/passClouds';
 import { createPeaks } from '../world/peaks';
 import { createPebbles } from '../world/pebbles';
 import { createPlankton, planktonStirs, waterline } from '../world/plankton';
@@ -1403,7 +1404,15 @@ export async function boot(): Promise<App> {
     if (!flight && app.heightAt) {
       // the white fade over the last 30 m (s46 owner ride: 62 m at the end's slow pace was 10 s of white; F5 designs the end)
       const table = buildTable(flightKeys(), app.heightAt, (at) => uOfAt(track, at));
-      flight = createFlight(table, { from: 30, full: 6 }, cloudProfile(table, passRanges(FLIGHT_PATH, table)));
+      const ranges = passRanges(FLIGHT_PATH, table);
+      flight = createFlight(table, { from: 30, full: 6 }, cloudProfile(table, ranges));
+      // the cards rushing past inside each pass (F2 Task 3)
+      if (app.cloudFog)
+        void compileThenAdd(
+          app,
+          createPassClouds(app.cloudFog, placePassCards(table, ranges, app.heightAt)),
+          'passclouds',
+        );
       flightUi.ready();
     }
     // TEMP (F2 shots): `?seek=<m>` jumps the flight there once it starts

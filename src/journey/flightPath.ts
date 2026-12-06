@@ -137,7 +137,7 @@ export const FLIGHT_PATH: readonly Segment[] = [
       { x: -280, y: -300, agl: 30, minZ: 90, v: 40, at: 'night>midnight@0.1' },
       { x: -200, y: -340, agl: 30, minZ: 150, v: 90, at: 'night>midnight@0.16' },
       { x: 250, y: -640, agl: 40, minZ: 330, v: 160, at: 'night>midnight@0.6' },
-      { x: 530, y: -815, agl: 30, minZ: 310, v: 80, at: 'night>midnight@0.88' },
+      { x: 530, y: -815, agl: 30, minZ: 345, v: 80, at: 'night>midnight@0.88' },
     ],
   },
   {
@@ -146,7 +146,7 @@ export const FLIGHT_PATH: readonly Segment[] = [
       // s46 owner ride: the crest's high south end is a bare block that fills the frame from any side. Down the low north
       // end of the crest (the block far ahead against the sky), a right turn at the deck into Midnight's own view (west,
       // the aurora), straight off the edge over the drop
-      { x: 588, y: -862, agl: 8, v: 26, at: 'night>midnight@0.94' },
+      { x: 580, y: -858, agl: 30, minZ: 335, v: 30, at: 'night>midnight@0.94' },
       { x: 601, y: -905, agl: 5, v: 18, at: 'night>midnight@0.98' },
       { x: 602, y: -938, agl: 3, v: 14, at: 'midnight>beforedawn@0.02' },
       { x: 594, y: -950, agl: 3, v: 13, at: 'midnight>beforedawn@0.04' },
