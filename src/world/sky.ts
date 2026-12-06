@@ -29,7 +29,7 @@ import { SHOTS } from '../journey/shots';
 import { type LightUniforms, MIN_MOON_RADIUS } from './light';
 import type { WorldPart } from './part';
 import { slotTexture } from './slotTexture';
-import { createVolClouds, type VolNoise } from './volClouds';
+import { createVolClouds, highSheetScale, type VolNoise } from './volClouds';
 
 type V3 = Node<'vec3'>;
 type F = Node<'float'>;
@@ -365,7 +365,10 @@ export function createSky(
       const above = smoothstep(0.08, 0.3, dir.y).mul(u.dawnBank);
       // and brightest toward the coming sun (straight out of the cave's mouth): a broad pale lobe
       const flat = normalize(vec3(dir.x, 0, dir.z).add(vec3(0.0001, 0, 0)));
-      const lobe = smoothstep(0.55, 0.98, dot(flat, sunFlat())).mul(above);
+      // s49 (s50's ask): a broad cosine falloff; smoothstep(0.55, 0.98) went from full to none over ~45° of azimuth and
+      // a wide lens in move 4 saw it as a pink/navy seam down the sky
+      const lt = dot(flat, sunFlat()).mul(0.5).add(0.5);
+      const lobe = lt.mul(lt).mul(lt).mul(above);
       out.assign(
         mix(mix(c, DAWN_BAND_HUE.mul(lc.mul(0.3)), band), DAWN_WHITE.mul(lc), lobe.mul(0.5)).mul(
           above.mul(0.55).add(lobe.mul(0.5)).add(1),
@@ -475,6 +478,51 @@ export function createSky(
       .mul(smoothstep(-0.02, 0.01, dir.y));
     col = col.add(mix(u.keyColor, vec3(1, 0.95, 0.85), 0.6).mul(gs));
   }
+  // s49 (s50's ask; the Sunrise render): Sunrise's sun was a pale dot in a pale sky. A warm disc with a hot core, a
+  // peach bloom ~4° and a wide warm lobe ~20° that tints the sky (and the clouds' fade) toward it. Sunrise's own
+  // weight, its own uniform branch (no other hour pays). `?srsun=core,bloom,lobe` while tuning.
+  const SR_SUN = (() => {
+    const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('srsun') ?? '');
+    const v = q.split(',').map(Number);
+    return [0, 1, 2].map((i, k) =>
+      Number.isFinite(v[i]) && q !== '' ? (v[i] as number) : ([6, 0.8, 0.5][k] as number),
+    );
+  })();
+  const sunriseSunFn = Fn(([c, d]: [V3, V3]) => {
+    const out = vec3(0).toVar();
+    out.assign(c);
+    If(u.sunrise.greaterThan(0.001), () => {
+      const cs = max(dot(d, u.keyDir as unknown as V3), 0);
+      // fresh nodes only in this branch (s43b's trap: a node first built inside one branch reads as zero elsewhere)
+      const sunOnly = float(1).sub(step(0.001, u.moonStrength as unknown as F));
+      const k = u.sunrise
+        .mul(u.road)
+        .mul(sunOnly)
+        .mul(smoothstep(-0.02, 0.01, d.y));
+      const l = dot(out, vec3(0.2126, 0.7152, 0.0722));
+      // the lobe: the sky's own brightness, turned peach and lifted toward the sun
+      const lobe = cs.pow(14).mul(SR_SUN[2]).mul(k);
+      out.assign(mix(out, vec3(1.0, 0.7, 0.5).mul(l.mul(1.25)), lobe.min(0.85)));
+    });
+    return out;
+  });
+  col = sunriseSunFn(col, dir) as unknown as V3;
+  // the disc and bloom go on after the high sheet (below): the sun shines through thin high cloud
+  const sunriseBloomFn = Fn(([c, d]: [V3, V3]) => {
+    const out = vec3(0).toVar();
+    out.assign(c);
+    If(u.sunrise.greaterThan(0.001), () => {
+      const cs = max(dot(d, u.keyDir as unknown as V3), 0);
+      const sunOnly = float(1).sub(step(0.001, u.moonStrength as unknown as F));
+      const k = u.sunrise
+        .mul(u.road)
+        .mul(sunOnly)
+        .mul(smoothstep(-0.02, 0.01, d.y));
+      const bloom = cs.pow(12000).mul(SR_SUN[0]).add(cs.pow(700).mul(SR_SUN[1]));
+      out.addAssign(vec3(1.0, 0.56, 0.3).mul(bloom).mul(k));
+    });
+    return out;
+  });
 
   // Crepuscular rays (Task 16g, s34; reference book §light): a low sun behind cloud past the horizon throws a fan of
   // light and shadow beams across the hazy sky, radiating from the sun, strongest 3-30° from it, gone by ~60°. Each beam
@@ -550,7 +598,9 @@ export function createSky(
   const moonDark = float(1).sub(smoothstep(r2a, r2b, float(1).sub(dot(dir, u.moonShadowDir)).mul(2)));
   const moonLitPart = disc.mul(float(1).sub(moonDark));
   const earthshine = disc.mul(moonDark).mul(0.035);
-  const halo = toMoon.max(0).sqrt().div(radius.mul(4)).negate().exp().mul(u.moonLit.mul(0.7).add(0.3)).mul(0.18);
+  // s49 (s50's ask; owner night-sky 3): a crescent's halo is small and faint; the old e-fold of 4 radii (~3°) with the
+  // bloom read as a full moon's glow. Now 1.8 radii, and weaker the thinner the crescent.
+  const halo = toMoon.max(0).sqrt().div(radius.mul(1.8)).negate().exp().mul(u.moonLit.mul(0.8).add(0.2)).mul(0.16);
   col = col.add(vec3(1.0, 0.98, 0.94).mul(moonLitPart.add(earthshine)).mul(u.moonStrength).mul(0.1));
   col = col.add(vec3(0.75, 0.82, 1.0).mul(halo).mul(u.moonStrength).mul(0.1));
 
@@ -598,14 +648,19 @@ export function createSky(
   col = col.add(starField());
   // s43b: the volumetric clouds over everything above (sun, moon, stars), `?sky=vol`
   const vc = vol
-    ? createVolClouds(vol, {
-        keyDir: u.keyDir as unknown as Node<'vec3'>,
-        keyColor: u.keyColor as unknown as Node<'vec3'>,
-        keyStrength: u.keyStrength as unknown as Node<'float'>,
-        moonStrength: u.moonStrength as unknown as Node<'float'>,
-      })
+    ? createVolClouds(
+        vol,
+        {
+          keyDir: u.keyDir as unknown as Node<'vec3'>,
+          keyColor: u.keyColor as unknown as Node<'vec3'>,
+          keyStrength: u.keyStrength as unknown as Node<'float'>,
+          moonStrength: u.moonStrength as unknown as Node<'float'>,
+        },
+        highSheetScale(),
+      )
     : null;
   if (vc) col = vc.apply(col, dir, colorAt(normalize(vec3(0.02, 1, 0.01))), horizonAt(dir));
+  col = sunriseBloomFn(col, dir) as unknown as V3;
 
   // the clouds (Task 12, s32) are their own part (cloudCards.ts): cards in the world, drawn over this dome
 

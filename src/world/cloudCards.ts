@@ -787,9 +787,19 @@ export function createCloudCards(
   material.colorNode = col;
   const a2 = SUNSET_ON || DUSK_ON || BH_EDGE[1] > 0 ? (ssDkAlphaFn(a) as unknown as F) : a;
   const blueA = bclOn ? (blueAlphaFn(a2, dir) as unknown as F) : a2;
-  material.opacityNode = (DAWN_ON ? (dawnAlphaFn(blueA, dir) as unknown as F) : blueA)
-    .mul(info.y)
-    .mul(smoothstep(0.0, 0.02, dir.y));
+  // s49 (s50's ask, the Sunrise render): at Sunrise the cards open round the sun (~3–7°), so its disc and bloom show
+  // and the nearest cloud edges catch it; Sunrise's own branch
+  const sunriseAlphaFn = Fn(([al, d]: [F, V3]) => {
+    const out = float(0).toVar();
+    out.assign(al);
+    If(u.sunrise.greaterThan(0.001), () => {
+      const toward = smoothstep(0.992, 0.9985, dot(d, normalize(u.keyDir as unknown as V3)));
+      out.assign(out.mul(float(1).sub(toward.mul(u.sunrise).mul(0.92))));
+    });
+    return out;
+  });
+  const dawnA = DAWN_ON ? (dawnAlphaFn(blueA, dir) as unknown as F) : blueA;
+  material.opacityNode = (sunriseAlphaFn(dawnA, dir) as unknown as F).mul(info.y).mul(smoothstep(0.0, 0.02, dir.y));
 
   const mesh = new Mesh(geo, material);
   mesh.frustumCulled = false;

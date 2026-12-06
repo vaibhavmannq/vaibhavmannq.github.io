@@ -129,7 +129,7 @@ import { loadSurfaces, scansFor } from '../world/surface';
 import { baseGeometrySteps, createTerrain } from '../world/terrain';
 import { scatterTussocks } from '../world/tussocks';
 import { createVines, vineLeaves } from '../world/vines';
-import { loadVolNoise, volCloudsOn } from '../world/volClouds';
+import { highSheetScale, loadVolHigh, loadVolNoise, volCloudsOn } from '../world/volClouds';
 import { shellGeometrySteps, shellLedgePlants, shellTop, wallKind } from '../world/wallShell';
 import { createWaterfall } from '../world/waterfall';
 import { installBench } from './bench';
@@ -1066,7 +1066,9 @@ export async function boot(): Promise<App> {
   const mode = skyMode(location.search);
   // s43b: the volumetric clouds (`?sky=vol`): their noise arrives before the sky is built (8.5 MB; no cards with them)
   const volNoise = volCloudsOn() ? await loadVolNoise(`${WORLD}clouds/`).catch(() => null) : null;
-  const sky = createSky(light, skies, blank, volNoise);
+  // s49: the volumetric high sheet alone over the cards (`?hs=`): its weather texture only (1 MB)
+  const highNoise = !volNoise && highSheetScale() > 0 ? await loadVolHigh(`${WORLD}clouds/`).catch(() => null) : null;
+  const sky = createSky(light, skies, blank, volNoise ?? highNoise);
   // Distance fades into the sky's own horizon colour, not a separate fog colour (see sky.ts horizonAt).
   // First light's mist (plan M3 Task 3) is height fog in the same colour, folded into the one fog: no draw, and the
   // mirror pass shows it because it renders this scene. Zero at every hour but First light and Sunrise.
@@ -1079,7 +1081,13 @@ export async function boot(): Promise<App> {
   const toPx = positionWorld.sub(cameraPosition);
   const sunFlat = normalize(vec3(light.keyDir.x, 0, light.keyDir.z).add(vec3(0.0001, 0, 0)));
   const towardSun = smoothstep(0.2, 0.8, dot(normalize(vec3(toPx.x, 0, toPx.z).add(vec3(0.0001, 0, 0))), sunFlat));
-  const far = smoothstep(500, 2600, toPx.length()).mul(towardSun).mul(light.sunrise).mul(0.92);
+  // s49 (s50's ask): and beyond ~2.5 km in every direction, so the far plain past the coast fades into the dawn haze
+  // instead of a dark band along the horizon (move 4's descent)
+  const far = smoothstep(500, 2600, toPx.length())
+    .mul(towardSun)
+    .max(smoothstep(2500, 6000, toPx.length()).mul(0.85))
+    .mul(light.sunrise)
+    .mul(0.92);
   // (s47: the cloud passes' fog and shell are gone, owner: "i don't like the concept of clouds at all")
   scene.fogNode = fog(
     sky.horizonAt(positionWorld.sub(cameraPosition)),
