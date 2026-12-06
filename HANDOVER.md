@@ -5,10 +5,12 @@ That is the whole ritual: three files, ten minutes, and you know exactly what to
 not required reading; dig into them only when a decision needs its context.
 
 Last updated: 2026-12-06, session s46 (see `docs/handover/sessions/2026-12-06-s46-one-flight-f1.md` and its "Next (exact)").
-**The plan is D78: Coast becomes one continuous flight**, spec `docs/superpowers/specs/2026-12-06-coast-one-flight-design.md`,
-phases F1–F6. **F1 done on `world`** (d3741ae, not pushed): the flight engine, the whole route clear of every mesh, the
-flight is the page. Next: the owner rides it, the phone ride, then F2 (cloud passes). Do not deploy Coast before F5
-(no calm mode, no no-GPU fallback yet). The live world (https://vaibhavmannq.github.io/coast/) is still s45's journey.
+**The plan is D79/D80: Coast shows the owner's skills in four scenes, the viewer in control; 5 sessions (s47–s51), then
+ship to /coast/ and stop.** Vision (approved): `docs/superpowers/specs/2026-12-06-coast-four-scenes-vision.md`; it
+replaces the one-flight spec's goal, route and timing (D78), keeping its engine, clearance, cloud fog and cards (F1, F2
+Tasks 1–3 on `world`, not pushed). Next: s47 = vision session 1 (four-scene route; rest, Go on, Back, Pause).
+The live world (https://vaibhavmannq.github.io/coast/) is still s45's journey; the one-flight preview is at
+https://vaibhavmannq.github.io/coast/flight/ (noindex).
 The world is not the portfolio (D74). Older plans are records, not to-do lists.
 **After the three files of the ritual, also read
 `docs/superpowers/specs/2026-11-11-world-design-amendment-1.md` and `docs/handover/research/README.md`.**

@@ -1,6 +1,6 @@
 // One flight (plan F1 Task 5): ride the flight off-screen in the quiet Chrome, press Fly, screenshot every STEP ms with
 // the camera's position, until the end card; fps per window. Usage: node tools/journey/ride-flight.mjs outDir [W H query step_ms]
-// Needs the dev server (npm run dev, port 5173).
+// Needs the dev server (npm run dev, port 5173), or RIDE_URL=<a built copy>.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { quietChromium } from '../../.superpowers/quiet-browser.mjs';
 
@@ -11,7 +11,7 @@ const page = await browser.newPage({ viewport: { width: +W, height: +H }, device
 const logs = [];
 page.on('console', (m) => logs.push(`${m.type()}: ${m.text()}`));
 page.on('pageerror', (e) => logs.push(`pageerror: ${e.message}`));
-await page.goto(`http://localhost:5173/?${q}`, { timeout: 180000, waitUntil: 'commit' });
+await page.goto(`${process.env.RIDE_URL ?? "http://localhost:5173/"}?${q}`, { timeout: 180000, waitUntil: 'commit' });
 const t0 = Date.now();
 await page.waitForSelector('.flight-go:not([hidden])', { timeout: 180000 });
 logs.push(`ready after ${Date.now() - t0} ms`);
