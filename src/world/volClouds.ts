@@ -155,7 +155,7 @@ const SHEET: Record<StopId, SheetHour> = {
   midnight: { cover: 0, streak: 0.8, light: 1, amb: 1, dens: 1 },
   beforedawn: { cover: 0, streak: 0.9, light: 1, amb: 1, dens: 1 },
   firstlight: { cover: 0, streak: 0.45, light: 1, amb: 1, dens: 1 },
-  sunrise: { cover: 1.2, streak: 0.8, light: 0.7, amb: 1.1, dens: 0.9, sat: 1.45 },
+  sunrise: { cover: 1.0, streak: 0.45, light: 0.7, amb: 1.1, dens: 0.9, sat: 1.45 },
 };
 const VCD = Number(QS.get('vcd') ?? 0);
 const EARTH_R = 6_360_000;
