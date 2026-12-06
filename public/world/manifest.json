@@ -400,8 +400,8 @@
   },
   {
    "path": "sky/beforedawn-clear.jpg",
-   "bytes": 62994,
-   "sha256": "900f7600187c7fcf073546e42169a728cc9435456e83321f475de3bd82364497",
+   "bytes": 66491,
+   "sha256": "6162f714ae1edd298165fe66d6802ff088fd8a28043ceece25bb0eb7dc9fe391",
    "stage": "B",
    "stops": [
     "beforedawn"

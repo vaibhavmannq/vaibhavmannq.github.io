@@ -1079,7 +1079,13 @@ export async function boot(): Promise<App> {
   const toPx = positionWorld.sub(cameraPosition);
   const sunFlat = normalize(vec3(light.keyDir.x, 0, light.keyDir.z).add(vec3(0.0001, 0, 0)));
   const towardSun = smoothstep(0.2, 0.8, dot(normalize(vec3(toPx.x, 0, toPx.z).add(vec3(0.0001, 0, 0))), sunFlat));
-  const far = smoothstep(500, 2600, toPx.length()).mul(towardSun).mul(light.sunrise).mul(0.92);
+  // s49 (s50's ask): and beyond ~2.5 km in every direction, so the far plain past the coast fades into the dawn haze
+  // instead of a dark band along the horizon (move 4's descent)
+  const far = smoothstep(500, 2600, toPx.length())
+    .mul(towardSun)
+    .max(smoothstep(2500, 6000, toPx.length()).mul(0.85))
+    .mul(light.sunrise)
+    .mul(0.92);
   // (s47: the cloud passes' fog and shell are gone, owner: "i don't like the concept of clouds at all")
   scene.fogNode = fog(
     sky.horizonAt(positionWorld.sub(cameraPosition)),
