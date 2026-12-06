@@ -579,3 +579,16 @@ feels like a trick); the cave removed; the wind sea default; one name, Coast, sh
 pause and a calm reduced-motion mode; clearance and dead-stretch checks; phases F1–F6, 9–10 sessions, the owner riding
 each phase on laptop and phone. Claude's calls in its §11 (2:40 long, the hour name fading in, no scroll, Fly pressed,
 the old journey deleted on approval, no mid-flight links): **owner: "all good, approved. go ahead".**
+
+**D79 · 2026-12-06 · (owner) Coast shows skills, four scenes, the viewer in control; 5 sessions then ship and stop.**
+A friend reviewed the live site ("so many views, too much camera movement, wasted movement, too much topology; plan
+your vision properly") and then the one-flight preview (https://vaibhavmannq.github.io/coast/flight/, noindex): "looks
+cool, but with no ability to stop it's forceful; holding is slow, not stop; count the scenes by what you want to
+showcase, each scene should have a meaning; if you roam without a goal you will build nothing good". Claude agreed:
+the goal had moved three times since D72's finish line, and Coast is the portfolio's lead project whatever we call it.
+Owner chose: **Coast's goal is to show his skills** (over "something to share" and "finish and stop"), and a time box of
+**5 sessions** (over 3 and no limit). Claude proposed four scenes, each showing one skill (the cove: light on water;
+the arch: composition; the falls: effects; the inlet: time of day), each a short deliberate move that ends at rest,
+the viewer choosing Go on / Back / Pause, three cloud passes between. Vision page:
+`docs/superpowers/specs/2026-12-06-coast-four-scenes-vision.md` (awaiting approval). The one-flight F2 work stops at
+Task 3 (fog, cards: kept); Task 4 (acts) stays off; D78's route and 2:40 are replaced.
