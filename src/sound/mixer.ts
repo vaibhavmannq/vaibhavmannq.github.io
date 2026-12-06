@@ -14,7 +14,6 @@ export const LOOPS = [
   'falls',
   'night-air',
   'ridge-wind',
-  'cave',
   'dawn-chorus',
 ] as const;
 export type LoopId = (typeof LOOPS)[number];
@@ -23,7 +22,7 @@ export type Levels = Record<LoopId, number>;
 /**
  * Each place's bed, 0..1 per loop (book §11): calm water laps in the cove; Dusk adds the turf's crickets; Blue hour is
  * open swell against the stacks; Night the falls (placed, see `fallsNear`) under a faint night air; Midnight the ridge's
- * wind; Before dawn the cave; the dawn chorus starts thin at First light and swells to Sunrise.
+ * wind; Before dawn the night air thinning and the first birds (s50: no cave since D78); the dawn chorus starts thin at First light and swells to Sunrise.
  */
 export const BED: Record<StopId, Partial<Levels>> = {
   golden: { 'cove-lap': 1 },
@@ -35,7 +34,9 @@ export const BED: Record<StopId, Partial<Levels>> = {
   bluehour: { 'cove-lap': 0.5, 'open-sea': 0.18, 'night-air': 0.25 },
   night: { 'night-air': 0.55 },
   midnight: { 'ridge-wind': 1, 'night-air': 0.35 },
-  beforedawn: { cave: 1 },
+  // s50: the cave is gone (D78) but its loop played at full through move 4's Before dawn light. Up on the high ground
+  // before dawn: the night air thinning, a breeze, the first birds (reference book §11: the chorus starts before sunrise)
+  beforedawn: { 'night-air': 0.45, 'ridge-wind': 1, 'dawn-chorus': 0.15 },
   firstlight: { 'cove-lap': 0.6, 'dawn-chorus': 0.3 },
   sunrise: { 'cove-lap': 0.7, 'dawn-chorus': 1 },
 };
@@ -89,18 +90,33 @@ export interface MixInput {
   eye: Vec3;
   /** Sunset's gust now, 0..1, already weighted by how much of Sunset this frame is (Task 16k) */
   gust?: number;
+  /** s50: the camera's speed, m/s (the flight's crossings reach 300-400 m/s) */
+  speed?: number;
+}
+
+/**
+ * s50: air rushing past as the camera flies (move 3 crossed 1.9 km at up to 400 m/s, 60 m up, in silence: Night's wind
+ * is force 0). Nothing at a rest or a glide (under RUSH_FROM m/s), RUSH_MAX on the wind loop from RUSH_FULL m/s. Pure.
+ */
+export const RUSH_FROM = 30;
+export const RUSH_FULL = 300;
+export const RUSH_MAX = 0.4;
+export function rush(speed: number): number {
+  const t = Math.min(1, Math.max(0, (speed - RUSH_FROM) / (RUSH_FULL - RUSH_FROM)));
+  return RUSH_MAX * t * t * (3 - 2 * t);
 }
 
 /** How much a full gust adds to the wind loop. */
 export const GUST_SWELL = 0.55;
 
 /** Every loop's level, 0..~1.3, for this frame. Pure. */
-export function mix({ a, b, w, beaufort, eye, gust = 0 }: MixInput): Levels {
+export function mix({ a, b, w, beaufort, eye, gust = 0, speed = 0 }: MixInput): Levels {
   const out = Object.fromEntries(LOOPS.map((id) => [id, 0])) as Levels;
   for (const id of LOOPS) out[id] = (BED[a][id] ?? 0) * (1 - w) + (BED[b][id] ?? 0) * w;
   out['ridge-wind'] *= windLevel(beaufort);
   // a gust is heard as the wind rising for its few seconds (spec §4.5's cue)
   out['ridge-wind'] += GUST_SWELL * gust;
+  out['ridge-wind'] += rush(speed);
   out['cove-lap'] *= shoreNear(eye[1]);
   out.falls = fallsNear(eye);
   return out;

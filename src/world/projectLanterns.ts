@@ -55,6 +55,9 @@ const LIFT = 0.35;
 /** `?pl=old`: the project lanterns before Task 20e (s37). */
 const OLD_PL =
   (typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('pl') ?? '')) === 'old';
+/** s50: `?s50=0` shows R3 as before s50's look changes (lantern frame and tone; the falls' fray and softer spray). */
+export const S50_LOOK =
+  (typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('s50') ?? '')) !== '0';
 /** Task 20e: the float shrunk under the paper (xz, y), as Golden's (D61), so the paper sits on the water. */
 const FLOAT_IN = { xz: 0.78, y: 0.4 };
 
@@ -153,7 +156,24 @@ export function createProjectLanterns(reduced: boolean): ProjectLanterns {
   const warm = OLD_PL
     ? mix(vec3(1.0, 0.56, 0.26), vec3(1.06, 0.5, 0.2), isMine)
     : mix(vec3(1.0, 0.82, 0.62), vec3(1.05, 0.74, 0.5), isMine);
-  const paperCol = paperLit(p, paper.w, paper.h, glow).mul(warm);
+  let paperCol = paperLit(p, paper.w, paper.h, glow).mul(warm);
+  if (S50_LOOK) {
+    // s50 (full-size review: two blown-out cream boxes, owner lanterns ref "cubes on a float, bright at the bottom"): the
+    // candle's level brightest and the top a little dimmer, so the paper shows a gradient instead of clipping white; thin
+    // dark posts at the four corners and a rail at the foot (the frame that holds the paper, book §7)
+    const yN = p.y.div(paper.h).add(0.5).clamp(0, 1);
+    const half = yN
+      .mul(0.1)
+      .add(1)
+      .mul(paper.w / 2);
+    const ax = p.x.abs().div(half);
+    const az = p.z.abs().div(half);
+    const post = smoothstep(0.9, 0.97, ax).mul(smoothstep(0.9, 0.97, az));
+    const rail = float(1).sub(smoothstep(0.03, 0.08, yN));
+    const frame = post.max(rail.mul(0.8));
+    const tone = mix(float(1), float(0.6), smoothstep(0.2, 1.0, yN));
+    paperCol = paperCol.mul(tone).mul(float(1).sub(frame.mul(0.82)));
+  }
   const floatCol = vec3(0.03, 0.022, 0.016).add(vec3(0.2, 0.09, 0.03).mul(weight).mul(0.25));
   material.colorNode = mix(floatCol, paperCol, part);
   const body = new Mesh(g, material);

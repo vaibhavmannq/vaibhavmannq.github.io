@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HOURS } from '../../src/journey/hours';
 import { SHOTS } from '../../src/journey/shots';
 import { STOP_IDS, type StopId, toThree, type Vec3 } from '../../src/journey/types';
-import { BED, fallsNear, fallsPan, LOOPS, mix, windLevel } from '../../src/sound/mixer';
+import { BED, fallsNear, fallsPan, LOOPS, mix, RUSH_MAX, rush, windLevel } from '../../src/sound/mixer';
 
 const eyeAt = (id: StopId): Vec3 => {
   const s = SHOTS[id];
@@ -31,7 +31,8 @@ describe('the sound of each place', () => {
     expect(loudest('bluehour')).toBe('cove-lap'); // s43b: the calm flats lap (owner: the swell was loud with nothing seen)
     expect(loudest('night')).toBe('falls');
     expect(loudest('midnight')).toBe('ridge-wind');
-    expect(loudest('beforedawn')).toBe('cave');
+    expect(loudest('beforedawn')).toBe('night-air'); // s50: the cave is gone (D78); move 4 crosses this light
+    expect(LOOPS as readonly string[]).not.toContain('cave'); // nor is its file fetched
     expect(loudest('sunrise')).toBe('dawn-chorus');
   });
 
@@ -68,5 +69,15 @@ describe('the sound of each place', () => {
 
   it('keeps the cove water louder at the water than up on the headland', () => {
     expect(at('golden')['cove-lap']).toBeGreaterThan(at('dusk')['cove-lap']);
+  });
+
+  it('rushes air past a fast flight only (s50): none at a rest or a glide, full on a crossing', () => {
+    expect(rush(0)).toBe(0);
+    expect(rush(25)).toBe(0);
+    expect(rush(150)).toBeGreaterThan(0.1);
+    expect(rush(400)).toBe(RUSH_MAX);
+    const still = mix({ a: 'night', b: 'night', w: 0, beaufort: 0, eye: eyeAt('night') });
+    const fast = mix({ a: 'night', b: 'night', w: 0, beaufort: 0, eye: eyeAt('night'), speed: 350 });
+    expect(fast['ridge-wind'] - still['ridge-wind']).toBeCloseTo(RUSH_MAX, 9);
   });
 });

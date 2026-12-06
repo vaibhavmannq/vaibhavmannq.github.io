@@ -494,17 +494,27 @@ export function createSea(
         const line = float(1)
           .sub(smoothstep(w.mul(0.4), w, depth.sub(front).abs()))
           .mul(smoothstep(0.15, 0.55, fine).mul(0.35).add(0.65));
+        // s50 (R4 at full size: the threads still stood as rows of hard white specks on the flat sunrise beach, seen at a
+        // grazing angle from 2 m): in Sunrise's light the threads widen into soft clots, faint (Golden's untouched)
+        const laceThreads = mix(
+          threads,
+          float(1)
+            .sub(smoothstep(0.0, 0.4, cells.y.sub(cells.x)))
+            .mul(clots)
+            .mul(0.4),
+          u.sunrise,
+        );
         // left behind as the water slides back: threads between the waterline and the front, thinning as it goes
         const behind = smoothstep(front.add(w), front, depth)
           .mul(smoothstep(front.sub(band), front, depth).pow(2))
           .mul(smoothstep(0.0, 0.01, depth))
-          .mul(threads)
+          .mul(laceThreads)
           .mul(float(1).sub(run).mul(0.5).add(0.25));
         // trailing seaward of the front, fading in ~0.15 m of depth
         const trail = smoothstep(front.add(band.mul(0.7)), front, depth)
           .pow(2)
           .mul(step(front, depth))
-          .mul(threads)
+          .mul(laceThreads)
           .mul(0.45);
         // the meniscus: a faint fixed line where the sand leaves the water
         const rim = exp(depth.sub(0.008).div(0.012).pow(2).negate()).mul(0.35);
@@ -513,12 +523,12 @@ export function createSea(
         const shelving = smoothstep(0.0015, 0.006, slope);
         // s47 (owner, the end: "those straws look uneven"): on the inlet's flat beach at sunrise the lace's threads
         // stretch into hard white dashes; in Sunrise's light they soften to a faint even lace (Golden's untouched)
-        const laceKeep = float(1).sub(u.sunrise.mul(0.75));
+        const laceKeep = float(1).sub(u.sunrise.mul(0.5));
         foam0 = max(line, rim)
           .mul(shelving)
           .max(max(behind, trail).mul(shelving.mul(0.85).add(0.15)).mul(laceKeep))
           .mul(foamEdge)
-          .add(sheet.mul(foamSheet).mul(0.25).mul(threads));
+          .add(sheet.mul(foamSheet).mul(0.25).mul(laceThreads));
       }
       f.assign(foam0);
     });

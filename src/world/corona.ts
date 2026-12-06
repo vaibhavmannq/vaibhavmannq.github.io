@@ -40,7 +40,17 @@ export const CURTAINS: readonly Curtain[] = [
   { az: [-86, -12], el: [9, 12], fold: [4, 1.2], reach: 0.3, brightness: 0.7 },
   // s37: the render's second, lower curtain over the right of the frame, behind the falls
   { az: [-4, 44], el: [9.5, 12.5], fold: [5, 1], reach: 0.2, brightness: 0.7 },
+  // s50 (D81 item 4, owner: "Blue hour → falls ... no aurora"; carry: move 3's dark plain): every curtain above hung in
+  // the north, behind move 3's crossing (it flies ~147° to the crater), so the aurora only appeared at the rest. A
+  // display strong enough to make a corona fills the whole sky (reference book §5; owner aurora 2, 4, 8: overhead and
+  // all round), so two curtains hang in the south-east and south, ahead of the crossing. Night's own frame (yaw −19°,
+  // 20 mm: about −61°..+23°) never sees them.
+  { az: [112, 205], el: [12, 16], fold: [9, 1.4], reach: 0.22, brightness: 0.8 },
+  { az: [140, 238], el: [27, 33], fold: [6, 1.9], reach: 0.3, brightness: 0.4 },
 ];
+
+/** s50: the curtains Night's frame never shows (ahead of move 3's crossing); the first SOUTH_FROM are north of east. */
+export const SOUTH_FROM = 4;
 
 const rad = (d: number) => (d * Math.PI) / 180;
 const deg = (r: number) => (r * 180) / Math.PI;

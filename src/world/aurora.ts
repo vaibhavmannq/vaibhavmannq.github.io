@@ -195,9 +195,16 @@ export function createAurora(data: AuroraData, night: AuroraShot, midnight: Auro
   const fineRays = remap(along(c.rays * RAY_FINE, 0.8, 3.1, 3, 0.45, 0.05), 0.25, 0.85);
   const rays = remap(wide.mul(0.56).add(fineRays.mul(0.44)), 0.12, 0.9, c.ray_min, 1);
   const rayLength = vs(remap(along(c.rays * 0.3 * RAY_FINE, 0, 7.7, 2, 0.5, 0.02), 0.3, 0.7, 0.4, 1));
-  const fade = float(1).sub(vw.div(rayLength)).clamp(0, 1).pow(1.15);
+  const endRays = remap(u, 0, 0.18, 0.45, 1).mul(remap(u, 1, 0.82, 0.45, 1));
+  const fade = float(1)
+    .sub(vw.div(rayLength.mul(endRays)))
+    .clamp(0, 1)
+    .pow(1.15);
   const knots = vs(remap(along(4, 0, 2.3, 3, 0.6, 0.02), 0.32, 0.72).pow(1.4));
-  const edge = remap(u, 0, 0.08).mul(remap(u, 1, 0.92));
+  // s50 (move 4 looks up at the curtains from above the bowl: their ends stood as straight vertical cuts, panels): the
+  // ends fade over 18 % of the length on an eased curve, and the rays there shorten (below), so a curtain thins out
+  const edgeLin = remap(u, 0, 0.18).mul(remap(u, 1, 0.82));
+  const edge = edgeLin.mul(edgeLin).mul(edgeLin.mul(-2).add(3));
   // the lower edge stays the sharp line, but the brightest part is a fold a little above it (owner-references §2)
   const lift = remap(vw, 0, 0.14, 0.62, 1);
   const curtain = rays.mul(fade).mul(foot).mul(lift);

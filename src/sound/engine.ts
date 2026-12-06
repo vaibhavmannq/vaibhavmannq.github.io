@@ -26,7 +26,6 @@ export const TRIM: Levels = {
   falls: 0.85,
   'night-air': 0.8,
   'ridge-wind': 0.8,
-  cave: 1,
   'dawn-chorus': 0.9,
 };
 
@@ -58,6 +57,9 @@ export function createSound(base = `${WORLD}sound/`): Sound {
   let on = false;
   let eyeAt: { position: Vec3; yaw: number } | null = null;
   let gustNow = 0;
+  // s50: the eye's speed (m/s), eased over ~0.5 s; a jump (Back, Fly again) is not flight
+  let speed = 0;
+  let lastEye: { position: Vec3; t: number } | null = null;
   let last = 0;
 
   const start = async (first: Levels) => {
@@ -109,7 +111,7 @@ export function createSound(base = `${WORLD}sound/`): Sound {
     const w = current.hourWeight;
     const beaufort = HOURS[a].world.beaufort * (1 - w) + HOURS[b].world.beaufort * w;
     const eye = eyeAt?.position ?? (w < 0.5 ? stopEye(a) : stopEye(b));
-    return mix({ a, b, w, beaufort, eye, gust: gustNow });
+    return mix({ a, b, w, beaufort, eye, gust: gustNow, speed });
   };
 
   return {
@@ -151,6 +153,18 @@ export function createSound(base = `${WORLD}sound/`): Sound {
     },
     eye(position, yaw) {
       eyeAt = { position, yaw };
+      const t = performance.now() / 1000;
+      if (lastEye) {
+        const dt = t - lastEye.t;
+        const d = Math.hypot(
+          position[0] - lastEye.position[0],
+          position[1] - lastEye.position[1],
+          position[2] - lastEye.position[2],
+        );
+        if (dt > 0 && dt < 0.25 && d < 60) speed += (d / dt - speed) * (1 - Math.exp(-dt / 0.5));
+        else if (d >= 60) speed = 0;
+      }
+      lastEye = { position: [position[0], position[1], position[2]], t };
     },
     gust(amp) {
       gustNow = amp;

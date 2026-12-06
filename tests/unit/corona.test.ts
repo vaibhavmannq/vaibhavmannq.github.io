@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { SHOTS } from '../../src/journey/shots';
 import { auroraGeometry } from '../../src/world/aurora';
-import { APEX, CORONA_SAMPLES, coronaCurves, coronaShot, skyAngle } from '../../src/world/corona';
+import { APEX, CORONA_SAMPLES, coronaCurves, coronaShot, SOUTH_FROM, skyAngle } from '../../src/world/corona';
 
 const curves = coronaCurves();
 
 describe("Night's corona (plan M5 Task 3; book §5; owner aurora 3, 9)", () => {
   it('is one line per curtain, the size the aurora part takes', () => {
-    expect(curves.length).toBe(4);
+    expect(curves.length).toBe(6);
     for (const c of curves) expect(c.length).toBe(CORONA_SAMPLES * 3);
   });
 
@@ -29,6 +29,11 @@ describe("Night's corona (plan M5 Task 3; book §5; owner aurora 3, 9)", () => {
       const top = i + 10; // ROWS rows up the same ray
       expect(skyAngle(sky(top), APEX)).toBeLessThan(skyAngle(sky(i), APEX));
     }
+  });
+
+  it("hangs the south curtains (s50: ahead of move 3) outside Night's frame (yaw −19°, ±42° at 20 mm)", () => {
+    for (const c of curves.slice(SOUTH_FROM))
+      for (let i = 0; i < c.length; i += 3) expect(c[i]).toBeGreaterThan(23 + 60);
   });
 
   it('lays one band low over the open west side, under 13° (Amendment 1 §5)', () => {
