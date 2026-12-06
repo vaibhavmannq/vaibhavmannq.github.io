@@ -524,8 +524,13 @@ export function createSea(
         // s47 (owner, the end: "those straws look uneven"): on the inlet's flat beach at sunrise the lace's threads
         // stretch into hard white dashes; in Sunrise's light they soften to a faint even lace (Golden's untouched)
         const laceKeep = float(1).sub(u.sunrise.mul(0.5));
+        // s50: the front line and the meniscus are thin bands of depth; on the rippled sunrise sand the depth flickers
+        // across them and they break into rows of white dots at a grazing angle. The inlet is still water at sunrise
+        // (the vision): they fade to a trace in its light
+        const edgeKeep = float(1).sub(u.sunrise.mul(0.85));
         foam0 = max(line, rim)
           .mul(shelving)
+          .mul(edgeKeep)
           .max(max(behind, trail).mul(shelving.mul(0.85).add(0.15)).mul(laceKeep))
           .mul(foamEdge)
           .add(sheet.mul(foamSheet).mul(0.25).mul(laceThreads));
