@@ -4,7 +4,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { quietChromium } from '../../.superpowers/quiet-browser.mjs';
 
-const [out, W = '1600', H = '900', q = '', STEP = '3000'] = process.argv.slice(2);
+const [out, W = '1600', H = '900', q = '', STEP = '3000', MAXMS = '400000'] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const browser = await quietChromium();
 const page = await browser.newPage({ viewport: { width: +W, height: +H }, deviceScaleFactor: 1 });
@@ -21,7 +21,7 @@ await page.click('.flight-go');
 const start = Date.now();
 let i = 1;
 const fps = [];
-while (Date.now() - start < 400000) {
+while (Date.now() - start < +MAXMS) {
   await page.waitForTimeout(+STEP);
   const t = ((Date.now() - start) / 1000).toFixed(1);
   await page.screenshot({ path: `${out}/${String(i).padStart(2, '0')}-${t}s.jpg`, quality: 80 });

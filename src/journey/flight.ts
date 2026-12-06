@@ -211,6 +211,14 @@ export function createFlight(table: Table, veil = { from: 62, full: 10 }, profil
       lastYaw = Number.NaN;
       roll = 0;
     },
+    /** jumps to `to` metres along the path (clamped), flying at full speed from there (prototype shots, F2) */
+    seek(to: number) {
+      s = Math.max(0, Math.min(table.length, to));
+      phase = 'flying';
+      launched = 1;
+      yawS = Number.NaN;
+      lastYaw = Number.NaN;
+    },
     /** stops the camera where it is; the gaze and the bank settle */
     pause() {
       if (phase === 'flying') phase = 'paused';

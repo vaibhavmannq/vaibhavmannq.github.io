@@ -24,6 +24,7 @@ it('passes', () => {
   for (const q of r)
     console.log(
       q.name,
+      `s ${Math.round(q.s0)}-${Math.round(q.s1)}`,
       Math.round(q.s1 - q.s0),
       'm',
       secs(q.s0, q.s1).toFixed(1),

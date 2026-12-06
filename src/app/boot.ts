@@ -1,12 +1,13 @@
-import { cameraPosition, densityFogFactor, dot, fog, normalize, positionWorld, smoothstep, vec3 } from 'three/tsl';
+import { cameraPosition, densityFogFactor, dot, fog, mix, normalize, positionWorld, smoothstep, vec3 } from 'three/tsl';
 import { PerspectiveCamera, Scene, TextureLoader, Vector3 } from 'three/webgpu';
 import { fetchBinary, fetchJson, loadManifest } from '../assets/loader';
 import type { Manifest } from '../assets/manifest';
 import { blankSky, createSkyStore, skyAmbients } from '../assets/skies';
 import { projects } from '../content/projects';
 import { fovFor, type Pose, poseAt, shortestYaw } from '../journey/camera';
+import { cloudProfile, passRanges } from '../journey/cloudPass';
 import { buildTable, createFlight, type FlightFrame } from '../journey/flight';
-import { flightKeys, uOfAt } from '../journey/flightPath';
+import { FLIGHT_PATH, flightKeys, uOfAt } from '../journey/flightPath';
 import flightPaths from '../journey/flightPaths.json';
 // s43b: the rides before IV → V, V → VI and VI → VII flew low (`?fp=old`, the owner's A/B)
 import flightPathsS43 from '../journey/flightPaths-s43.json';
@@ -53,6 +54,7 @@ import { CAVE_NEW, caveLightSliced, caveLure, createCave, decodeCave, fungiLight
 import { caveFloorSite, floorGeometry, fungiClusters, scatterFloor } from '../world/caveFloor';
 import { createCliffs, decodeCliffs } from '../world/cliffs';
 import { type CardMeta, cardAtlasTexture, cloudMapTexture, createCloudCards, fillCloudMap } from '../world/cloudCards';
+import { type CloudFog, createCloudFog } from '../world/cloudFog';
 import { createCloudSea, DECK_OUTER, deckOld } from '../world/cloudSea';
 import { coronaCurves, coronaShot } from '../world/corona';
 import { COVE_SEEN_FROM } from '../world/cove';
@@ -193,6 +195,8 @@ export interface App {
   /** Per stop, the distance to the nearest thing in view (pointer parallax); 10 m until the ground has loaded. */
   nearM: number[];
   /** The ground as placements read it, once the base has loaded (the test flight follows it; `?flight=1`). */
+  /** the fog of a cloud pass (F2), set each frame from the flight */
+  cloudFog?: CloudFog;
   heightAt?: (x: number, y: number) => number;
 }
 
@@ -1072,11 +1076,16 @@ export async function boot(): Promise<App> {
   const sunFlat = normalize(vec3(light.keyDir.x, 0, light.keyDir.z).add(vec3(0.0001, 0, 0)));
   const towardSun = smoothstep(0.2, 0.8, dot(normalize(vec3(toPx.x, 0, toPx.z).add(vec3(0.0001, 0, 0))), sunFlat));
   const far = smoothstep(500, 2600, toPx.length()).mul(towardSun).mul(light.sunrise).mul(0.92);
+  // the fog of a cloud pass (D78, F2): the world dims into the cloud's colour with distance; a shell covers the sky
+  const cloudFog = createCloudFog(sky);
+  app.cloudFog = cloudFog;
+  const toEye = positionWorld.sub(cameraPosition);
   scene.fogNode = fog(
-    sky.horizonAt(positionWorld.sub(cameraPosition)),
-    haze.oneMinus().mul(mist.factor.oneMinus()).mul(far.oneMinus()).oneMinus(),
+    mix(sky.horizonAt(toEye), cloudFog.colour(toEye), cloudFog.factor),
+    haze.oneMinus().mul(mist.factor.oneMinus()).mul(far.oneMinus()).mul(cloudFog.factor.oneMinus()).oneMinus(),
   );
   app.addPart(sky, 'sky');
+  app.addPart(cloudFog, 'cloudshell');
   // Task 12 (s32, D58): the clouds, real cumulus cut from photos, standing in the world, lit by our sun; both textures
   // are built empty and filled when their files arrive (no shader rebuild), the cards fading in over a second
   if (mode === 'cards' && !volNoise) {
@@ -1347,6 +1356,7 @@ export async function boot(): Promise<App> {
   let finger: [number, number] | null = null;
   let tilt: number | null = null;
   const flightUi = mountFlightUi();
+  let seekTo: number | null = Number(new URLSearchParams(location.search).get('seek') ?? '') || null;
   {
     html.classList.add('is-flight');
     scroll.setLocked(true);
@@ -1392,15 +1402,19 @@ export async function boot(): Promise<App> {
   const frame = (nowMs: number, dtS: number): WorldFrame => {
     if (!flight && app.heightAt) {
       // the white fade over the last 30 m (s46 owner ride: 62 m at the end's slow pace was 10 s of white; F5 designs the end)
-      flight = createFlight(
-        buildTable(flightKeys(), app.heightAt, (at) => uOfAt(track, at)),
-        { from: 30, full: 6 },
-      );
+      const table = buildTable(flightKeys(), app.heightAt, (at) => uOfAt(track, at));
+      flight = createFlight(table, { from: 30, full: 6 }, cloudProfile(table, passRanges(FLIGHT_PATH, table)));
       flightUi.ready();
+    }
+    // TEMP (F2 shots): `?seek=<m>` jumps the flight there once it starts
+    if (flight && flight.phase === 'flying' && seekTo !== null) {
+      flight.seek(seekTo);
+      seekTo = null;
     }
     if (flight) {
       flightFrame = flight.step(dtS, flightSteer(), holding, camera.aspect, (nowMs - startedAt) / 1000);
       app.override = flightFrame.u;
+      app.cloudFog?.set(flightFrame.cloud);
       (window as unknown as { __flight?: FlightFrame }).__flight = flightFrame;
       flightUi.show(flightFrame.phase, flightFrame.veil);
     }

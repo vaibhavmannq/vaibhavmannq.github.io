@@ -131,3 +131,18 @@ describe('Review Focus', () => {
     expect(minRoll).toBeLessThan(-1);
   });
 });
+
+describe('seek', () => {
+  it('moves the flight to a distance along the path and flies on from there', () => {
+    const table = buildTable(straight, flat, uOf);
+    const f = createFlight(table);
+    f.start();
+    f.seek(120);
+    const a = f.step(0, [0, 0], false, 16 / 9, 0);
+    expect(a.s).toBeCloseTo(120, 6);
+    expect(a.phase).toBe('flying');
+    expect(f.step(0.05, [0, 0], false, 16 / 9, 0.05).s).toBeGreaterThan(120);
+    f.seek(1e9);
+    expect(f.step(0, [0, 0], false, 16 / 9, 0).s).toBeCloseTo(table.length, 6);
+  });
+});
