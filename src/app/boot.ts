@@ -5,9 +5,8 @@ import type { Manifest } from '../assets/manifest';
 import { blankSky, createSkyStore, skyAmbients } from '../assets/skies';
 import { projects } from '../content/projects';
 import { fovFor, type Pose, poseAt, shortestYaw } from '../journey/camera';
-import { cloudProfile, passRanges } from '../journey/cloudPass';
 import { buildTable, createFlight, type FlightFrame } from '../journey/flight';
-import { type Act, actAt, FLIGHT_PATH, flightKeys, uOfAt } from '../journey/flightPath';
+import { flightKeys, lightFlow, uOfAt } from '../journey/flightPath';
 import flightPaths from '../journey/flightPaths.json';
 // s43b: the rides before IV → V, V → VI and VI → VII flew low (`?fp=old`, the owner's A/B)
 import flightPathsS43 from '../journey/flightPaths-s43.json';
@@ -54,7 +53,6 @@ import { CAVE_NEW, caveLightSliced, caveLure, createCave, decodeCave, fungiLight
 import { caveFloorSite, floorGeometry, fungiClusters, scatterFloor } from '../world/caveFloor';
 import { createCliffs, decodeCliffs } from '../world/cliffs';
 import { type CardMeta, cardAtlasTexture, cloudMapTexture, createCloudCards, fillCloudMap } from '../world/cloudCards';
-import { type CloudFog, createCloudFog } from '../world/cloudFog';
 import { createCloudSea, DECK_OUTER, deckOld } from '../world/cloudSea';
 import { coronaCurves, coronaShot } from '../world/corona';
 import { COVE_SEEN_FROM } from '../world/cove';
@@ -100,7 +98,7 @@ import { createMist } from '../world/mist';
 import { createNearRocks, nearRocksOn } from '../world/nearRocks';
 import { createNightLife, nightLure, nightReedsOn, nightWeight } from '../world/nightlife';
 import type { WorldFrame, WorldPart } from '../world/part';
-import { joinedShare, openingParts, PART_STOPS, partOrder, shownParts } from '../world/partOrder';
+import { joinedShare, openingParts, PART_STOPS, partOrder } from '../world/partOrder';
 import {
   buildPassage,
   junctionVisible,
@@ -111,7 +109,6 @@ import {
   shellSampler,
   WALK_DEPTH,
 } from '../world/passage';
-import { createPassClouds, placePassCards } from '../world/passClouds';
 import { createPeaks } from '../world/peaks';
 import { createPebbles } from '../world/pebbles';
 import { createPlankton, planktonStirs, waterline } from '../world/plankton';
@@ -197,7 +194,6 @@ export interface App {
   nearM: number[];
   /** The ground as placements read it, once the base has loaded (the test flight follows it; `?flight=1`). */
   /** the fog of a cloud pass (F2), set each frame from the flight */
-  cloudFog?: CloudFog;
   heightAt?: (x: number, y: number) => number;
 }
 
@@ -1077,16 +1073,12 @@ export async function boot(): Promise<App> {
   const sunFlat = normalize(vec3(light.keyDir.x, 0, light.keyDir.z).add(vec3(0.0001, 0, 0)));
   const towardSun = smoothstep(0.2, 0.8, dot(normalize(vec3(toPx.x, 0, toPx.z).add(vec3(0.0001, 0, 0))), sunFlat));
   const far = smoothstep(500, 2600, toPx.length()).mul(towardSun).mul(light.sunrise).mul(0.92);
-  // the fog of a cloud pass (D78, F2): the world dims into the cloud's colour with distance; a shell covers the sky
-  const cloudFog = createCloudFog(sky);
-  app.cloudFog = cloudFog;
-  const toEye = positionWorld.sub(cameraPosition);
+  // (s47: the cloud passes' fog and shell are gone, owner: "i don't like the concept of clouds at all")
   scene.fogNode = fog(
-    mix(sky.horizonAt(toEye), cloudFog.colour(toEye), cloudFog.factor),
-    haze.oneMinus().mul(mist.factor.oneMinus()).mul(far.oneMinus()).mul(cloudFog.factor.oneMinus()).oneMinus(),
+    sky.horizonAt(positionWorld.sub(cameraPosition)),
+    haze.oneMinus().mul(mist.factor.oneMinus()).mul(far.oneMinus()).oneMinus(),
   );
   app.addPart(sky, 'sky');
-  app.addPart(cloudFog, 'cloudshell');
   // Task 12 (s32, D58): the clouds, real cumulus cut from photos, standing in the world, lit by our sun; both textures
   // are built empty and filled when their files arrive (no shader rebuild), the cards fading in over a second
   if (mode === 'cards' && !volNoise) {
@@ -1227,17 +1219,44 @@ export async function boot(): Promise<App> {
       for (const g of glints.at) {
         if (!g.sprite.visible) continue;
         const [gx, gy, gz] = toScreen(g.position);
-        if (gz < 1 && Math.hypot(gx - x, gy - y) < 40) return startWalk(g.spot);
+        if (gz < 1 && Math.hypot(gx - x, gy - y) < 40) {
+          startWalk(g.spot);
+          return true;
+        }
       }
     if (lantern.object.visible) {
       const [lx, ly, lz] = toScreen(lantern.centre);
-      if (lz < 1 && Math.hypot(lx - x, ly - y) < 60) return claimLantern();
+      if (lz < 1 && Math.hypot(lx - x, ly - y) < 60) {
+        claimLantern();
+        return true;
+      }
     }
     const hit = projectAt(x, y);
-    if (hit >= 0) return openProject(hit);
+    if (hit >= 0) {
+      openProject(hit);
+      return true;
+    }
     endWalk();
+    return false;
   };
+  /** the flight rests at a scene (drags turn the head only then) */
+  const flightResting = () => flightFrame?.phase === 'resting' || flightFrame?.phase === 'done';
+  /** a click on the world that hit nothing (set by the flight below: at a rest it goes on) */
+  let flightClick: () => void = () => {};
 
+  /** the key light of each hour, for the controls' tint (s47): sun gold, sunset amber, dusk rose, blue hour violet,
+   * night aurora green, midnight moon blue, before dawn lilac, first light pink, sunrise peach */
+  const HOUR_TINT: readonly (readonly [number, number, number])[] = [
+    [255, 206, 140],
+    [255, 170, 120],
+    [240, 160, 200],
+    [176, 160, 255],
+    [130, 240, 190],
+    [160, 190, 255],
+    [196, 170, 240],
+    [255, 190, 210],
+    [255, 210, 160],
+  ];
   const startedAt = performance.now();
   let last: FrameState | null = null;
 
@@ -1314,7 +1333,7 @@ export async function boot(): Promise<App> {
       const dx = event.clientX - grab.x;
       const dy = event.clientY - grab.y;
       if (!grab.turning) {
-        const intent = touchIntent(dx, dy, last?.resting === true);
+        const intent = touchIntent(dx, dy, flightResting());
         if (intent === 'wait') return;
         if (intent !== 'turn') {
           grab = null; // a vertical drag (the browser scrolls), or a sideways one mid-flight (the touch snap goes on)
@@ -1336,7 +1355,7 @@ export async function boot(): Promise<App> {
   window.addEventListener(
     'pointerup',
     (event) => {
-      if (grab && event.pointerId === grab.id && grab.moved < 6) pick(event.clientX, event.clientY);
+      if (grab && event.pointerId === grab.id && grab.moved < 6 && !pick(event.clientX, event.clientY)) flightClick();
       letGo(event);
     },
     { passive: true },
@@ -1349,28 +1368,49 @@ export async function boot(): Promise<App> {
   const stopWalk = createWalk(dawnIndex);
   const lurePointer: [number, number] = [0, 0];
   const heldWalk = new URLSearchParams(location.search).get('walk');
-  // The flight (D78, journey/flight.ts): one carried shot along flightPath.ts, built once the ground has loaded; the
-  // pointer (or a tilted phone, or a finger held down) steers it, holding a button, a finger or Space slows it
+  // The four scenes (vision D79/D80; journey/flight.ts, flightPath.ts): the flight rests at each scene until the viewer
+  // goes on (Go on, a click, Space, Enter, →), goes back (Back, ←) or pauses a move (Pause, P, Esc). During a move the
+  // pointer (or a tilted phone, or a finger held down) steers a little; holding a button, a finger or Space slows it.
   let flight: ReturnType<typeof createFlight> | null = null;
   let flightFrame: FlightFrame | null = null;
   let holding = false;
   let finger: [number, number] | null = null;
   let tilt: number | null = null;
+  let soundStarted = false;
   const flightUi = mountFlightUi();
-  // the acts (F2 Task 4): parts of other acts hidden, swapped only inside thick cloud. Off unless `?acts=on`: on the
-  // s46 laptop ride the flight crawled (a frame every ~20 s) after the ridge, when the cove's parts came back in pass4
-  const actsOn = new URLSearchParams(location.search).get('acts') === 'on';
-  let act: Act = 'cove';
-  let actJump = true;
-  let flightTable: ReturnType<typeof buildTable> | null = null;
-  const actHidden = new Set<string>();
-  let seekTo: number | null = Number(new URLSearchParams(location.search).get('seek') ?? '') || null;
+  const openAt = Number(new URLSearchParams(location.search).get('rest') ?? '');
+  const goOn = () => {
+    // the last rest's button flies again (owner, s47: "Go on, then Fly again, doesn't make sense")
+    if (flight?.phase === 'resting' && flight.rest === flight.rests - 1) {
+      flight.restart();
+      return;
+    }
+    if (!flight?.goOn()) return;
+    // the first Go on is the visitor's first gesture: the sound comes in with it (once; their choice after that)
+    if (!soundStarted) {
+      soundStarted = true;
+      const soundButton = document.getElementById('sound');
+      if (soundButton?.getAttribute('aria-pressed') !== 'true') soundButton?.click();
+    }
+  };
+  flightClick = () => {
+    if (flight?.phase === 'resting') goOn();
+  };
   {
     html.classList.add('is-flight');
+    // the controls' style (owner, s47: matched with the world): `?ui=lantern|glass|line`
+    const ui = new URLSearchParams(location.search).get('ui');
+    html.dataset.ui = ui === 'glass' || ui === 'line' ? ui : 'lantern';
     scroll.setLocked(true);
+    flightUi.on({
+      goOn,
+      back: () => flight?.back(),
+      pause: () => flight?.togglePause(),
+      again: () => flight?.restart(),
+    });
     const isButton = (e: Event) => e.target instanceof Element && e.target.closest('button') !== null;
     window.addEventListener('pointerdown', (e) => {
-      if (isButton(e) || flight?.phase !== 'flying') return;
+      if (isButton(e) || flight?.phase !== 'moving') return;
       holding = true;
       if (e.pointerType === 'touch') finger = [(e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2];
     });
@@ -1384,9 +1424,25 @@ export async function boot(): Promise<App> {
         finger = null;
       });
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'Space') {
+      if (!flight || e.metaKey || e.ctrlKey || e.altKey) return;
+      // a focused button takes its own Enter and Space
+      if ((e.code === 'Enter' || e.code === 'Space') && isButton(e)) return;
+      if (e.code === 'Space' && flight.phase === 'moving') {
         e.preventDefault();
-        holding = flight?.phase === 'flying';
+        if (!e.repeat) holding = true;
+        return;
+      }
+      if (e.code === 'ArrowRight' || e.code === 'Enter' || e.code === 'Space') {
+        if (e.repeat) return;
+        e.preventDefault();
+        goOn();
+      } else if (e.code === 'ArrowLeft') {
+        if (e.repeat) return;
+        e.preventDefault();
+        flight.back();
+      } else if (e.code === 'KeyP' || e.code === 'Escape') {
+        if (e.repeat) return;
+        flight.togglePause();
       }
     });
     window.addEventListener('keyup', (e) => {
@@ -1395,13 +1451,19 @@ export async function boot(): Promise<App> {
     window.addEventListener('deviceorientation', (e) => {
       if (e.gamma !== null) tilt = Math.max(-1, Math.min(1, e.gamma / 30));
     });
-    flightUi.onGo(() => {
-      const soundButton = document.getElementById('sound');
-      if (soundButton?.getAttribute('aria-pressed') !== 'true') soundButton?.click();
-      if (flight?.phase === 'ready') flight.start();
-      else flight?.restart();
-    });
   }
+  // the controls' tint follows the light of the hour (owner, s47): the key colour of each hour, blended through rides
+  let lastTint = '';
+  const setHourTint = (st: FrameState) => {
+    const a = HOUR_TINT[st.a] ?? HOUR_TINT[0];
+    const b = HOUR_TINT[st.kind === 'flight' ? st.b : st.a] ?? a;
+    const t = st.kind === 'flight' ? st.t : 0;
+    const tint = a.map((v, i) => Math.round(v + ((b[i] as number) - v) * t)).join(' ');
+    if (tint !== lastTint) {
+      lastTint = tint;
+      html.style.setProperty('--hour', tint);
+    }
+  };
   const flightSteer = (): [number, number] => {
     if (finger) return [finger[0], finger[1] * 0.6];
     if (tilt !== null) return [tilt, 0];
@@ -1409,53 +1471,25 @@ export async function boot(): Promise<App> {
   };
   const frame = (nowMs: number, dtS: number): WorldFrame => {
     if (!flight && app.heightAt) {
-      // the white fade over the last 30 m (s46 owner ride: 62 m at the end's slow pace was 10 s of white; F5 designs the end)
-      const table = buildTable(flightKeys(), app.heightAt, (at) => uOfAt(track, at));
-      flightTable = table;
-      const ranges = passRanges(FLIGHT_PATH, table);
-      flight = createFlight(table, { from: 30, full: 6 }, cloudProfile(table, ranges));
-      // the cards rushing past inside each pass (F2 Task 3)
-      if (app.cloudFog)
-        void compileThenAdd(
-          app,
-          createPassClouds(app.cloudFog, placePassCards(table, ranges, app.heightAt)),
-          'passclouds',
-        );
+      const table = buildTable(flightKeys(), app.heightAt, (at) => uOfAt(track, at), 0.5, lightFlow(track));
+      flight = createFlight(table);
+      // tools only (shots): hold the flight at s metres; where the rests are
+      const w = window as unknown as { __flightHold?: (s: number) => void; __rests?: number[] };
+      w.__flightHold = (to) => flight?.holdAt(to);
+      w.__rests = table.rests;
+      // `?rest=N` opens on rest N (shots and checks)
+      if (Number.isInteger(openAt) && openAt > 0) flight.jumpTo(openAt);
       flightUi.ready();
-    }
-    // TEMP (F2 shots): `?seek=<m>` jumps the flight there once it starts
-    if (flight && flight.phase === 'flying' && seekTo !== null) {
-      flight.seek(seekTo);
-      seekTo = null;
-      actJump = true;
     }
     if (flight) {
       flightFrame = flight.step(dtS, flightSteer(), holding, camera.aspect, (nowMs - startedAt) / 1000);
       app.override = flightFrame.u;
-      app.cloudFog?.set(flightFrame.cloud);
-      if (actsOn && flightTable) {
-        const want = actAt(flightTable, FLIGHT_PATH, flightFrame.s);
-        if (want !== act && (actJump || flightFrame.cloud >= 0.6 || flightFrame.s < 1)) act = want;
-        actJump = false;
-        const names = [...app.parts.keys()];
-        const shown = shownParts(act, names);
-        for (const n of names) {
-          if (!shown.has(n)) {
-            if (!actHidden.has(n)) {
-              actHidden.add(n);
-              app.partsOff.add(n);
-            }
-          } else if (actHidden.has(n)) {
-            actHidden.delete(n);
-            app.partsOff.delete(n);
-          }
-        }
-      }
       (window as unknown as { __flight?: FlightFrame }).__flight = flightFrame;
-      flightUi.show(flightFrame.phase, flightFrame.veil);
+      flightUi.show({ ...flightFrame, last: flightFrame.rest === flight.rests - 1 });
     }
     const u = app.override ?? cameraU(nowMs);
     const state = frameAt(track, u, caps.reducedMotion);
+    setHourTint(state);
     const timeS = (nowMs - startedAt) / 1000;
     const walkS = heldWalk !== null ? Number(heldWalk) : stopWalk.step(state, dtS, caps.reducedMotion);
     const pose = poseAt(state, paths, camera.aspect, timeS, caps.reducedMotion, walkS);
@@ -1489,7 +1523,7 @@ export async function boot(): Promise<App> {
       twinsAt = state.a;
       for (const b of spotButtons) b.hidden = SPOTS.find((s) => s.id === b.dataset.spot)?.stop !== STOP_IDS[state.a];
     }
-    head = look.update(state.resting && !caps.reducedMotion, dtS);
+    head = look.update(flightResting() && !caps.reducedMotion, dtS);
     pose.yaw += head.yaw;
     pose.pitch += head.pitch;
     if (!caps.reducedMotion) {
@@ -1512,8 +1546,9 @@ export async function boot(): Promise<App> {
     }
     if (flightFrame) {
       pose.position = flightFrame.pose.position;
-      pose.yaw = flightFrame.pose.yaw;
-      pose.pitch = flightFrame.pose.pitch;
+      // at a rest the viewer may look around a little (drag; look.ts), the head settling back when a move starts
+      pose.yaw = flightFrame.pose.yaw + head.yaw;
+      pose.pitch = flightFrame.pose.pitch + head.pitch;
       pose.fov = flightFrame.pose.fov;
       pose.roll = flightFrame.pose.roll ?? 0;
     }
@@ -1732,8 +1767,18 @@ export async function boot(): Promise<App> {
       active.render();
       governor.setTargetInterval(loop.pacer.targetIntervalMs);
       // The governor rests while the benchmark drives the camera or the tier is pinned by `?tier=` (review I3).
-      if (!loop.pacer.resumed && app.override === null && params.tier === undefined && restBoost.countsForGovernor()) {
-        const change = governor.sample(dtS * 1000, nowMs, f.state.resting, !f.state.resting);
+      // The flight sets `app.override` every frame too: it drives the camera as a visitor's own journey, so the governor
+      // runs then (s47: since F1 it never had, and this laptop sat at mid, 26 fps, through the cove).
+      const flightDrives = flightFrame !== null && app.override === flightFrame.u;
+      const resting = flightDrives ? flightFrame?.phase !== 'moving' : f.state.resting;
+      if (
+        !loop.pacer.resumed &&
+        (app.override === null || flightDrives) &&
+        params.tier === undefined &&
+        restBoost.countsForGovernor()
+      ) {
+        // in the flight a slow device steps down at once, mid-move (motion hides it; the scroll journey waited for a stop)
+        const change = governor.sample(dtS * 1000, nowMs, flightDrives || resting, !resting);
         if (change !== null) {
           applyTier(change);
           loop.pacer.rearm();

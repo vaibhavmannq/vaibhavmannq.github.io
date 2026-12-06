@@ -1,33 +1,40 @@
 import { describe, expect, it } from 'vitest';
 import { clearanceHits, obstaclesFrom } from '../../src/journey/clearance';
-import { buildTable } from '../../src/journey/flight';
-import { FLIGHT_PATH, flightKeys, uOfAt } from '../../src/journey/flightPath';
+import { ACCEL, buildTable, createFlight } from '../../src/journey/flight';
+import { FLIGHT_PATH, flightKeys, lightFlow, uOfAt } from '../../src/journey/flightPath';
 import { SHOTS } from '../../src/journey/shots';
 import { STOPS } from '../../src/journey/stops';
 import { buildTrack } from '../../src/journey/timeline';
 import { loadWorldHeights, loadWorldObstacles } from '../../tools/journey/obstacles';
 
-const ORDER = [
-  'beach',
-  'meadow',
-  'headland',
-  'dive',
-  'pass1',
-  'arch',
-  'pass2',
-  'lagoon',
-  'pass3',
-  'ridge',
-  'pass4',
-  'beach2',
-  'rise',
-];
+const ORDER = ['cove', 'ribbon', 'pass1', 'flats', 'arch', 'pass2', 'lagoon', 'falls', 'pass3', 'inlet'];
 const track = buildTrack(STOPS);
 const keys = flightKeys();
+const heightAt = loadWorldHeights();
+const table = buildTable(keys, heightAt, (at) => uOfAt(track, at), 0.5, lightFlow(track));
 
-describe('the whole route', () => {
-  it('has every segment once, in order', () => {
+/** seconds each move takes, flown by the engine, Go on pressed at each rest at once */
+function moveSeconds(): number[] {
+  const f = createFlight(table);
+  const out: number[] = [];
+  const dt = 1 / 30;
+  for (let m = 0; m < table.rests.length - 1; m++) {
+    f.goOn();
+    let t = 0;
+    let p = f.step(0, [0, 0], false, 16 / 9, 0);
+    while (p.phase !== 'resting' && t < 120) {
+      p = f.step(dt, [0, 0], false, 16 / 9, t);
+      t += dt;
+    }
+    out.push(t);
+  }
+  return out;
+}
+
+describe('the four scenes', () => {
+  it('has every segment once, in order, three of them long crossings', () => {
     expect(FLIGHT_PATH.map((s) => s.name)).toEqual(ORDER);
+    expect(FLIGHT_PATH.filter((s) => s.crossing).map((s) => s.name)).toEqual(['pass1', 'pass2', 'pass3']);
   });
   it('lays the light forward only', () => {
     let last = Number.NEGATIVE_INFINITY;
@@ -38,38 +45,74 @@ describe('the whole route', () => {
       last = u;
     }
   });
-  it("starts on Golden's camera and passes every place", () => {
-    const first = keys[0];
-    expect(Math.hypot((first?.x ?? 0) - SHOTS.golden.cam[0], (first?.y ?? 0) - SHOTS.golden.cam[1])).toBeLessThan(1);
-    const table = buildTable(
-      keys,
-      () => 0,
-      () => 0,
-    );
-    const passes = (x: number, y: number) => table.pos.some((p) => Math.hypot(p[0] - x, p[1] - y) < 6);
-    // Sunrise is an hour of light along the end, not a camera spot: its camera stands on a cliff edge reached only up a
-    // rock face (s46 owner ride)
-    for (const id of ['sunset', 'midnight', 'firstlight'] as const)
-      expect(passes(SHOTS[id].cam[0], SHOTS[id].cam[1]), id).toBe(true);
-    // Night's camera stands in a pocket against the crater's south wall: within 15 m (F1 ruling)
-    expect(table.pos.some((p) => Math.hypot(p[0] - SHOTS.night.cam[0], p[1] - SHOTS.night.cam[1]) < 15)).toBe(true);
-    expect(passes(-1177.4, 1218.9), "the arch's opening").toBe(true);
+  it('rests five times, on the cameras of Golden, Sunset, Blue hour, Night and First light', () => {
+    const rests = keys.filter((k) => k.rest);
+    expect(rests).toHaveLength(5);
+    const ids = ['golden', 'sunset', 'bluehour', 'night', 'firstlight'] as const;
+    rests.forEach((k, i) => {
+      const cam = SHOTS[ids[i] as (typeof ids)[number]].cam;
+      expect(Math.hypot(k.x - cam[0], k.y - cam[1]), ids[i]).toBeLessThan(1);
+    });
+    // the light at each rest is its scene's hour; the inlet rests at sunrise
+    expect(rests.map((k) => k.at)).toEqual(['golden', 'sunset', 'bluehour', 'night', 'sunrise']);
+    expect(table.rests).toHaveLength(5);
   });
-  it('takes about 2 min 40 s at full speed (spec §2), timed along the spline as the engine flies it', () => {
-    // s46 owner: the first full route rode 215 s and felt long; the spec's 2:40 is the target
-    const table = buildTable(
-      keys,
-      () => 0,
-      (at) => uOfAt(track, at),
+  it('passes through the arch', () => {
+    expect(table.pos.some((p) => Math.hypot(p[0] + 1171.4, p[1] - 1218.9) < 3)).toBe(true);
+  });
+  // the vision guessed 10–15 s a move and 60–70 s in all; s47 round 3 (owner: "length between blue hour to waterfall
+  // and then sunrise can be shorten"; no clouds, speed changes eased): these bounds keep it there
+  it('moves of 10–27 s, the last two shorter than before (25.6, 19.8 s), under 85 s in all', () => {
+    const secs = moveSeconds();
+    console.log(
+      'moves (s):',
+      secs.map((s) => s.toFixed(1)).join(', '),
+      'total',
+      secs.reduce((a, b) => a + b).toFixed(1),
     );
-    const t = table.v.reduce((sum, v) => sum + table.step / Math.max(1, v), 0);
-    expect(t).toBeGreaterThan(140);
-    expect(t).toBeLessThan(180);
+    for (const s of secs) {
+      expect(s).toBeGreaterThan(10);
+      expect(s).toBeLessThan(27);
+    }
+    expect(secs[2]).toBeLessThan(25);
+    expect(secs[3]).toBeLessThan(17);
+    expect(secs.reduce((a, b) => a + b, 0)).toBeLessThan(85);
+  });
+  // owner, s47: "sudden fast then abrupt slow, no transition"
+  it('never changes speed faster than ACCEL, flown at 30 fps', () => {
+    const f = createFlight(table);
+    const dt = 1 / 30;
+    let worst = 0;
+    for (let m = 0; m < table.rests.length - 1; m++) {
+      f.goOn();
+      let p = f.step(0, [0, 0], false, 16 / 9, 0);
+      let t = 0;
+      while (p.phase !== 'resting' && t < 120) {
+        const q = f.step(dt, [0, 0], false, 16 / 9, t);
+        if (q.phase === 'moving' && p.phase === 'moving') worst = Math.max(worst, Math.abs(q.v - p.v) / dt);
+        p = q;
+        t += dt;
+      }
+    }
+    console.log('worst speed change', worst.toFixed(1), 'm/s²');
+    expect(worst).toBeLessThanOrEqual(ACCEL + 1);
+  });
+  // owner, s47: the hours must change seamlessly; the light never holds still mid-move on a stop it passes
+  it('turns the light all through each move, never holding on a stop on the way', () => {
+    for (let m = 0; m < table.rests.length - 1; m++) {
+      const a = Math.round((table.rests[m] as number) / table.step) + 4;
+      const b = Math.round((table.rests[m + 1] as number) / table.step) - 4;
+      let still = 0;
+      for (let i = a + 1; i <= b; i++) still = (table.u[i] as number) === (table.u[i - 1] as number) ? still + 1 : 0;
+      expect(still, `move ${m + 1}`).toBeLessThan(20);
+    }
   });
   it('clears the ground and every mesh', () => {
-    const heightAt = loadWorldHeights();
-    const table = buildTable(keys, heightAt, (at) => uOfAt(track, at));
-    const hits = clearanceHits(table, obstaclesFrom(loadWorldObstacles()), heightAt);
+    // a rest stands on its stop's render camera, the approved view for months (Night's among its reeds): the last 6 m
+    // into a rest are its own ground
+    const hits = clearanceHits(table, obstaclesFrom(loadWorldObstacles()), heightAt).filter(
+      (h) => !table.rests.some((r) => Math.abs(h.s - r) < 6),
+    );
     expect(hits.slice(0, 5)).toEqual([]);
   });
 });

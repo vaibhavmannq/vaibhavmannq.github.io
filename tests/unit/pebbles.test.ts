@@ -38,14 +38,17 @@ describe("Golden's pebbles (s16)", () => {
     expect(pebbleField(surface)).toEqual(field);
   });
 
-  // s39: First light's pebbles only with `?fp=1` (the render's wet sand is bare); by default Golden alone
-  it('shows only at Golden, and near it on the flights', () => {
+  // s39 took First light's pebbles out; s47 (owner: "add pebbles on beach in end") puts them back: the last rest stands on
+  // First light's camera in Sunrise's light
+  it("shows at Golden and at the inlet's last rest, and near them on the flights", () => {
     expect(pebblesInPlay({ kind: 'stop', a: 0, b: 0, t: 0 })).toBe(true);
     expect(pebblesInPlay({ kind: 'flight', a: 0, b: 1, t: 0.5 })).toBe(true);
     expect(pebblesInPlay({ kind: 'flight', a: 0, b: 1, t: 0.7 })).toBe(false);
     expect(pebblesInPlay({ kind: 'stop', a: 1, b: 1, t: 0 })).toBe(false);
-    expect(pebblesInPlay({ kind: 'stop', a: 7, b: 7, t: 0 })).toBe(false);
-    expect(pebblesInPlay({ kind: 'flight', a: 6, b: 7, t: 0.8 })).toBe(false);
+    expect(pebblesInPlay({ kind: 'stop', a: 7, b: 7, t: 0 })).toBe(true);
+    expect(pebblesInPlay({ kind: 'stop', a: 8, b: 8, t: 0 })).toBe(true);
+    expect(pebblesInPlay({ kind: 'flight', a: 7, b: 8, t: 0.8 })).toBe(true);
     expect(pebblesInPlay({ kind: 'flight', a: 6, b: 7, t: 0.3 })).toBe(false);
+    expect(pebblesInPlay({ kind: 'stop', a: 3, b: 3, t: 0 })).toBe(false);
   });
 });

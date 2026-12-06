@@ -511,9 +511,12 @@ export function createSea(
         // on a near-flat bar a centimetre under (Golden's right), every point is "at the front" and "at the rim": foam
         // there only as a little lace, or the whole bar fills white
         const shelving = smoothstep(0.0015, 0.006, slope);
+        // s47 (owner, the end: "those straws look uneven"): on the inlet's flat beach at sunrise the lace's threads
+        // stretch into hard white dashes; in Sunrise's light they soften to a faint even lace (Golden's untouched)
+        const laceKeep = float(1).sub(u.sunrise.mul(0.75));
         foam0 = max(line, rim)
           .mul(shelving)
-          .max(max(behind, trail).mul(shelving.mul(0.85).add(0.15)))
+          .max(max(behind, trail).mul(shelving.mul(0.85).add(0.15)).mul(laceKeep))
           .mul(foamEdge)
           .add(sheet.mul(foamSheet).mul(0.25).mul(threads));
       }

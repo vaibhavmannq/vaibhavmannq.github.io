@@ -1,4 +1,3 @@
-import type { Act } from '../journey/flightPath';
 import { STOP_IDS, type StopId } from '../journey/types';
 import { COVE_SEEN_FROM } from './cove';
 import { ARCH_SEEN_FROM } from './headland';
@@ -72,50 +71,4 @@ export function openingParts(stop: StopId): string[] {
 export function joinedShare(joined: ReadonlySet<string>, wanted: readonly string[]): number {
   if (wanted.length === 0) return 1;
   return wanted.filter((n) => joined.has(n)).length / wanted.length;
-}
-
-/**
- * The acts each part is shown in along the flight (plan F2 Task 4). Parts not listed (the ground, the sea, the sky,
- * the clouds, the dressing, anything new) show everywhere.
- */
-const COVE: ReadonlySet<Act> = new Set(['cove']);
-const LAGOON: ReadonlySet<Act> = new Set(['lagoon']);
-const RIDGE: ReadonlySet<Act> = new Set(['ridge']);
-export const PART_ACTS: Readonly<Record<string, ReadonlySet<Act>>> = {
-  meadow: COVE,
-  scrub: COVE,
-  life: COVE,
-  cliffs: COVE,
-  grove: COVE,
-  'crags-golden': COVE,
-  'crags-firstlight': COVE,
-  'edge-dusk': COVE,
-  'edge-sunrise': COVE,
-  lanterns: COVE,
-  lantern: COVE,
-  spots: COVE,
-  pebbles: COVE,
-  shallows: COVE,
-  farStacks: COVE,
-  // the arch and stacks show from the cove too (far out from Golden and the inlet: Review Focus 5)
-  arch: new Set(['cove', 'arch']),
-  stacks: new Set(['cove', 'arch']),
-  plankton: new Set(['arch']),
-  nearrocks: new Set(['arch']),
-  caps: new Set(['arch']),
-  rimtrees: LAGOON,
-  falls: LAGOON,
-  bowl: LAGOON,
-  nightlife: LAGOON,
-  projectLanterns: LAGOON,
-  aurora: new Set(['lagoon', 'ridge']),
-  ridge: RIDGE,
-  lonetree: RIDGE,
-  peaks: RIDGE,
-  cloud: RIDGE,
-};
-
-/** Pure: which of `names` show in `act`. */
-export function shownParts(act: Act, names: readonly string[]): Set<string> {
-  return new Set(names.filter((n) => PART_ACTS[n]?.has(act) ?? true));
 }

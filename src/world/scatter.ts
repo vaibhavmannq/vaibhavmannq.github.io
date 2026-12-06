@@ -22,6 +22,24 @@ export const PLANT = { tall: 0, short: 1, pink: 2, yellow: 3, white: 4, heather:
  */
 export const PLANT_STRIDE = 7;
 
+/** s47: the owner of the plants along move 1's flight (after the cove's five and Midnight's ridge, meadow.ts) */
+export const ROUTE_OWNER = 6;
+/** move 1's line over the land (coast x, y; flightPath.ts `cove`, from the inlet's head onto Sunset's slope) */
+export const ROUTE_STRIP: readonly (readonly [number, number])[] = [
+  [6, 32],
+  [8, 46],
+  [18, 57],
+  [34, 62],
+  [60, 66],
+  [88, 72],
+  [102, 85],
+];
+/** how far either side of the line the meadow reaches (densest at the line), and its candidates */
+export const ROUTE_HALF = 55;
+const ROUTE_CANDIDATES = 30000;
+/** the noise a red drift, and a drift of thrift, yellow or white, needs (lower: more of it; s47 shots `rfl=`) */
+const ROUTE_FLOWERS = [0.44, 0.42] as const;
+
 interface Rules {
   /** candidate points thrown around the camera */
   candidates: number;
@@ -426,6 +444,78 @@ export function* scatterCoveSteps(surface: HeightAt): Generator<void, Plants> {
           const k = kindPick < 0.9 ? PLANT.pink : kindPick < 0.95 ? PLANT.white : PLANT.yellow;
           put(x, y, 0.22 * hgt, speckle(k, hsh(x * 7.1, y * 7.1), hsh(x * 3.3 + 5, y * 3.3), id === 'sunset'), turn);
         }
+      }
+    }
+  }
+
+  // s47 (owner: "on the way we see empty/plain area ... make it look good, not just empty"): the slope move 1 crosses
+  // between Golden's inlet and Sunset's meadow lies outside both stops' views, so neither planted it. A meadow of its
+  // own along the flight, drawn only while the flight crosses it (meadow.ts `routeWeight`); none inside Sunset's view
+  // (its rest keeps its composed look) or within 40 m of Golden's eye.
+  owner = ROUTE_OWNER;
+  {
+    const r = mulberry32(5150);
+    const sun = STOPS.find((s) => s.id === 'sunset');
+    const gold = STOPS.find((s) => s.id === 'golden');
+    const sunYaw = ((sun?.landscape.yaw ?? 0) * Math.PI) / 180;
+    const inSunsetView = (x: number, y: number) => {
+      if (!sun) return false;
+      const dx = x - sun.cam[0];
+      const dy = y - sun.cam[1];
+      if (Math.hypot(dx, dy) > 150) return false;
+      const off = Math.atan2(dx, dy) - sunYaw;
+      return Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 1.45;
+    };
+    const nearGolden = (x: number, y: number) => !!gold && Math.hypot(x - gold.cam[0], y - gold.cam[1]) < 40;
+    const ok = (x: number, y: number, z: number, slope: number) =>
+      z > 0.8 && slope < TURF_SLOPE && (shoreY(x) - y > 7 || z > 2.5) && !inSunsetView(x, y) && !nearGolden(x, y);
+    // the segments' lengths, so a candidate falls evenly along the line
+    const seg = ROUTE_STRIP.slice(1).map((b, i) => {
+      const a = ROUTE_STRIP[i] as readonly [number, number];
+      return Math.hypot(b[0] - a[0], b[1] - a[1]);
+    });
+    const total = seg.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < ROUTE_CANDIDATES; i++) {
+      if (due()) yield;
+      // a point on the line, then out from it: most near the line (the camera passes 2–4 m up and looks ahead along
+      // it), thinning to ROUTE_HALF either side
+      let along = r() * total;
+      let k = 0;
+      while (k < seg.length - 1 && along > (seg[k] as number)) along -= seg[k++] as number;
+      const [ax, ay] = ROUTE_STRIP[k] as readonly [number, number];
+      const [bx, by] = ROUTE_STRIP[k + 1] as readonly [number, number];
+      const f = along / (seg[k] as number);
+      const d = ROUTE_HALF * r() ** 1.7;
+      const aa = r() * 2 * Math.PI;
+      const x = ax + f * (bx - ax) + d * Math.cos(aa);
+      const y = ay + f * (by - ay) + d * Math.sin(aa);
+      const turn = r() * 2 * Math.PI;
+      const sz = r();
+      const z = surface(x, y);
+      const slope = slopeAt(x, y);
+      if (!ok(x, y, z, slope)) continue;
+      const bare = coastFbm(x * 0.16 + 7, y * 0.16 + 7, 3);
+      if (bare <= 0.32) continue;
+      const zone = coastFbm(x * 0.05 + 1, y * 0.05 + 2, 4);
+      const drift = coastFbm(x * 0.07 + 31, y * 0.07 + 17, 3);
+      const band = coastFbm(x * 0.025 + 9, y * 0.025 + 41, 3);
+      const red = coastFbm(x * 0.045 + 53, y * 0.045 + 29, 3);
+      // flowers grow larger further from the line, so a drift still reads as colour across the slope (scatter's field)
+      const far = 1 + 1.5 * Math.min(1, d / 40);
+      // drifts of colour are what reads from the air (s47 shots: grass alone, in the slope's shade, read as bare turf):
+      // red where Sunset's poppies run on, thrift, yellow and white in bands elsewhere, about half the ground
+      if (red > ROUTE_FLOWERS[0] && sz < 0.75) {
+        put(x, y, 0.45 * (0.85 + 0.4 * sz) * far, PLANT.red, turn);
+      } else if (drift > ROUTE_FLOWERS[1] && sz < 0.8) {
+        const kind = band < 0.42 ? PLANT.pink : band < 0.58 ? PLANT.yellow : PLANT.white;
+        put(x, y, 0.3 * (0.9 + 0.5 * sz) * far, speckle(kind, hsh(x * 7.1, y * 7.1), hsh(x * 3.3 + 5, y * 3.3)), turn);
+      } else if (zone > 0.5 && slope < TALL_SLOPE) {
+        put(x, y, 0.8 * (0.75 + 0.6 * sz), PLANT.tall, turn);
+      } else {
+        put(x, y, 0.3 * (0.8 + 0.6 * sz), PLANT.short, turn);
+        const jx = x + (r() - 0.5) * 0.7;
+        const jy = y + (r() - 0.5) * 0.7;
+        if (slopeAt(jx, jy) < TURF_SLOPE) put(jx, jy, 0.3 * (0.8 + 0.6 * r()), PLANT.short, r() * 2 * Math.PI);
       }
     }
   }

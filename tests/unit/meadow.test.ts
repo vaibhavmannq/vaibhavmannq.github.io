@@ -6,6 +6,7 @@ import {
   flowerClump,
   plantWeight,
   poppyClump,
+  routeWeight,
   shortTuft,
   tallTuft,
 } from '../../src/world/meadow';
@@ -55,5 +56,22 @@ describe('the cove plants (plan M3 Task 1)', () => {
       expect(far.pos.length).toBeLessThan(near.pos.length / 4);
       for (let i = 1; i < far.pos.length; i += 3) expect(far.pos[i] as number).toBeGreaterThan(0.3);
     }
+  });
+});
+
+describe("move 1's own meadow shows only in flight (s47)", () => {
+  const f = (a: number, b: number, t: number) => ({ kind: 'flight' as const, a, b, t });
+  it('none at any rest, so no rest pays for it or changes', () => {
+    for (let a = 0; a < 9; a++) expect(routeWeight({ kind: 'stop', a, b: a, t: 0.5 })).toBe(0);
+  });
+  it('grows in leaving Golden, whole over the slope, gone arriving at Sunset', () => {
+    expect(routeWeight(f(0, 1, 0))).toBe(0);
+    expect(routeWeight(f(0, 1, 0.5))).toBe(1);
+    expect(routeWeight(f(0, 1, 1))).toBe(0);
+  });
+  it('back while the flight on to Dusk crosses the slope, gone once past it; nowhere else', () => {
+    expect(routeWeight(f(1, 2, 0.15))).toBe(1);
+    expect(routeWeight(f(1, 2, 0.5))).toBe(0);
+    expect(routeWeight(f(3, 4, 0.5))).toBe(0);
   });
 });

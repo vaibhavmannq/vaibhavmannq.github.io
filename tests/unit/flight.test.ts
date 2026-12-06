@@ -1,9 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { fovFor } from '../../src/journey/camera';
-import { buildTable, createFlight, type Key, sampleTable, type Table } from '../../src/journey/flight';
+import {
+  BRAKE,
+  buildTable,
+  createFlight,
+  FADE_IN,
+  FADE_OUT,
+  type Key,
+  type RestView,
+  sampleTable,
+  type Table,
+} from '../../src/journey/flight';
 
 const flat = () => 0;
 const uOf = () => 0;
+const view = (yaw: number): RestView => ({ yaw, pitch: 2, lens: 24 });
 const straight: Key[] = [
   { x: 0, y: 0, agl: 2, v: 20, at: '' },
   { x: 0, y: 200, agl: 2, v: 20, at: '' },
@@ -13,15 +24,20 @@ const ell: Key[] = [
   { x: 0, y: 100, agl: 2, v: 20, at: '' },
   { x: 100, y: 100, agl: 2, v: 20, at: '' },
 ];
+/** three rests along a straight line, 100 m apart */
+const three: Key[] = [
+  { x: 0, y: 0, agl: 2, v: 20, at: '', rest: view(10) },
+  { x: 0, y: 100, agl: 2, v: 20, at: '', rest: view(-30) },
+  { x: 0, y: 200, agl: 2, v: 20, at: '', rest: view(5) },
+];
 /** the pose's height (three.js y) */
 const poseZ = (p: { position: [number, number, number] }) => p.position[1];
 
-function fly(table: Table, steps: number, dt: number, holding = false, aspect = 16 / 9) {
-  const f = createFlight(table);
-  f.start();
-  let last = f.step(0, [0, 0], holding, aspect, 0);
-  for (let i = 0; i < steps; i++) last = f.step(dt, [0, 0], holding, aspect, i * dt);
-  return { f, last };
+type Flight = ReturnType<typeof createFlight>;
+function run(f: Flight, seconds: number, dt = 1 / 60, holding = false) {
+  let last = f.step(0, [0, 0], holding, 16 / 9, 0);
+  for (let i = 0; i < Math.round(seconds / dt); i++) last = f.step(dt, [0, 0], holding, 16 / 9, i * dt);
+  return last;
 }
 
 describe('buildTable', () => {
@@ -55,6 +71,18 @@ describe('buildTable', () => {
     );
     for (const p of t.pos) expect(p[2]).toBeGreaterThanOrEqual(10 - 1e-9);
   });
+  it('marks the rests where their keys lie', () => {
+    const t = buildTable(three, flat, uOf);
+    expect(t.rests).toHaveLength(3);
+    expect(t.rests[0]).toBe(0);
+    expect(t.rests[1]).toBeCloseTo(100, 0);
+    expect(t.rests[2]).toBeCloseTo(t.length, 6);
+    expect(t.views[1]?.yaw).toBe(-30);
+  });
+  it('without rest keys, rests at both ends', () => {
+    const t = buildTable(straight, flat, uOf);
+    expect(t.rests).toEqual([0, t.length]);
+  });
 });
 
 describe('sampleTable', () => {
@@ -65,60 +93,167 @@ describe('sampleTable', () => {
   });
 });
 
-describe('the flight clock', () => {
-  const t = buildTable(straight, flat, uOf);
-  it('moves once started', () => {
-    expect(fly(t, 60, 1 / 60).last.s).toBeGreaterThan(0);
+describe('rests', () => {
+  const t = buildTable(three, flat, uOf);
+  it('opens at rest on the first rest, looking along its view', () => {
+    const f = createFlight(t);
+    const p = run(f, 2);
+    expect(p.phase).toBe('resting');
+    expect(p.rest).toBe(0);
+    expect(p.s).toBe(0);
+    expect(p.pose.yaw).toBeCloseTo(10, 1);
+    expect(p.pose.fov).toBeCloseTo(fovFor(24, 16 / 9), 6);
   });
-  it('covers under half the distance while held', () => {
-    const free = fly(t, 240, 1 / 60).last.s;
-    const held = fly(t, 240, 1 / 60, true).last.s;
-    expect(held).toBeLessThan(free * 0.5);
+  it('Go on flies to the next rest and stops exactly on it, turned to its view', () => {
+    const f = createFlight(t);
+    expect(f.goOn()).toBe(true);
+    const p = run(f, 30);
+    expect(p.phase).toBe('resting');
+    expect(p.rest).toBe(1);
+    expect(Math.abs(p.s - (t.rests[1] as number))).toBeLessThan(1e-6);
+    expect(p.v).toBe(0);
+    expect(p.pose.yaw).toBeCloseTo(-30, 0);
   });
-  it('stands still while paused and goes on when resumed', () => {
-    const { f, last } = fly(t, 120, 1 / 60);
-    f.pause();
-    let p = last;
-    for (let i = 0; i < 60; i++) p = f.step(1 / 60, [0, 0], false, 16 / 9, i);
-    expect(p.s).toBeCloseTo(last.s, 9);
-    expect(p.phase).toBe('paused');
-    f.resume();
-    for (let i = 0; i < 60; i++) p = f.step(1 / 60, [0, 0], false, 16 / 9, i);
-    expect(p.s).toBeGreaterThan(last.s);
+  it('Review Focus 1: a second Go on during the move does nothing', () => {
+    const f = createFlight(t);
+    f.goOn();
+    run(f, 1);
+    expect(f.goOn()).toBe(false);
+    expect(run(f, 30).rest).toBe(1);
   });
-  it('ends at the end of the path', () => {
-    expect(fly(t, 60 * 60, 1 / 60).last.phase).toBe('done');
+  it('brakes no harder than BRAKE', () => {
+    const f = createFlight(t);
+    f.goOn();
+    let last = run(f, 0);
+    let worst = 0;
+    for (let i = 0; i < 1800; i++) {
+      const p = f.step(1 / 60, [0, 0], false, 16 / 9, i / 60);
+      // the arrival frame snaps the last few millimetres (≤ 0.2 m/s): not braking
+      if (p.phase === 'moving') worst = Math.max(worst, (last.v - p.v) * 60);
+      last = p;
+    }
+    expect(worst).toBeLessThanOrEqual(BRAKE * 1.15);
+  });
+  it('Review Focus 3: at 10 fps it still stops on the rest, without overshooting', () => {
+    const f = createFlight(t);
+    f.goOn();
+    let max = 0;
+    let p = run(f, 0);
+    for (let i = 0; i < 400; i++) {
+      p = f.step(0.1, [0, 0], false, 16 / 9, i * 0.1);
+      max = Math.max(max, p.s);
+    }
+    expect(p.phase).toBe('resting');
+    expect(max).toBeLessThanOrEqual((t.rests[1] as number) + 1e-9);
+  });
+  it('Go on at the last rest ends the flight', () => {
+    const f = createFlight(t);
+    f.jumpTo(2);
+    expect(f.goOn()).toBe(true);
+    expect(run(f, 1).phase).toBe('done');
   });
 });
 
-describe('Review Focus', () => {
+describe('Back', () => {
+  const t = buildTable(three, flat, uOf);
+  it('at the first rest does nothing', () => {
+    expect(createFlight(t).back()).toBe(false);
+  });
+  it('at a rest fades through the veil to the rest before', () => {
+    const f = createFlight(t);
+    f.jumpTo(2);
+    expect(f.back()).toBe(true);
+    const mid = run(f, FADE_IN * 0.9);
+    expect(mid.phase).toBe('fading');
+    expect(mid.veil).toBeGreaterThan(0.8);
+    const p = run(f, FADE_IN + FADE_OUT + 0.1);
+    expect(p.phase).toBe('resting');
+    expect(p.rest).toBe(1);
+    expect(p.veil).toBe(0);
+    expect(p.s).toBeCloseTo(t.rests[1] as number, 6);
+  });
+  it('Review Focus 2: during a move or paused, returns to the rest it left', () => {
+    for (const paused of [false, true]) {
+      const f = createFlight(t);
+      f.jumpTo(1);
+      f.goOn();
+      run(f, 2);
+      if (paused) f.pause();
+      expect(f.back()).toBe(true);
+      const p = run(f, 2);
+      expect(p.rest, `paused ${paused}`).toBe(1);
+      expect(p.s).toBeCloseTo(t.rests[1] as number, 6);
+      expect(p.phase).toBe('resting');
+    }
+  });
+  it('Fly again fades back to the first rest', () => {
+    const f = createFlight(t);
+    f.jumpTo(2);
+    f.goOn();
+    run(f, 0.5);
+    f.restart();
+    const p = run(f, 2);
+    expect(p.rest).toBe(0);
+    expect(p.s).toBe(0);
+    expect(p.phase).toBe('resting');
+  });
+});
+
+describe('Pause', () => {
+  const t = buildTable(three, flat, uOf);
+  it('Review Focus 4: stops within half a second, holds, and goes on when resumed', () => {
+    const f = createFlight(t);
+    f.goOn();
+    run(f, 2.5);
+    f.pause();
+    const a = run(f, 0.5);
+    expect(a.phase).toBe('paused');
+    const b = run(f, 3);
+    expect(b.s - a.s).toBeLessThan(0.05);
+    f.togglePause();
+    const c = run(f, 2);
+    expect(c.s).toBeGreaterThan(b.s + 1);
+    expect(c.phase).toBe('moving');
+  });
+  it('does nothing at rest', () => {
+    const f = createFlight(t);
+    f.pause();
+    expect(run(f, 0.1).phase).toBe('resting');
+  });
+});
+
+describe('the flight clock', () => {
   const t = buildTable(straight, flat, uOf);
-  it('1: a tab hidden for seconds moves at most one clamped step', () => {
-    const { f, last } = fly(t, 300, 1 / 60);
+  it('covers under half the distance while held', () => {
+    const a = createFlight(t);
+    a.goOn();
+    const b = createFlight(t);
+    b.goOn();
+    const free = run(a, 4).s;
+    const held = run(b, 4, 1 / 60, true).s;
+    expect(held).toBeLessThan(free * 0.5);
+  });
+});
+
+describe('Review Focus (engine)', () => {
+  const t = buildTable(straight, flat, uOf);
+  it('a tab hidden for seconds moves at most one clamped step', () => {
+    const f = createFlight(t);
+    f.goOn();
+    const last = run(f, 5);
     const next = f.step(5, [0, 0], false, 16 / 9, 10);
     expect(next.s - last.s).toBeLessThanOrEqual(20 * 0.1 + 0.01);
   });
-  it('2: the field of view follows a rotated phone', () => {
-    // before Fly the speed is 0, so the lens is 18 mm
+  it('the field of view follows a rotated phone', () => {
     const f = createFlight(t);
     const wide = f.step(1 / 60, [0, 0], false, 16 / 9, 0).pose.fov;
     const tall = f.step(1 / 60, [0, 0], false, 9 / 19.5, 0).pose.fov;
     expect(tall).not.toBeCloseTo(wide, 3);
-    expect(wide).toBeCloseTo(fovFor(18, 16 / 9), 6);
-    expect(tall).toBeCloseTo(fovFor(18, 9 / 19.5), 6);
   });
-  it('3: Fly again resets the flight', () => {
-    const turn = buildTable(ell, flat, uOf);
-    const { f } = fly(turn, 300, 1 / 60);
-    f.restart();
-    const p = f.step(1 / 60, [0, 0], false, 16 / 9, 0);
-    expect(p.s).toBeLessThan(0.5);
-    expect(Math.abs(p.pose.roll ?? 0)).toBeLessThan(1e-6);
-  });
-  it('4: a 10 fps device keeps the bank and height in bounds, banking into the turn', () => {
-    const turn = buildTable(ell, flat, uOf);
+  it('a 10 fps device keeps the bank and height in bounds, banking into the turn', () => {
+    const turn: Table = buildTable(ell, flat, uOf);
     const f = createFlight(turn);
-    f.start();
+    f.goOn();
     let minRoll = 0;
     for (let i = 0; i < 400; i++) {
       const p = f.step(0.1, [0, 0], false, 16 / 9, i * 0.1);
@@ -129,20 +264,5 @@ describe('Review Focus', () => {
     }
     // north → east is a right turn (yaw rising): the right wing goes down, a negative roll
     expect(minRoll).toBeLessThan(-1);
-  });
-});
-
-describe('seek', () => {
-  it('moves the flight to a distance along the path and flies on from there', () => {
-    const table = buildTable(straight, flat, uOf);
-    const f = createFlight(table);
-    f.start();
-    f.seek(120);
-    const a = f.step(0, [0, 0], false, 16 / 9, 0);
-    expect(a.s).toBeCloseTo(120, 6);
-    expect(a.phase).toBe('flying');
-    expect(f.step(0.05, [0, 0], false, 16 / 9, 0.05).s).toBeGreaterThan(120);
-    f.seek(1e9);
-    expect(f.step(0, [0, 0], false, 16 / 9, 0).s).toBeCloseTo(table.length, 6);
   });
 });

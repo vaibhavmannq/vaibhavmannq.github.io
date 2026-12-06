@@ -598,3 +598,29 @@ the four scenes and their skills: **yes**; the rests: **yes, and "cloud need imp
 rest join sessions 3–4, the passes' look stays in session 4); Back: **yes**; captions as direct skill labels ("Real-time
 light on water"): first **no**, then, the same day, **"okay i want Direct skill captions"**: each rest's line names its
 scene and the skill it shows (drafts in the vision page). Session 1 of the five (s47) starts from the vision page.
+
+**D81 · 2026-12-06 · (owner) s47's agenda replaced by six items, after his first look at the route.** (1) the buttons
+and the sound button changed to match the world; (2) Golden: "reduce the all black", and the way to Sunset crossed
+"empty/plain area which wasn't earlier in scene": "account for each scene which comes in journey and make it look
+good, not just empty, it should feel like a part of the scene"; (3) the cloud/mist "doesn't feel that good", not the
+transition expected; (4) Blue hour → falls: the moon showed through the cloud and no aurora; (5) falls → sunrise "the
+worst": aurora, black clouds, a green area unrelated to the scene, then the beach; (6) the last rest said Go on, then
+Fly again. Claude's calls (s47 log, round 2): controls lit by the hour (`--hour`; `?ui=lantern` default, `glass`,
+`line` to compare); the shell covers the sky (moon, peaks) from 0.55 and each pass has its own designed light (pink
+at dusk, silver to aurora green, pale gold to dawn) with swirls and denser cards; pass 3 lifts over the wet sand;
+Golden's sky fill 1.8 → 3; move 1 has a meadow of its own along the flight (drawn only in flight) and turns its gaze
+to Sunset's view (the sea, the low sun) over its last 110 m; the last rest's button is Fly again from the start.
+
+**D82 · 2026-12-06 · (owner) No cloud passes; a seamless ending; shorter last moves; ship to /coast/.** After riding
+round 2: the passes "aren't smooth in clouds (bumpy, sudden fast then abrupt slow, no transition)" and "i don't like
+the concept of clouds at all, they aren't working for me"; "waterfall to sunrise must have a seamless transition as
+it's the biggest change so ending must feel good, add pebbles on beach in end also those straws look uneven in the
+end"; "length between blue hour to waterfall and then sunrise can be shorten"; then check Session 1's status, commit,
+push to Coast, "remove that coast/flight: we will directly update coast now"; he rides on the phone at the end.
+Claude's calls (s47 log, round 3): the passes, their fog, shell and cards deleted; the three crossings flown in the
+open; speed never changes faster than 40 m/s² (eased over ~1.2 s), the brake into a rest rises at the same rate (it
+had braked at ~50 m/s²: the "abrupt slow"); the light runs evenly through every hour on the way (no plateau on a stop
+passed); Blue hour → Night turns over [0.05, 0.85] of the ride (was [0.03, 0.38]); the last move climbs out over the
+falls, crosses the high ground as the dawn comes up and glides down onto the wet sand; First light's pebbles back at the
+last rest; the swash's lace softened in Sunrise's light. Moves 14.8 / 26.4 / 24.3 / 15.8 s (were 14.3 / 24.4 / 25.6 /
+19.8): move 3's 1.9 km crossing can't go much faster without the surges he disliked.

@@ -727,50 +727,183 @@ html[data-ld]:not(.is-ld-gone) .flight-ui {
   background: radial-gradient(120% 90% at 50% 45%, rgb(236 226 240) 0%, rgb(196 184 214) 60%, rgb(150 140 178) 100%);
 }
 
-.flight-go,
-.flight-again {
+.flight-bar {
+  position: absolute;
+  bottom: max(2.25rem, calc(env(safe-area-inset-bottom) + 1.25rem));
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+/*
+ * The controls belong to the world (owner, s47): every style takes the hour's light as its tint (`--hour`, an "r g b"
+ * triple set from the journey each frame by boot.ts). Three styles to choose from: `?ui=lantern` (default: a warm glow
+ * like the paper lanterns, no box), `?ui=glass` (a frosted pill lit from inside), `?ui=line` (serif words on a hairline).
+ */
+:root {
+  --hour: 255 214 160;
+}
+
+.flight-bar button,
+html.is-flight .sound {
   pointer-events: auto;
-  padding: 0.7rem 2.2rem;
-  border: 1px solid rgb(251 243 234 / 0.55);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.55rem 1.25rem;
+  border: 0;
   border-radius: 999px;
-  background: rgb(26 18 32 / 0.4);
   color: var(--ink);
   font: inherit;
-  font-size: 1.05rem;
-  letter-spacing: 0.12em;
+  font-size: 0.9rem;
+  letter-spacing: 0.08em;
   cursor: pointer;
-  backdrop-filter: blur(6px);
+  transition:
+    background-color 0.35s,
+    box-shadow 0.35s,
+    color 0.35s,
+    opacity 0.35s;
 }
 
-.flight-go {
-  position: absolute;
-  bottom: max(3rem, env(safe-area-inset-bottom));
+.flight-bar svg,
+html.is-flight .sound svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.flight-end {
+.flight-bar .flight-pause[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+
+.flight-bar button:focus-visible,
+html.is-flight .sound:focus-visible {
+  outline: 2px solid rgb(var(--hour) / 0.9);
+  outline-offset: 3px;
+}
+
+/* lantern: light, not a box. Go on glows like a paper lantern in the hour's colour; the others are its quieter light */
+html[data-ui="lantern"] .flight-bar button,
+html[data-ui="lantern"].is-flight .sound {
+  background:
+    radial-gradient(120% 140% at 50% 50%, rgb(var(--hour) / 0.16), rgb(var(--hour) / 0.04) 70%), rgb(22 14 30 / 0.28);
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--hour) / 0.28),
+    0 0 18px rgb(var(--hour) / 0.12);
+  text-shadow: 0 0 10px rgb(var(--hour) / 0.6);
+  backdrop-filter: blur(3px);
+}
+
+html[data-ui="lantern"] .flight-bar .flight-go {
+  padding: 0.6rem 1.6rem;
+  color: rgb(255 252 246);
+  text-shadow:
+    0 0 8px rgb(255 240 220 / 0.9),
+    0 1px 2px rgb(40 20 10 / 0.45);
+  background:
+    radial-gradient(90% 120% at 50% 50%, rgb(255 246 230 / 0.32), transparent 70%),
+    radial-gradient(110% 160% at 50% 55%, rgb(var(--hour) / 0.7), rgb(var(--hour) / 0.28) 65%, rgb(var(--hour) / 0.1)),
+    rgb(22 14 30 / 0.3);
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--hour) / 0.55),
+    0 0 28px rgb(var(--hour) / 0.38),
+    0 0 70px rgb(var(--hour) / 0.16);
+  animation: lantern-breathe 4.5s ease-in-out infinite;
+}
+
+html[data-ui="lantern"] .flight-bar button:hover,
+html[data-ui="lantern"].is-flight .sound:hover {
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--hour) / 0.7),
+    0 0 34px rgb(var(--hour) / 0.45);
+}
+
+@keyframes lantern-breathe {
+  50% {
+    box-shadow:
+      inset 0 0 0 1px rgb(var(--hour) / 0.6),
+      0 0 36px rgb(var(--hour) / 0.5),
+      0 0 90px rgb(var(--hour) / 0.2);
+  }
+}
+
+/* glass: a frosted pill lit from inside by the hour */
+html[data-ui="glass"] .flight-bar button,
+html[data-ui="glass"].is-flight .sound {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.14), rgb(var(--hour) / 0.1));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.25),
+    inset 0 0 0 1px rgb(var(--hour) / 0.35),
+    0 8px 30px rgb(0 0 0 / 0.18);
+  backdrop-filter: blur(14px) saturate(1.3);
+}
+
+html[data-ui="glass"] .flight-bar .flight-go {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.22), rgb(var(--hour) / 0.3));
+}
+
+html[data-ui="glass"] .flight-bar button:hover,
+html[data-ui="glass"].is-flight .sound:hover {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.24), rgb(var(--hour) / 0.32));
+}
+
+/* line: words in the serif on a hairline of the hour's light, no fill at all */
+html[data-ui="line"] .flight-bar button {
   position: relative;
-  display: grid;
-  gap: 1rem;
-  justify-items: center;
-  color: rgb(40 30 56);
-  font-size: 0.95rem;
-  letter-spacing: 0.06em;
 }
 
-.flight-end .flight-again {
-  color: rgb(40 30 56);
-  border-color: rgb(40 30 56 / 0.4);
-  background: rgb(255 255 255 / 0.3);
+html[data-ui="line"] .flight-bar button,
+html[data-ui="line"].is-flight .sound {
+  border-radius: 0;
+  padding-inline: 0.4rem;
+  background: none;
+  font-family: Fraunces, Georgia, serif;
+  font-style: italic;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 0.5),
+    0 0 14px rgb(var(--hour) / 0.55);
 }
 
-.flight-hint {
+html[data-ui="line"] .flight-bar button::after,
+html[data-ui="line"].is-flight .sound::after {
+  content: "";
   position: absolute;
-  bottom: max(2rem, env(safe-area-inset-bottom));
-  margin: 0;
-  font-size: 0.85rem;
-  letter-spacing: 0.06em;
-  color: var(--ink);
-  opacity: 0.8;
+  inset: auto 0.4rem 0.35rem;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(var(--hour) / 0.9), transparent);
+  transform: scaleX(0.4);
+  transition: transform 0.35s;
+}
+
+html[data-ui="line"] .flight-bar .flight-go {
+  font-size: 1.15rem;
+}
+
+html[data-ui="line"] .flight-bar .flight-go::after,
+html[data-ui="line"] .flight-bar button:hover::after,
+html[data-ui="line"].is-flight .sound:hover::after {
+  transform: scaleX(1);
+}
+
+/* the sound toggle in the flight: top right, smaller, the same light */
+html.is-flight .sound {
+  min-height: 36px;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-ui="lantern"] .flight-bar .flight-go {
+    animation: none;
+  }
 }
 
 .flight-ui [hidden] {

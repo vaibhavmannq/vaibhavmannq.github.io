@@ -55,7 +55,8 @@ export const SHADOW_FLOOR: Record<StopId, RGB> = {
 export const SKY_FILL: Record<StopId, number> = {
   // s40 (finish plan §3 I: the right view nearly black; the sky's light, not the floor, D59): the bright gold dome lights
   // the shaded beach and grass under the cliff; the silhouettes against the sun keep their dark. `?gfill=1` before.
-  golden: 1.8,
+  // s47 (owner: "reduce the all black"): 3; the headland and its cliff read as rock, not one black mass (`?gfill=1.8`)
+  golden: 3,
   sunset: 1,
   // s35b, Task 18c (the Dusk render: the headlands near-black against the glow): 1 and 0.6 tried (`?df=1,0.4`); it
   // darkens toward the blacks the owner rules on (D56, D59), so s22's 2 stays until he judges the shots

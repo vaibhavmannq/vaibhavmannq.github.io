@@ -2,7 +2,17 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { STOPS } from '../../src/journey/stops';
 import { createSurfaceSampler, type GridMeta } from '../../src/world/heights';
-import { COVE_STOPS, coastFbm, PLANT, PLANT_STRIDE, scatterCove, swayAmplitude } from '../../src/world/scatter';
+import {
+  COVE_STOPS,
+  coastFbm,
+  PLANT,
+  PLANT_STRIDE,
+  ROUTE_HALF,
+  ROUTE_OWNER,
+  ROUTE_STRIP,
+  scatterCove,
+  swayAmplitude,
+} from '../../src/world/scatter';
 
 // coast.py fbm(1.5, 2.25, 3) and fbm(37.3, -12.8, 5), run in numpy (s13)
 const FBM_A = 0.4699855762020289;
@@ -19,7 +29,10 @@ const at = (i: number) => ({
   z: plants.data[i * PLANT_STRIDE + 2] as number,
   scale: plants.data[i * PLANT_STRIDE + 4] as number,
   kind: plants.data[i * PLANT_STRIDE + 5] as number,
+  owner: plants.data[i * PLANT_STRIDE + 6] as number,
 });
+/** the stops' own plants (s47: move 1's meadow, ROUTE_OWNER, is drawn only in flight and has its own budget) */
+const own = Array.from({ length: n }, (_, i) => i).filter((i) => at(i).owner !== ROUTE_OWNER).length;
 
 describe('the cove ground cover (plan M3 Task 1)', () => {
   it('matches coast.py noise (the zones fall where the renders put them)', () => {
@@ -33,7 +46,7 @@ describe('the cove ground cover (plan M3 Task 1)', () => {
     // 60 000 until M8.5; Sunset's poppies (#4) and Dusk's flower field (#5) add ~6 800, cost measured (R186, R187)
     // + ~1 400 at Sunset's feet (Task 16l, s34: short mats, the cheapest plants)
     // + ~1 300 on Dusk's right slope and plateau (Task 18d, s35b: thrift in tall grass; cost measured by s35)
-    expect(n).toBeLessThanOrEqual(75500);
+    expect(own).toBeLessThanOrEqual(75500);
     for (const id of COVE_STOPS) {
       const stop = STOPS.find((s) => s.id === id);
       if (!stop) throw new Error(id);
@@ -127,7 +140,7 @@ describe("Sunset's poppies (M8.5 #4)", () => {
   if (!sunset) throw new Error('sunset');
   const owner = COVE_STOPS.indexOf('sunset');
   const reds = Array.from({ length: n }, (_, i) => i)
-    .filter((i) => at(i).kind === PLANT.red)
+    .filter((i) => at(i).kind === PLANT.red && at(i).owner !== ROUTE_OWNER)
     .map((i) => {
       const p = at(i);
       const d = Math.hypot(p.x - sunset.cam[0], p.y - sunset.cam[1]);
@@ -150,5 +163,44 @@ describe("Sunset's poppies (M8.5 #4)", () => {
     const mean = (a: { scale: number }[]) => a.reduce((s, p) => s + p.scale, 0) / Math.max(1, a.length);
     expect(mean(near)).toBeGreaterThan(0.4);
     expect(mean(far)).toBeGreaterThan(mean(near));
+  });
+});
+
+// s47 (owner: "on the way we see empty/plain area ... it should feel like a part of the scene"): move 1 crosses a slope
+// outside both Golden's and Sunset's views; it has a meadow of its own, drawn only while the flight crosses it
+describe("move 1's own meadow (s47)", () => {
+  const sunset = STOPS.find((s) => s.id === 'sunset');
+  if (!sunset) throw new Error('sunset');
+  const route = Array.from({ length: n }, (_, i) => at(i)).filter((p) => p.owner === ROUTE_OWNER);
+  const offLine = (x: number, y: number) => {
+    let best = Number.POSITIVE_INFINITY;
+    for (let i = 0; i + 1 < ROUTE_STRIP.length; i++) {
+      const [ax, ay] = ROUTE_STRIP[i] as readonly [number, number];
+      const [bx, by] = ROUTE_STRIP[i + 1] as readonly [number, number];
+      const k = Math.max(
+        0,
+        Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)),
+      );
+      best = Math.min(best, Math.hypot(x - ax - k * (bx - ax), y - ay - k * (by - ay)));
+    }
+    return best;
+  };
+  it('lines the flight, densest near it, within its budget', () => {
+    expect(route.length).toBeGreaterThan(8000);
+    expect(route.length).toBeLessThan(26000);
+    for (const p of route) expect(offLine(p.x, p.y)).toBeLessThanOrEqual(ROUTE_HALF + 0.5);
+    expect(route.filter((p) => offLine(p.x, p.y) < 15).length).toBeGreaterThan(route.length * 0.4);
+  });
+  it('has drifts of colour, about a third of it flowers', () => {
+    const flowers = route.filter((p) => p.kind !== PLANT.tall && p.kind !== PLANT.short).length;
+    expect(flowers / route.length).toBeGreaterThan(0.25);
+    expect(flowers / route.length).toBeLessThan(0.6);
+  });
+  it("stays out of Sunset's view (its rest keeps its composed look)", () => {
+    for (const p of route) {
+      const d = Math.hypot(p.x - sunset.cam[0], p.y - sunset.cam[1]);
+      const b = (Math.atan2(p.x - sunset.cam[0], p.y - sunset.cam[1]) * 180) / Math.PI - sunset.landscape.yaw;
+      if (d < 150) expect(Math.abs(((b + 540) % 360) - 180)).toBeGreaterThan(80);
+    }
   });
 });

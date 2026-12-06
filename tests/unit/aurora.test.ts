@@ -48,8 +48,9 @@ describe('the aurora (spec §9.4, D4)', () => {
     expect(n).toBeGreaterThan(0);
     expect(m).toBeGreaterThan(0);
     expect(n + m).toBeCloseTo(1, 6);
-    // s43b: Blue hour → Night's light turns within [0.03, 0.38] of the ride (timeline.ts LIGHT_SPAN): mid-turn ~0.2
-    const [n0, m0] = auroraWeights(frameAt(track, before.start + (before.end - before.start) * 0.2, false));
+    // s47: Blue hour → Night's light turns within [0.05, 0.85] of the ride (timeline.ts LIGHT_SPAN; s43b's [0.03, 0.38]
+    // brought the night on just past the arch): the aurora has begun by half way, not whole yet
+    const [n0, m0] = auroraWeights(frameAt(track, before.start + (before.end - before.start) * 0.5, false));
     expect(n0).toBeGreaterThan(0);
     expect(n0).toBeLessThan(1);
     expect(m0).toBe(0);

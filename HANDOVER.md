@@ -4,13 +4,18 @@ Read this file first, then `docs/handover/DECISIONS.md`, then the newest file in
 That is the whole ritual: three files, ten minutes, and you know exactly what to do. Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-12-06, session s46 (see `docs/handover/sessions/2026-12-06-s46-one-flight-f1.md` and its "Next (exact)").
+Last updated: 2026-12-06, session s47 (see `docs/handover/sessions/2026-12-06-s47-four-scenes-route.md` and its "Next (exact)").
 **The plan is D79/D80: Coast shows the owner's skills in four scenes, the viewer in control; 5 sessions (s47–s51), then
-ship to /coast/ and stop.** Vision (approved): `docs/superpowers/specs/2026-12-06-coast-four-scenes-vision.md`; it
-replaces the one-flight spec's goal, route and timing (D78), keeping its engine, clearance, cloud fog and cards (F1, F2
-Tasks 1–3 on `world`, not pushed). Next: s47 = vision session 1 (four-scene route; rest, Go on, Back, Pause).
-The live world (https://vaibhavmannq.github.io/coast/) is still s45's journey; the one-flight preview is at
-https://vaibhavmannq.github.io/coast/flight/ (noindex).
+ship to /coast/ and stop.** Vision (approved): `docs/superpowers/specs/2026-12-06-coast-four-scenes-vision.md`.
+**s47 (session 1 of 5) built the route and the controls** (plan `docs/superpowers/plans/2026-12-06-coast-four-scenes-s1.md`):
+five rests (Golden, Sunset, Blue hour at the arch, Night at the falls, the inlet at sunrise), four moves, three long
+crossings; Go on / Back / Pause; the governor now runs in the flight. Round 2 took the owner's six items (D81):
+controls lit by the hour, Golden's blacks lifted, move 1's own meadow and a seaward gaze, Fly again at the last rest.
+Round 3 (D82): **no cloud passes** (owner: "i don't like the concept of clouds at all"): open crossings, speed changes
+eased (≤ 40 m/s²), the light running evenly through the hours, a new last move gliding down onto the beach at sunrise,
+pebbles there. ~81 s of motion. **Live at https://vaibhavmannq.github.io/coast/** (s45's journey replaced; the
+/coast/flight/ preview removed). Next: the owner's phone ride, then s48 = session 2 (captions, end card, share, reduced
+motion, fallback).
 The world is not the portfolio (D74). Older plans are records, not to-do lists.
 **After the three files of the ritual, also read
 `docs/superpowers/specs/2026-11-11-world-design-amendment-1.md` and `docs/handover/research/README.md`.**

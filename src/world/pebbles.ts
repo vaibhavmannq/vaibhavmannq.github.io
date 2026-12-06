@@ -76,17 +76,21 @@ export function pebbleField(groundAt: HeightAt, stop: (typeof PEBBLE_STOPS)[numb
 }
 
 /**
- * The stops that show pebbles: Golden; First light only with `?fp=1` (s39: the First light render's wet sand is bare
- * ripples, and the pebbles read as ink blots on it at 1920).
+ * The stops that show pebbles: Golden and First light (s39 took First light's out: the render's wet sand is bare
+ * ripples, and the dry pebbles of then read as ink blots; s47, owner: "add pebbles on beach in end": back, as s44's
+ * wet stones). `?fp=0` Golden's only.
  */
 export function pebbleStops(): (typeof PEBBLE_STOPS)[number][] {
-  const fp = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fp') === '1';
-  return fp ? [...PEBBLE_STOPS] : ['golden'];
+  const fp = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fp') === '0';
+  return fp ? ['golden'] : [...PEBBLE_STOPS];
 }
 
-/** Shown at their stops and over the first part of the flight away, like Golden's lantern, and the last part in. */
+/** Shown at their stops and over the first part of the flight away, like Golden's lantern, and the last part in. The
+ * four scenes' last rest stands on First light's camera in Sunrise's light (s47), so Sunrise counts as First light. */
 export function pebblesInPlay(s: Pick<FrameState, 'a' | 'b' | 'kind' | 't'>): boolean {
-  const at = pebbleStops().map((id) => STOP_IDS.indexOf(id));
+  const ids: StopId[] = pebbleStops();
+  if (ids.includes('firstlight')) ids.push('sunrise');
+  const at = ids.map((id) => STOP_IDS.indexOf(id));
   return (
     (at.includes(s.a) && (s.kind === 'stop' || s.t < 0.6)) || (s.kind === 'flight' && at.includes(s.b) && s.t > 0.6)
   );
