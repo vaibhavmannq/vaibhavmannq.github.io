@@ -854,7 +854,10 @@ export async function boot(): Promise<App> {
     lastTarget = target;
     if (Number.isNaN(camU) || caps.reducedMotion || teleport) camU = target;
     else if (nowMs !== camAt) camU = follow(track, camU, target, Math.min(0.1, Math.max(0, (nowMs - camAt) / 1000)));
-    if (nowMs !== camAt) scroll.holdNear(camU / track.total, LEAD_SCREENS / track.total);
+    // not in the flight: the page has nothing to scroll there, and holding it near the camera slid the world up under
+    // a dark band (s47 shots: 24–432 px)
+    if (nowMs !== camAt && !document.documentElement.classList.contains('is-flight'))
+      scroll.holdNear(camU / track.total, LEAD_SCREENS / track.total);
     camAt = nowMs;
     return camU;
   };
@@ -1136,12 +1139,13 @@ export async function boot(): Promise<App> {
   const [fl, sr] = [STOP_IDS.indexOf('firstlight'), STOP_IDS.indexOf('sunrise')];
   const shallows = createLantern({
     at: SHALLOWS_AT,
+    // claimed or not (s47, owner: "add lantern from golden hour in sunrise too"): the ride ends on the lantern it
+    // began with; from the whole flight into First light, so it is a far speck (~1 px) when it first draws
     inPlay: (s) =>
-      thread.claimed &&
-      ((s.kind === 'stop' && (s.a === fl || s.a === sr)) ||
-        (s.kind === 'flight' && ((s.b === fl && s.t > 0.5) || s.a === fl || (s.a === sr && s.t < 0.5)))),
-    // dim at First light; at Sunrise the sun takes over
-    level: (s) => (s.kind === 'stop' ? (s.a === sr ? 0.3 : 0.6) : s.a === fl && s.b === sr ? 0.6 - 0.3 * s.t : 0.6),
+      (s.kind === 'stop' && (s.a === fl || s.a === sr)) ||
+      (s.kind === 'flight' && (s.b === fl || s.a === fl || (s.a === sr && s.t < 0.5))),
+    // dim at First light; at Sunrise the sun takes over, but it still reads at the last rest (s47: 0.3 was a speck)
+    level: (s) => (s.kind === 'stop' ? (s.a === sr ? 0.5 : 0.6) : s.a === fl && s.b === sr ? 0.6 - 0.1 * s.t : 0.6),
   });
   const claimLantern = () => {
     lantern.claim();
@@ -1398,6 +1402,10 @@ export async function boot(): Promise<App> {
   };
   {
     html.classList.add('is-flight');
+    // nothing scrolls in the flight: a position the browser restored from an earlier visit (or a key's scroll) slid
+    // the world up under a dark band (s47 shots: 432 px)
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    window.scrollTo(0, 0);
     // the controls' style (owner, s47: matched with the world): `?ui=lantern|glass|line`
     const ui = new URLSearchParams(location.search).get('ui');
     html.dataset.ui = ui === 'glass' || ui === 'line' ? ui : 'lantern';

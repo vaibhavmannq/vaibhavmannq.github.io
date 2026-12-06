@@ -624,3 +624,9 @@ passed); Blue hour → Night turns over [0.05, 0.85] of the ride (was [0.03, 0.3
 falls, crosses the high ground as the dawn comes up and glides down onto the wet sand; First light's pebbles back at the
 last rest; the swash's lace softened in Sunrise's light. Moves 14.8 / 26.4 / 24.3 / 15.8 s (were 14.3 / 24.4 / 25.6 /
 19.8): move 3's 1.9 km crossing can't go much faster without the surges he disliked.
+
+**D83 (s47 round 4, owner):** the phone ride is good and stays without clouds. Smooth across the whole run (bounded in a
+unit test: height accel < 60 m/s², turn < 60°/s, bank < 45°/s, speed change ≤ 41 m/s²); Dusk's lanterns light one by one
+as the flight nears, never popping in; Golden's lantern ends the ride in the inlet's shallows, claimed or not; grass
+among fewer pebbles on the end beach. Move 3 stays 25.5 s (was 24.3) for a loop that does not whip, pending the owner's
+call. The laptop fps measure moves to session 2.

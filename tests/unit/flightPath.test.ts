@@ -62,7 +62,7 @@ describe('the four scenes', () => {
   });
   // the vision guessed 10–15 s a move and 60–70 s in all; s47 round 3 (owner: "length between blue hour to waterfall
   // and then sunrise can be shorten"; no clouds, speed changes eased): these bounds keep it there
-  it('moves of 10–27 s, the last two shorter than before (25.6, 19.8 s), under 85 s in all', () => {
+  it('moves of 10–27 s, the last shorter than before (19.8 s), under 85 s in all', () => {
     const secs = moveSeconds();
     console.log(
       'moves (s):',
@@ -74,7 +74,9 @@ describe('the four scenes', () => {
       expect(s).toBeGreaterThan(10);
       expect(s).toBeLessThan(27);
     }
-    expect(secs[2]).toBeLessThan(25);
+    // move 3 (s47 round 4): 24.3 → 25.5 s, the arch loop widened so it no longer whips round (a faster arch won 1.3 s
+    // back); under 25 again needs a tighter loop, the owner's call (smooth or short)
+    expect(secs[2]).toBeLessThan(26);
     expect(secs[3]).toBeLessThan(17);
     expect(secs.reduce((a, b) => a + b, 0)).toBeLessThan(85);
   });
@@ -96,6 +98,39 @@ describe('the four scenes', () => {
     }
     console.log('worst speed change', worst.toFixed(1), 'm/s²');
     expect(worst).toBeLessThanOrEqual(ACCEL + 1);
+  });
+  // owner, s47 round 4: "check these kinds of stuff across the entire run" (sudden stops, bumps): the camera never
+  // climbs or drops harder than ~6 g, turns faster than 60°/s, or banks faster than 45°/s (tools/journey/smooth_report)
+  it('flies smoothly: height, turn and bank rates bounded, flown at 60 fps', () => {
+    const f = createFlight(table);
+    const dt = 1 / 60;
+    let az = 0;
+    let yaw = 0;
+    let roll = 0;
+    const wrap = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
+    for (let m = 0; m < table.rests.length - 1; m++) {
+      f.goOn();
+      // every moving frame, then derivatives over 2-frame steps as smooth_report does (the table is linear between
+      // half-metre samples: single frames see its kinks, not the flight)
+      const fr: { z: number; yaw: number; roll: number }[] = [];
+      let p = f.step(0, [0, 0], false, 16 / 9, 0);
+      let t = 0;
+      while (p.phase !== 'resting' && t < 120) {
+        p = f.step(dt, [0, 0], false, 16 / 9, t);
+        if (p.phase === 'moving') fr.push({ z: p.pose.position[1], yaw: p.pose.yaw, roll: p.pose.roll ?? 0 });
+        t += dt;
+      }
+      for (let i = 2; i < fr.length - 2; i++) {
+        const [a, b, c] = [fr[i - 2], fr[i], fr[i + 2]] as { z: number; yaw: number; roll: number }[];
+        az = Math.max(az, Math.abs(c.z - 2 * b.z + a.z) / (2 * dt) ** 2);
+        yaw = Math.max(yaw, Math.abs(wrap(c.yaw - a.yaw)) / (4 * dt));
+        roll = Math.max(roll, Math.abs(c.roll - a.roll) / (4 * dt));
+      }
+    }
+    console.log('worst height accel', az.toFixed(1), 'm/s², turn', yaw.toFixed(1), '°/s, bank', roll.toFixed(1), '°/s');
+    expect(az).toBeLessThan(60);
+    expect(yaw).toBeLessThan(60);
+    expect(roll).toBeLessThan(45);
   });
   // owner, s47: the hours must change seamlessly; the light never holds still mid-move on a stop it passes
   it('turns the light all through each move, never holding on a stop on the way', () => {

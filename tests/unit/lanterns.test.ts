@@ -9,6 +9,7 @@ import {
   DUSK_LANTERNS,
   driftOffset,
   duskLanternsInPlay,
+  duskLitSince,
   LIGHT_SPAN,
   lanternField,
   litLevel,
@@ -70,11 +71,29 @@ describe("Dusk's lanterns (plan M3 Task 5; owner lanterns video 4; reference boo
       duskLanternsInPlay({ kind, a: STOP_IDS.indexOf(a as never), b: STOP_IDS.indexOf(b as never), t });
     expect(at('stop', 'dusk', 'dusk', 0.5)).toBe(true);
     expect(at('flight', 'sunset', 'dusk', 0.6)).toBe(true);
-    expect(at('flight', 'sunset', 'dusk', 0.3)).toBe(false);
+    expect(at('flight', 'sunset', 'dusk', 0.35)).toBe(true);
+    expect(at('flight', 'sunset', 'dusk', 0.2)).toBe(false);
     expect(at('flight', 'dusk', 'bluehour', 0.5)).toBe(true);
     expect(at('flight', 'dusk', 'bluehour', 0.8)).toBe(false);
     expect(at('stop', 'golden', 'golden', 0.5)).toBe(false);
     expect(dusk).toBeGreaterThan(0);
+  });
+
+  // owner, s47: the lanterns after Sunset "magically pop up" fully lit; now they come up one by one as the flight nears
+  it('light one by one on the flight in, unlit where they first appear, all lit at a stop', () => {
+    const st = (kind: 'stop' | 'flight', a: string, b: string, t: number) => ({
+      kind,
+      a: STOP_IDS.indexOf(a as never),
+      b: STOP_IDS.indexOf(b as never),
+      t,
+    });
+    expect(duskLitSince(st('flight', 'sunset', 'dusk', 0.3))).toBe(0);
+    const mid = duskLitSince(st('flight', 'sunset', 'dusk', 0.7));
+    expect(litLevel(0, 20, mid)).toBe(1);
+    expect(litLevel(19, 20, mid)).toBe(0);
+    expect(litLevel(19, 20, duskLitSince(st('flight', 'sunset', 'dusk', 0.95)))).toBe(1);
+    expect(litLevel(19, 20, duskLitSince(st('flight', 'dusk', 'bluehour', 0.1)))).toBe(1);
+    expect(duskLitSince(st('stop', 'dusk', 'dusk', 0))).toBeGreaterThan(LIGHT_SPAN + 1);
   });
 
   it("picks the visitor's lantern in the middle of Dusk's view, the same one every time", () => {

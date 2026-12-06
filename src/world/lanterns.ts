@@ -140,13 +140,24 @@ export function litLevel(k: number, n: number, sinceS: number): number {
   return smoothstepJS(start, start + LIGHT_EACH, sinceS);
 }
 
-/** Pure: Dusk's lanterns are drawn at Dusk, on the second half of the flight in and the first two thirds out. */
+/** Pure: Dusk's lanterns are drawn at Dusk, from 0.3 of the flight in and the first two thirds out. */
 export function duskLanternsInPlay(s: Pick<FrameState, 'kind' | 'a' | 'b' | 't'>): boolean {
   const dusk = STOP_IDS.indexOf('dusk');
   if (s.kind === 'stop') return s.a === dusk;
-  if (s.b === dusk) return s.t >= 0.5;
+  if (s.b === dusk) return s.t >= 0.3;
   if (s.a === dusk) return s.t <= 2 / 3;
   return false;
+}
+
+/**
+ * Pure: the lighting clock (s) for a frame. At a stop they are all lit; on the flight in (s47 four-scene ride: no Dusk
+ * rest, the move from Sunset passes through) they sit unlit on the water from 0.3, light one by one from 0.35 and are
+ * all lit at 0.9 (owner: they "magically pop up" fully lit at 0.5, in view, ~100 m out of Sunset).
+ */
+export function duskLitSince(s: Pick<FrameState, 'kind' | 'a' | 'b' | 't'>): number {
+  const dusk = STOP_IDS.indexOf('dusk');
+  if (s.kind === 'stop' || s.b !== dusk) return 999;
+  return Math.max(0, Math.min(1, (s.t - 0.35) / 0.55)) * (LIGHT_SPAN + LIGHT_EACH);
 }
 
 /**
@@ -291,8 +302,9 @@ export function createDuskLanterns(reducedMotion = false): DuskLanterns {
   const p = positionGeometry.sub(vec3(0, fh + paper.h / 2, 0));
   // far off, through the dusk air, the paper's cream reads amber (and stays under the grade's white point)
   const warm = mix(vec3(1.0, 0.78, 0.55), vec3(1.08, 0.72, 0.42), isMine);
-  // unlit paper at dusk: a dull grey-cream that the sky's last light barely reaches
-  const unlit = vec3(0.05, 0.042, 0.036);
+  // unlit paper at dusk: a pale cream in the sky's last light (s47: a darker grey read as black specks on the sun's
+  // path, where the flight from Sunset first sees them)
+  const unlit = vec3(0.3, 0.26, 0.22);
   const paperCol = paperLit(p, paper.w, paper.h, glow)
     .mul(warm)
     .add(unlit.mul(float(1).sub(lit)));
@@ -422,7 +434,9 @@ export function createDuskLanterns(reducedMotion = false): DuskLanterns {
       const dusk = STOP_IDS.indexOf('dusk');
       const arriving = st.kind === 'stop' || (st.b === dusk && st.t > 0.85) || st.a === dusk;
       if (arriving && started === null) started = f.timeS;
-      since.value = LIT_AT_ONCE ? 999 : started === null ? 0 : f.timeS - started;
+      // lit at once at a stop (LIT_AT_ONCE), and on the way in by the flight's progress, not the clock (duskLitSince)
+      since.value =
+        st.kind === 'flight' ? duskLitSince(st) : LIT_AT_ONCE ? 999 : started === null ? 0 : f.timeS - started;
       const w = f.hour.world;
       const az = (w.windAz * Math.PI) / 180;
       windTo.set(-Math.sin(az), 0, Math.cos(az));

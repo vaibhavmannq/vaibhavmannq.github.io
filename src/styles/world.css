@@ -707,6 +707,11 @@ html.is-flight .masthead {
   display: none !important;
 }
 
+/* nothing scrolls in the flight (s47: a restored or key-driven scroll slid the world up under a dark band) */
+html.is-flight {
+  overflow: hidden;
+}
+
 html[data-ld]:not(.is-ld-gone) .flight-ui {
   visibility: hidden;
 }

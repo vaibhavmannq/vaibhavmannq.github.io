@@ -14,8 +14,10 @@ controls lit by the hour, Golden's blacks lifted, move 1's own meadow and a seaw
 Round 3 (D82): **no cloud passes** (owner: "i don't like the concept of clouds at all"): open crossings, speed changes
 eased (≤ 40 m/s²), the light running evenly through the hours, a new last move gliding down onto the beach at sunrise,
 pebbles there. ~81 s of motion. **Live at https://vaibhavmannq.github.io/coast/** (s45's journey replaced; the
-/coast/flight/ preview removed). Next: the owner's phone ride, then s48 = session 2 (captions, end card, share, reduced
-motion, fallback).
+/coast/flight/ preview removed). Round 4 (D83): phone ride good; smooth across the whole run (unit-tested), Dusk's
+lanterns light up instead of popping in, Golden's lantern ends the ride, grass with the end pebbles; move 3 25.5 s
+(owner's call: keep, or tighter loop for < 25). Next: s48 = session 2 (captions, end card, share, reduced motion,
+fallback; the laptop fps measure carried there).
 The world is not the portfolio (D74). Older plans are records, not to-do lists.
 **After the three files of the ritual, also read
 `docs/superpowers/specs/2026-11-11-world-design-amendment-1.md` and `docs/handover/research/README.md`.**

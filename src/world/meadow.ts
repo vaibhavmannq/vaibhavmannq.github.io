@@ -557,6 +557,15 @@ export interface Meadow extends WorldPart {
  * camera is still far from them (no pop; spec §12). `stopIndex` is the plants' stop in STOP_IDS.
  */
 export function plantWeight(state: Pick<FrameState, 'kind' | 'a' | 'b' | 't'>, stopIndex: number): number {
+  // the ride's last rest stands on First light's camera in Sunrise's light (s47): its grass stays on into Sunrise
+  // (owner: "add some grass with those pebbles just like in first scene")
+  const [fl, sr] = [STOP_IDS.indexOf('firstlight'), STOP_IDS.indexOf('sunrise')];
+  if (
+    stopIndex === fl &&
+    (state.a === sr || state.b === sr) &&
+    (state.kind === 'stop' ? state.a === sr : state.a === fl)
+  )
+    return 1;
   if (state.kind === 'stop') return state.a === stopIndex ? 1 : 0;
   let w = 0;
   if (state.a === stopIndex) w = Math.max(w, 1 - smoothstepJS(0.45, 0.9, state.t));

@@ -61,7 +61,8 @@ describe('the cove ground cover (plan M3 Task 1)', () => {
     for (let i = 0; i < n; i++) {
       const p = at(i);
       const g = surface(p.x, p.y);
-      expect(g, `plant ${i} ground`).toBeGreaterThan(0.2);
+      // First light's near clumps grow from 0.12 m (s47: its camera stands on sand 0.12–0.2 m above the sea)
+      expect(g, `plant ${i} ground`).toBeGreaterThan(0.12);
       const e = 0.5;
       const slope =
         Math.hypot(surface(p.x + e, p.y) - surface(p.x - e, p.y), surface(p.x, p.y + e) - surface(p.x, p.y - e)) /

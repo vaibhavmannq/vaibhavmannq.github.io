@@ -106,6 +106,8 @@ export interface LightFlow {
 export const ACCEL = 40;
 /** and is then eased over this many seconds of flight, so the change itself comes on and goes softly */
 export const EASE_S = 1.2;
+/** the height is smoothed over this many seconds of flight each way */
+export const Z_EASE_S = 1.0;
 
 export function buildTable(
   keys: readonly Key[],
@@ -143,7 +145,9 @@ export function buildTable(
     const f = b.k === a.k ? lerp(a.f, b.f, w) : lerp(a.f, 1, w);
     const k0 = keys[k] as Key;
     const k1 = keys[Math.min(keys.length - 1, k + 1)] as Key;
-    const e = smootherstep(f);
+    // linear between keys, rounded by the smoothing below (s47: an eased step made each key a flat stair and the span
+    // between it steep: the owner's "bumps")
+    const e = f;
     // across the path: the ground under both shoulders
     const dx = b.x - a.x;
     const dy = b.y - a.y;
@@ -164,32 +168,75 @@ export function buildTable(
     const u1 = uOf(k1.at);
     u.push(flow ? flow.inv(lerp(flow.g(u0), flow.g(u1), f)) : lerp(u0, u1, f));
   }
-  // the speed: no faster change than ACCEL either way, then eased over ~EASE_S of flight at the local speed
-  for (let i = 1; i < n; i++) v[i] = Math.min(v[i] as number, Math.sqrt((v[i - 1] as number) ** 2 + 2 * ACCEL * step));
-  for (let i = n - 2; i >= 0; i--)
-    v[i] = Math.min(v[i] as number, Math.sqrt((v[i + 1] as number) ** 2 + 2 * ACCEL * step));
+  // the speed: no faster change than ACCEL either way, braking into a rest as `decelAt` eases it (the engine's own
+  // brake, so the two never hand over with a jolt), then eased over ~EASE_S of flight at the local speed
+  const restAt: number[] = [];
+  raw.forEach((p, j) => {
+    if (p.f === 0 && keys[p.k]?.rest) restAt.push(cum[j] as number);
+  });
+  if (keys[keys.length - 1]?.rest) restAt.push(length);
+  // the table stops at each rest and leaves it along `decelAt`, as the engine's own brake does, so the two never hand
+  // over with a jolt (s47: the rest keys' speed held to the last metres, then the brake took over)
+  const restIdx = restAt.map((r) => Math.min(n - 1, Math.round(r / step)));
+  for (const i of restIdx) v[i] = 0;
+  let prev = Number.NEGATIVE_INFINITY;
+  for (let i = 1, k = 0; i < n; i++) {
+    while (k < restIdx.length && (restIdx[k] as number) <= i - 1) prev = (restIdx[k++] as number) * step;
+    const a = Math.min(ACCEL, decelAt(i * step - prev));
+    v[i] = Math.min(v[i] as number, Math.sqrt((v[i - 1] as number) ** 2 + 2 * a * step));
+  }
+  let nextR = Number.POSITIVE_INFINITY;
+  for (let i = n - 2, k = restIdx.length - 1; i >= 0; i--) {
+    while (k >= 0 && (restIdx[k] as number) >= i + 1) nextR = (restIdx[k--] as number) * step;
+    const a = Math.min(ACCEL, decelAt(nextR - i * step));
+    v[i] = Math.min(v[i] as number, Math.sqrt((v[i + 1] as number) ** 2 + 2 * a * step));
+  }
   const vPre = v.slice();
   const pre = [0];
   for (let i = 0; i < n; i++) pre.push((pre[i] as number) + (vPre[i] as number));
-  for (let i = 0; i < n; i++) {
-    const r = Math.max(2, Math.round(((vPre[i] as number) * EASE_S) / 2 / step));
+  // the window never reaches more than half way to a rest: across it, the stop's own ramp averaged in braked harder
+  // than BRAKE in the last metres (s47: 10.8 m/s² at 6 m)
+  for (let i = 0, k = 0; i < n; i++) {
+    while (k < restIdx.length - 1 && (restIdx[k] as number) < i) k++;
+    const near = Math.min(
+      ...[restIdx[k - 1], restIdx[k]].filter((j) => j !== undefined).map((j) => Math.abs(i - (j as number))),
+    );
+    const r = Math.min(Math.round(((vPre[i] as number) * EASE_S) / 2 / step), Math.floor(near / 2));
+    // the rest itself takes its neighbour's speed: at 0 the flight could never leave it (the engine's brake still stops
+    // it there, and its launch cap still starts it gently)
+    if (near === 0) {
+      v[i] = vPre[i + 1 < n ? i + 1 : i - 1] as number;
+      continue;
+    }
     const lo = Math.max(0, i - r);
     const hi = Math.min(n - 1, i + r);
     v[i] = ((pre[hi + 1] as number) - (pre[lo] as number)) / (hi - lo + 1);
   }
-  // smooth the height over ~8 m each way, never below the floor (a glide, not a copy of every bump)
-  const r = Math.round(8 / step);
-  const z = want.map((_, i) => {
+  // smooth the height over ~Z_EASE_S of flight each way (at least 8 m): a glide, not a copy of every bump (s47: 8 m
+  // alone was 0.04 s at 200 m/s, a jolt). The floor is smoothed the same way after spreading each high point over the
+  // window (its running max), so it is still never broken and the camera rises before an edge, not at it.
+  const radius = v.map((vi) => Math.max(Math.round(8 / step), Math.round((vi * Z_EASE_S) / step)));
+  const tri = (src: number[], i: number, r: number) => {
     let sum = 0;
     let wsum = 0;
     for (let k = -r; k <= r; k++) {
-      const q = want[Math.max(0, Math.min(n - 1, i + k))] as number;
       const wk = 1 - Math.abs(k) / (r + 1);
-      sum += q * wk;
+      sum += (src[Math.max(0, Math.min(n - 1, i + k))] as number) * wk;
       wsum += wk;
     }
-    return Math.max(floor[i] as number, sum / wsum);
+    return sum / wsum;
+  };
+  const spread = floor.map((_, i) => {
+    const r = radius[i] as number;
+    let m = Number.NEGATIVE_INFINITY;
+    for (let k = Math.max(0, i - r); k <= Math.min(n - 1, i + r); k++) m = Math.max(m, floor[k] as number);
+    return m;
   });
+  const rough = want.map((_, i) => Math.max(tri(want, i, radius[i] as number), tri(spread, i, radius[i] as number)));
+  // and once more over a third of the window, to round the corner where the two meet
+  const z = rough.map((_, i) =>
+    Math.max(floor[i] as number, tri(rough, i, Math.max(2, Math.round((radius[i] as number) / 3)))),
+  );
   const keyS: number[] = [];
   raw.forEach((p, j) => {
     if (p.f === 0) keyS[p.k] = cum[j] as number;
@@ -259,13 +306,29 @@ export const FADE_OUT = 0.6;
 /** metres before a rest where the settle at BRAKE begins; beyond it the cap rises at ACCEL (s47: it rose by a metre
  * per metre, so a fast crossing met it at ~50 m/s² of braking, the owner's "abrupt slow") */
 export const SETTLE = 90;
-/** seconds a move takes to ease up to speed from a rest */
-export const LAUNCH = 1.8;
+/** seconds a move takes to ease in from a standstill (then the departure cap, `brakeCap` mirrored, leads) */
+export const LAUNCH = 0.8;
 
-/** Pure: the fastest the flight may go `d` metres before a rest and still stop on it at BRAKE. */
+/** m/s²: the braking `d` metres before a rest: BRAKE over the last SETTLE / 3 m, rising smoothly to ACCEL by
+ * SETTLE × 2 (s47: it jumped from ACCEL to BRAKE at SETTLE, a jolt the owner felt as "sudden stops") */
+export function decelAt(d: number): number {
+  return BRAKE + (ACCEL - BRAKE) * smootherstep((d - SETTLE / 3) / (SETTLE * 2 - SETTLE / 3));
+}
+const CAP_STEP = 0.25;
+const CAP_N = Math.ceil((SETTLE * 2) / CAP_STEP) + 1;
+/** v² at each CAP_STEP before a rest under `decelAt` */
+const CAP_V2 = (() => {
+  const out = new Float64Array(CAP_N);
+  for (let i = 1; i < CAP_N; i++) out[i] = (out[i - 1] as number) + 2 * decelAt((i - 0.5) * CAP_STEP) * CAP_STEP;
+  return out;
+})();
+/** Pure: the fastest the flight may go `d` metres before a rest and still stop on it, braking as `decelAt`. */
 export function brakeCap(d: number): number {
-  const x = Math.max(0, d);
-  return x < SETTLE ? Math.sqrt(2 * BRAKE * x) : Math.sqrt(2 * BRAKE * SETTLE + 2 * ACCEL * (x - SETTLE));
+  const x = Math.max(0, d) / CAP_STEP;
+  if (x >= CAP_N - 1) return Math.sqrt((CAP_V2[CAP_N - 1] as number) + 2 * ACCEL * (d - (CAP_N - 1) * CAP_STEP));
+  const i = Math.floor(x);
+  const w = x - i;
+  return Math.sqrt((CAP_V2[i] as number) * (1 - w) + (CAP_V2[i + 1] as number) * w);
 }
 
 /**
@@ -285,7 +348,13 @@ export function createFlight(table: Table) {
   let yawS = Number.NaN;
   let pitchS = 0;
   let lensS = Number.NaN;
+  /** the gaze's first smoothing stage */
+  let yawM = Number.NaN;
+  let pitchM = 0;
+  let lensM = Number.NaN;
   let roll = 0;
+  /** the bank's first smoothing stage */
+  let rollM = 0;
   let steerX = 0;
   let steerY = 0;
   let lastYaw = Number.NaN;
@@ -297,8 +366,10 @@ export function createFlight(table: Table) {
     run = 0;
     yawS = Number.NaN;
     lensS = Number.NaN;
+    yawM = Number.NaN;
     lastYaw = Number.NaN;
     roll = 0;
+    rollM = 0;
   };
   const fadeTo = (i: number) => {
     phase = 'fading';
@@ -364,6 +435,7 @@ export function createFlight(table: Table) {
       run = 0;
       yawS = Number.NaN;
       lensS = Number.NaN;
+      yawM = Number.NaN;
       lastYaw = Number.NaN;
     },
     /** straight to rest `i`, no fade (shots, `?rest=`) */
@@ -402,7 +474,9 @@ export function createFlight(table: Table) {
       const next = rests[Math.min(last, at + 1)] as number;
       let v = 0;
       if (going && at < last) {
-        v = Math.min(here.v * smootherstep(launched) * pace * run, brakeCap(next - s));
+        // leaving a rest mirrors arriving (s47: a time ramp ended with a jolt): as gentle off the rest as onto it
+        const off = brakeCap(s - (rests[at] as number) + 0.5);
+        v = Math.min(here.v * pace, brakeCap(next - s), off) * smootherstep(launched) * run;
         s = Math.min(next, s + v * dt);
         if (phase === 'moving' && next - s < 0.005) {
           s = next;
@@ -425,8 +499,14 @@ export function createFlight(table: Table) {
       const atRest = phase === 'resting' || phase === 'done' || (phase === 'fading' && fade?.jumped === true);
       const here_ = table.views[at];
       const ahead_ = table.views[Math.min(last, at + 1)];
-      const wOut = atRest ? 1 : here_ ? 1 - smootherstep((s - (rests[at] as number)) / (here_.blend ?? 30)) : 0;
-      const wIn = !atRest && ahead_ ? smootherstep(1 - (next - s) / (ahead_.blend ?? 30)) : 0;
+      // by distance to the power 0.7, between metres and the square root (even in time when braking steadily): the turn
+      // is not all spent while fast (s47: Night's 160° turn ran at ~80°/s spread over metres; 0.5 made the slow end whip)
+      const wOut = atRest
+        ? 1
+        : here_
+          ? 1 - smootherstep((Math.max(0, s - (rests[at] as number)) / (here_.blend ?? 30)) ** 0.7)
+          : 0;
+      const wIn = !atRest && ahead_ ? smootherstep(1 - (Math.max(0, next - s) / (ahead_.blend ?? 30)) ** 0.7) : 0;
       const [w, rv] = wIn > wOut ? [wIn, ahead_] : [wOut, here_];
       if (rv && w > 0) {
         yawT += wrap(rv.yaw - yawT) * w;
@@ -439,10 +519,19 @@ export function createFlight(table: Table) {
         lastYaw = yawT;
       }
       if (Number.isNaN(lensS)) lensS = lensT;
-      const k = 1 - Math.exp(-4 * dt);
-      yawS += wrap(yawT - yawS) * k;
-      pitchS += (pitchT - pitchS) * k;
-      lensS += (lensT - lensS) * k;
+      // two stages (s47: one quick stage started and stopped each turn sharply): the target, then the gaze, ~0.18 s each
+      const k = 1 - Math.exp(-5.5 * dt);
+      if (Number.isNaN(yawM)) {
+        yawM = yawS;
+        pitchM = pitchS;
+        lensM = lensS;
+      }
+      yawM += wrap(yawT - yawM) * k;
+      pitchM += (pitchT - pitchM) * k;
+      lensM += (lensT - lensM) * k;
+      yawS += wrap(yawM - yawS) * k;
+      pitchS += (pitchM - pitchS) * k;
+      lensS += (lensM - lensS) * k;
       // bank into the turn: a coordinated turn's angle, atan(v·ω / g), softened; a right turn lowers the right wing
       const yawRate = dt > 0 ? wrap(yawS - lastYaw) / dt : 0;
       lastYaw = yawS;
@@ -452,7 +541,10 @@ export function createFlight(table: Table) {
       steerX += (steer[0] * reach - steerX) * (1 - Math.exp(-2.2 * dt));
       steerY += (steer[1] * reach - steerY) * (1 - Math.exp(-2.2 * dt));
       const rollT = Math.max(-ROLL_CAP, Math.min(ROLL_CAP, -bankT - steerX * 5));
-      roll += (rollT - roll) * (1 - Math.exp(-3 * dt));
+      // two stages, like the gaze (s47: one stage rolled 70°/s from a standing start when an S-bend flipped the bank)
+      const kr = 1 - Math.exp(-4 * dt);
+      rollM += (rollT - rollM) * kr;
+      roll += (rollM - roll) * kr;
       const yr = (yawS * Math.PI) / 180;
       const side = steerX * 3;
       const lift = steerY * 1.2;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fovFor } from '../../src/journey/camera';
 import {
+  ACCEL,
   BRAKE,
   buildTable,
   createFlight,
@@ -8,6 +9,7 @@ import {
   FADE_OUT,
   type Key,
   type RestView,
+  SETTLE,
   sampleTable,
   type Table,
 } from '../../src/journey/flight';
@@ -121,18 +123,25 @@ describe('rests', () => {
     expect(f.goOn()).toBe(false);
     expect(run(f, 30).rest).toBe(1);
   });
-  it('brakes no harder than BRAKE', () => {
+  // s47: the brake eases in from ACCEL far out to BRAKE over the last SETTLE/3 m, so the stop has no abrupt edge
+  it('brakes no harder than BRAKE on the last stretch, nor than ACCEL anywhere', () => {
     const f = createFlight(t);
     f.goOn();
     let last = run(f, 0);
-    let worst = 0;
+    let near = 0;
+    let far = 0;
     for (let i = 0; i < 1800; i++) {
       const p = f.step(1 / 60, [0, 0], false, 16 / 9, i / 60);
       // the arrival frame snaps the last few millimetres (≤ 0.2 m/s): not braking
-      if (p.phase === 'moving') worst = Math.max(worst, (last.v - p.v) * 60);
+      if (p.phase === 'moving') {
+        const d = (last.v - p.v) * 60;
+        if (100 - (p.s % 100) < SETTLE / 3) near = Math.max(near, d);
+        far = Math.max(far, d);
+      }
       last = p;
     }
-    expect(worst).toBeLessThanOrEqual(BRAKE * 1.15);
+    expect(near).toBeLessThanOrEqual(BRAKE * 1.15);
+    expect(far).toBeLessThanOrEqual(ACCEL + 1);
   });
   it('Review Focus 3: at 10 fps it still stops on the rest, without overshooting', () => {
     const f = createFlight(t);

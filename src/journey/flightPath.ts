@@ -109,10 +109,10 @@ export const FLIGHT_PATH: readonly Segment[] = [
     // move 3: straight through the opening (Blue hour's view looks square through it), then up into cloud
     name: 'arch',
     keys: [
-      { x: -1059.4, y: 1175.9, agl: 3, minZ: 3, v: 30, at: 'bluehour>night@0.01' },
-      { x: -1120, y: 1199.2, agl: 8, minZ: 8, v: 40, at: 'bluehour>night@0.02' },
-      { x: -1171.4, y: 1218.9, agl: 12, minZ: 12, v: 48, at: 'bluehour>night@0.03' },
-      { x: -1215, y: 1236, agl: 18, minZ: 18, v: 58, at: 'bluehour>night@0.04' },
+      { x: -1059.4, y: 1175.9, agl: 3, minZ: 3, v: 36, at: 'bluehour>night@0.01' },
+      { x: -1120, y: 1199.2, agl: 8, minZ: 8, v: 48, at: 'bluehour>night@0.02' },
+      { x: -1171.4, y: 1218.9, agl: 12, minZ: 12, v: 56, at: 'bluehour>night@0.03' },
+      { x: -1215, y: 1236, agl: 18, minZ: 18, v: 66, at: 'bluehour>night@0.04' },
     ],
   },
   {
@@ -120,9 +120,11 @@ export const FLIGHT_PATH: readonly Segment[] = [
     name: 'pass2',
     crossing: true,
     keys: [
-      { x: -1250, y: 1250, agl: 30, minZ: 30, v: 65, at: 'bluehour>night@0.06' },
-      { x: -1285, y: 1215, agl: 55, minZ: 55, v: 90, at: 'bluehour>night@0.09' },
-      { x: -1300, y: 1150, agl: 70, minZ: 70, v: 260, at: 'bluehour>night@0.13' },
+      // a wide climbing turn (s47: a ~35 m one whipped the gaze round at ~95°/s)
+      { x: -1262, y: 1262, agl: 30, minZ: 30, v: 66, at: 'bluehour>night@0.06' },
+      { x: -1318, y: 1246, agl: 45, minZ: 45, v: 72, at: 'bluehour>night@0.08' },
+      { x: -1345, y: 1195, agl: 60, minZ: 60, v: 90, at: 'bluehour>night@0.1' },
+      { x: -1335, y: 1120, agl: 70, minZ: 70, v: 200, at: 'bluehour>night@0.13' },
       { x: -800, y: 300, agl: 60, minZ: 60, v: 400, at: 'bluehour>night@0.45' },
       { x: -520, y: -170, agl: 55, minZ: 55, v: 240, at: 'bluehour>night@0.75' },
       { x: -455, y: -285, agl: 45, minZ: 45, v: 90, at: 'bluehour>night@0.85' },
@@ -138,7 +140,9 @@ export const FLIGHT_PATH: readonly Segment[] = [
       { x: -363, y: -369, agl: 4, minZ: 18, v: 36, at: 'bluehour>night@0.95' },
       { x: -345, y: -390, agl: 3, minZ: 6, v: 26, at: 'bluehour>night@0.97' },
       { x: -326, y: -405, agl: 3, minZ: 3, v: 16, at: 'bluehour>night@0.99' },
-      restOn('night', 'night', view('night', 90), 13),
+      // s47: the path arrives ~160° from the view (over the bowl's west gap, the camera in the south pocket): the gaze
+      // turns over the whole descent, onto the falls as it drops into the bowl (90 m whipped it round at ~90°/s)
+      restOn('night', 'night', view('night', 170), 13),
     ],
   },
   {
@@ -147,7 +151,7 @@ export const FLIGHT_PATH: readonly Segment[] = [
     keys: [
       { x: -318, y: -395, agl: 2, minZ: 2, v: 16, at: 'night>midnight@0.005' },
       { x: -319, y: -370, agl: 3, minZ: 4, v: 22, at: 'night>midnight@0.01' },
-      { x: -319, y: -349, agl: 3, minZ: 22, v: 22, at: 'night>midnight@0.02' },
+      { x: -319, y: -349, agl: 3, minZ: 30, v: 22, at: 'night>midnight@0.02' },
       { x: -321, y: -332, agl: 3, minZ: 52, v: 22, at: 'night>midnight@0.03' },
       { x: -321, y: -318, agl: 6, minZ: 60, v: 26, at: 'night>midnight@0.05' },
     ],
@@ -164,8 +168,11 @@ export const FLIGHT_PATH: readonly Segment[] = [
       { x: -235, y: -222, agl: 42, minZ: 60, v: 100, at: 'midnight>beforedawn@0.3' },
       { x: -160, y: -145, agl: 36, minZ: 40, v: 90, at: 'beforedawn>firstlight@0.25' },
       { x: -112, y: -88, agl: 26, minZ: 50, v: 45, at: 'beforedawn>firstlight@0.8' },
-      { x: -84, y: -52, agl: 12, minZ: 28, v: 26, at: 'firstlight>sunrise@0.45' },
-      { x: -68, y: -30, agl: 4, minZ: 4, v: 15, at: 'firstlight>sunrise@0.85' },
+      // over the cliff's edge (its trees ~38 m) and one even glide down (s47: two keys made a 50 m/s drop)
+      { x: -98, y: -70, agl: 12, minZ: 45, v: 36, at: 'firstlight>sunrise@0.2' },
+      { x: -84, y: -52, agl: 12, minZ: 33, v: 28, at: 'firstlight>sunrise@0.45' },
+      { x: -74, y: -38, agl: 4, minZ: 20, v: 22, at: 'firstlight>sunrise@0.65' },
+      { x: -66, y: -25, agl: 4, minZ: 9, v: 16, at: 'firstlight>sunrise@0.85' },
     ],
   },
   {

@@ -45,6 +45,8 @@ interface Rules {
   candidates: number;
   /** backlit clumps near the lens: [degrees off the gaze, metres out, radius] (coast.py S.near) */
   near: readonly (readonly [number, number, number])[];
+  /** the lowest ground (m above the sea) a near clump grows on; 0.2, above the swash, unless given */
+  nearMin?: number;
   /** flowers in the first 2.5–18 m (coast.py S.near_flowers) */
   nearFlowers: number;
   /** no tall grass this close to the eye (coast.py lens_clear) */
@@ -133,7 +135,14 @@ const RULES: Record<CoveStop, Rules> = {
     near: [
       [-44, 2.8, 0.25],
       [-33, 1.7, 0.45],
+      // s47 (the ride's last rest; owner: "add some grass with those pebbles just like in first scene"): dune grass
+      // among the pebbles at the lens's right edge (24 mm: ±37°), as Golden frames its own sand
+      [20, 3.2, 0.45],
+      [27, 4.6, 0.4],
+      [33, 2.6, 0.45],
     ],
+    // the camera stands on sand 0.12–0.2 m above the sea (s47 grid): at Golden's 0.2 none of these clumps grew
+    nearMin: 0.12,
     nearFlowers: 0,
     lensClear: 5,
     zmin: 0.8,
@@ -292,7 +301,7 @@ export function* scatterCoveSteps(surface: HeightAt): Generator<void, Plants> {
         // above the swash (First light's camera stands on low sand), and no steeper than any tall plant (s22: Dusk's
         // right clump reached the cliff's lip)
         const slope = slopeAt(x, y);
-        if (surface(x, y) > 0.2 && slope < TALL_SLOPE) points.push({ x, y, forced: true, slope });
+        if (surface(x, y) > (R.nearMin ?? 0.2) && slope < TALL_SLOPE) points.push({ x, y, forced: true, slope });
       }
     }
 

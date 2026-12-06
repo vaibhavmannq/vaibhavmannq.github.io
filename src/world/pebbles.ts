@@ -50,7 +50,9 @@ export function pebbleField(groundAt: HeightAt, stop: (typeof PEBBLE_STOPS)[numb
   const [cx, cy] = SHOTS[stop].cam;
   const yaw = (SHOTS[stop].look[0] * Math.PI) / 180;
   const out: Pebble[] = [];
-  for (let k = 0; k < PEBBLES.n * 40 && out.length < PEBBLES.n; k++) {
+  // First light's a little fewer (s47, owner: "reduce the number of pebble just by a little"), grass among them
+  const n = stop === 'golden' ? PEBBLES.n : Math.round(PEBBLES.n * 0.8);
+  for (let k = 0; k < n * 40 && out.length < n; k++) {
     const d = PEBBLES.near + (PEBBLES.far - PEBBLES.near) * r() ** 1.6;
     const a = yaw + (r() * 2 - 1) * PEBBLES.spread;
     const x = cx + d * Math.sin(a);

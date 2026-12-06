@@ -98,8 +98,33 @@ fps** (move 1's meadow costs nothing measurable, A/B above). Phone: the owner ri
 My verdict, rounded down: move 2 (open sea, the arch rising) 75 %; move 4 (the dawn coming up, the glide in) 65 %;
 move 3 (dark hills under the moon, plain) 50 %; move 1 65 %; the ending's pebbles a drift to the right only.
 
+## Round 4: smooth everywhere, the lanterns, the end beach (D83)
+
+Owner: the phone ride "was good", without clouds; "check these kinds of stuff across the entire run" (the sudden stops
+and bumps into the falls' bowl); the lanterns after Sunset "magically pop up"; grass with the end pebbles and a few
+fewer pebbles; Golden's lantern at sunrise "if it's a good idea".
+
+- Smoothness, whole run (tools/journey/smooth_report.test.ts, 60 fps): the table brakes to 0 at each rest along the
+  engine's own eased brake; speed easing stops half way to a rest (it braked 10.8 m/s² in the last metres); the gaze
+  turns to a rest's view by distance^0.7 (Night's 160° turn ran at ~80°/s, now ≤ 59°/s everywhere); the bank smoothed
+  in two stages (70 → 40°/s); the falls climb starts higher (it grazed the rock at 1 m). A new unit test bounds height
+  acceleration < 60 m/s², turn < 60°/s, bank < 45°/s; speed changes stay ≤ 41 m/s².
+- Moves 14.3 / 25.1 / 25.5 / 16.0 s (80.9 s). **Move 3 is 25.5 s, not under 25**: round 3 had 24.3 s, the wider arch
+  loop costs time, a faster arch won 1.3 s back. Under 25 needs a tighter loop (the whip comes back): the owner's call.
+- Dusk's lanterns: drawn from 0.3 of the flight in as pale paper (dark paper read as black specks on the sun's path),
+  lit one by one from 0.35 to 0.9 by the flight's progress, not the clock; the switch-on is behind the cliff (shots).
+- Golden's lantern rests in the inlet's shallows at First light and Sunrise claimed or not (the ride ends on the lantern
+  it began with), level 0.5 at the last rest.
+- End beach: First light's grass stays on into Sunrise's light; dune grass clumps among the pebbles at the lens's right
+  edge (the camera's sand is 0.12–0.2 m: First light's clumps, s39's too, never grew at the 0.2 floor); 20 % fewer
+  pebbles there.
+- Bug found in shots: the old scroll journey's hold still moved the page in the flight (a dark band 24–432 px at the
+  top, flaky): the flight now never scrolls (no hold, overflow hidden, scroll restoration manual).
+- Laptop ride (preview :4181): 14.6 / 25.2 / 25.5 / 16.0 s at 38–58 fps. **The proper laptop fps measure carries to
+  session 2.**
+
 ## Next (exact)
 
-1. Owner's phone ride of the live /coast/ (he said he would do it at the end).
+1. Owner: move 3 smooth at 25.5 s, or a tighter arch loop for < 25 s (a little whip back)?
 2. s48 = vision session 2: captions, end card, share tags, reduced-motion fades, keyboard help, a still fallback
-   without a GPU. Carry: move 3's dark plain hills; move 1's climb past the inlet's cliff; the governor at move 1.
+   without a GPU. Carry: the laptop fps measure (full sweep); move 3's dark plain hills; move 1's climb past the inlet's cliff; the governor at move 1.
