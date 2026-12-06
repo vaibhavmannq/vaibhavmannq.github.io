@@ -1,5 +1,5 @@
 /**
- * The test flight's screen (`?flight=1`, review after s45): one word to start (Fly), the cloud closing in at the end,
+ * The flight's screen (D78; F5 designs the real start and end): one word to start (Fly), the cloud closing in at the end,
  * then "Fly again". Nothing else while flying: html.is-flight hides the rail, the labels, Next and the spots.
  */
 import type { Phase } from '../journey/flight';
@@ -16,7 +16,7 @@ export function mountFlightUi(): FlightUi {
   root.innerHTML =
     '<div class="flight-veil" aria-hidden="true"></div>' +
     '<button class="flight-go" type="button" hidden>Fly</button>' +
-    '<div class="flight-end" hidden><p>End of the test flight</p><button class="flight-again" type="button">Fly again</button></div>' +
+    '<div class="flight-end" hidden><button class="flight-again" type="button">Fly again</button></div>' +
     '<p class="flight-hint" hidden>Move to steer · hold to slow</p>';
   document.body.append(root);
   const veilEl = root.querySelector('.flight-veil') as HTMLElement;

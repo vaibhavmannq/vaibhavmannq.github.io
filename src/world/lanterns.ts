@@ -206,8 +206,8 @@ export interface DuskLanterns extends WorldPart {
  * (reference book §7). A second instanced draw lays each one's streak on the water. The visitor's lantern (the
  * thread) is a little warmer and brighter than the rest.
  */
-/** The test flight (`?flight=1`) arrives at the ribbon from the side: every lantern is already lit. */
-const LIT_AT_ONCE = typeof location !== 'undefined' && new URLSearchParams(location.search).has('flight');
+/** The flight (D78) arrives at the ribbon from the side, fast: every lantern is already lit. */
+const LIT_AT_ONCE = true;
 
 export function createDuskLanterns(reducedMotion = false): DuskLanterns {
   // reduced motion (M3 final review): the lanterns hold still and their streaks stop shimmering; they still light up

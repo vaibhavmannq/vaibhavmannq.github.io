@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { collectConsoleErrors } from './helpers';
 
-test('name is on screen at once', async ({ page }) => {
+// One flight (D78, spec §5): the first screen shows only Coast and Fly; the owner's name moves to the end card (F5).
+test.skip('name is on screen at once', async ({ page }) => {
   const errors = collectConsoleErrors(page);
   const start = Date.now();
   await page.goto('/?name=on'); // owner s33: the name is hidden by default until M9
