@@ -4,7 +4,7 @@ Read this file first, then `docs/handover/DECISIONS.md`, then the newest file in
 That is the whole ritual: three files, ten minutes, and you know exactly what to do. Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-12-06, session s47 (see `docs/handover/sessions/2026-12-06-s47-four-scenes-route.md` and its "Next (exact)").
+Last updated: 2026-12-06, session s48 (see `docs/handover/sessions/2026-12-06-s48-captions-end-card.md` and its "Next (exact)").
 **The plan is D79/D80: Coast shows the owner's skills in four scenes, the viewer in control; 5 sessions (s47–s51), then
 ship to /coast/ and stop.** Vision (approved): `docs/superpowers/specs/2026-12-06-coast-four-scenes-vision.md`.
 **s47 (session 1 of 5) built the route and the controls** (plan `docs/superpowers/plans/2026-12-06-coast-four-scenes-s1.md`):
@@ -16,8 +16,11 @@ eased (≤ 40 m/s²), the light running evenly through the hours, a new last mov
 pebbles there. ~81 s of motion. **Live at https://vaibhavmannq.github.io/coast/** (s45's journey replaced; the
 /coast/flight/ preview removed). Round 4 (D83): phone ride good; smooth across the whole run (unit-tested), Dusk's
 lanterns light up instead of popping in, Golden's lantern ends the ride, grass with the end pebbles; move 3 25.5 s
-(owner's call: keep, or tighter loop for < 25). Next: s48 = session 2 (captions, end card, share, reduced motion,
-fallback; the laptop fps measure carried there).
+(owner's call, D84 in s48: **keep 25.5 s**). **s48 (session 2 of 5):** a line per rest (the scene and the skill it
+shows), an end card (Fly again, Share, a link to the portfolio), share tags with a card image, reduced motion as
+cross-fades, `?` for the keys, five stills for devices with no GPU; the old Next ride's → no longer scrolls the page
+under the flight. Laptop fps measured (move 2 ~2.5 fps lower than s47, cause not found: session 5). Next: owner rides
+it, then commit/push/redeploy on his yes; s49 = session 3 (scenes 1 and 2 polished).
 The world is not the portfolio (D74). Older plans are records, not to-do lists.
 **After the three files of the ritual, also read
 `docs/superpowers/specs/2026-11-11-world-design-amendment-1.md` and `docs/handover/research/README.md`.**

@@ -27,5 +27,41 @@ test.describe('the four scenes', () => {
     // software frames take seconds each and a step is at most 0.1 s of flight: any distance proves it is carried
     await expect.poll(s, { timeout: 60_000 }).toBeGreaterThan(0.5);
   });
+  test('with no GPU path the same controls walk one still per rest, with its line and the end card', async ({
+    page,
+  }) => {
+    await page.goto('/?nogl');
+    const shown = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('.rest-still')].findIndex((i) => i.classList.contains('is-shown')),
+      );
+    const name = page.locator('.fc-scene .fc-name');
+    await expect(page.locator('.flight-go')).toBeVisible();
+    await expect.poll(shown).toBe(0);
+    await expect(name).toHaveText('Coast');
+    await expect(page.locator('.fc-hint')).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(shown).toBe(1);
+    await expect(name).toHaveText('The cove');
+    await expect(page.locator('.fc-hint')).toBeHidden();
+    await page.keyboard.press('ArrowLeft');
+    await expect.poll(shown).toBe(0);
+    for (let i = 0; i < 4; i++) await page.locator('.flight-go').click();
+    await expect.poll(shown).toBe(4);
+    await expect(page.locator('.flight-go')).toHaveText('Fly again');
+    await expect(page.locator('.flight-share')).toBeVisible();
+    await expect(page.locator('.flight-caption')).toHaveClass(/is-end/, { timeout: 8000 });
+    await expect(page.locator('.fc-link')).toHaveAttribute('href', 'https://vaibhavmannq.github.io/');
+    await page.locator('.flight-go').click();
+    await expect.poll(shown).toBe(0);
+  });
+  test('? opens the keys and Esc closes them', async ({ page }) => {
+    await page.goto('/?nogl');
+    await expect(page.locator('.flight-go')).toBeVisible();
+    await page.keyboard.press('Shift+Slash');
+    await expect(page.locator('.flight-help')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.flight-help')).toBeHidden();
+  });
   // rests, Back, Pause and holding are checked in tests/unit/flight.test.ts and on the laptop ride (ride-flight.mjs)
 });

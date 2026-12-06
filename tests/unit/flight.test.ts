@@ -4,6 +4,8 @@ import {
   ACCEL,
   BRAKE,
   buildTable,
+  CROSS_IN,
+  CROSS_OUT,
   createFlight,
   FADE_IN,
   FADE_OUT,
@@ -273,5 +275,62 @@ describe('Review Focus (engine)', () => {
     }
     // north → east is a right turn (yaw rising): the right wing goes down, a negative roll
     expect(minRoll).toBeLessThan(-1);
+  });
+});
+
+describe('reduced motion and held fades (s48)', () => {
+  const t = buildTable(three, flat, uOf);
+  it('crossOn fades through the veil to the next rest, slower than Back', () => {
+    const f = createFlight(t);
+    expect(f.crossOn()).toBe(true);
+    const mid = run(f, CROSS_IN * 0.95);
+    expect(mid.phase).toBe('fading');
+    expect(mid.rest).toBe(0);
+    expect(mid.veil).toBeGreaterThan(0.9);
+    const p = run(f, CROSS_IN + CROSS_OUT + 0.1);
+    expect(p.phase).toBe('resting');
+    expect(p.rest).toBe(1);
+    expect(p.veil).toBe(0);
+    expect(p.s).toBeCloseTo(t.rests[1] as number, 6);
+    expect(CROSS_IN + CROSS_OUT).toBeGreaterThan(FADE_IN + FADE_OUT);
+  });
+  it('crossOn at the last rest does nothing; during a move or a fade it does nothing', () => {
+    const f = createFlight(t);
+    f.jumpTo(2);
+    expect(f.crossOn()).toBe(false);
+    const g = createFlight(t);
+    g.goOn();
+    run(g, 0.5);
+    expect(g.crossOn()).toBe(false);
+    g.back();
+    expect(g.crossOn()).toBe(false);
+  });
+  it('a held fade keeps the veil closed on the new rest until released', () => {
+    const f = createFlight(t);
+    f.crossOn();
+    const id = f.fadeId;
+    f.hold();
+    const a = run(f, 5);
+    expect(a.phase).toBe('fading');
+    expect(a.rest).toBe(1);
+    expect(a.veil).toBe(1);
+    f.release();
+    expect(f.fadeId).toBe(id);
+    const b = run(f, CROSS_OUT + 0.1);
+    expect(b.phase).toBe('resting');
+    expect(b.veil).toBe(0);
+  });
+  it('each fade has its own id and names where it goes', () => {
+    const f = createFlight(t);
+    expect(f.fadeTarget).toBe(null);
+    f.jumpTo(2);
+    f.back();
+    expect(f.fadeTarget).toBe(1);
+    const first = f.fadeId;
+    run(f, 2);
+    expect(f.fadeTarget).toBe(null);
+    f.restart();
+    expect(f.fadeId).toBe(first + 1);
+    expect(f.fadeTarget).toBe(0);
   });
 });

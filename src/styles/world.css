@@ -914,3 +914,188 @@ html.is-flight .sound {
 .flight-ui [hidden] {
   display: none;
 }
+
+/*
+ * s48 (vision session 2): each rest's line, the end card, the keys, and the stills a device with no GPU walks through.
+ * The line sits above the controls, centred, in the serif; it fades in once the camera is still and out as a move
+ * begins. At the last rest it gives way to the end card in the same place.
+ */
+.flight-caption {
+  position: absolute;
+  bottom: max(6.25rem, calc(env(safe-area-inset-bottom) + 5.25rem));
+  width: min(40rem, calc(100vw - 2.5rem));
+  display: grid;
+  text-align: center;
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 0.55),
+    0 0 18px rgb(0 0 0 / 0.35);
+}
+
+/* a soft dusk behind the words, so they read on Sunrise's pale sand as on Night's water; it comes with the line */
+.flight-caption::before {
+  content: "";
+  grid-area: 1 / 1;
+  margin: -2.5rem -4rem -1.5rem;
+  background: radial-gradient(closest-side, rgb(20 12 28 / 0.34), rgb(20 12 28 / 0.16) 55%, transparent);
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+
+.flight-caption.is-on::before {
+  opacity: 1;
+}
+
+.fc-scene,
+.fc-end {
+  grid-area: 1 / 1;
+  align-self: end;
+  opacity: 0;
+  transform: translateY(0.4rem);
+  transition:
+    opacity 0.9s ease,
+    transform 0.9s ease;
+}
+
+.flight-caption.is-on .fc-scene,
+.flight-caption.is-on.is-end .fc-end {
+  opacity: 1;
+  transform: none;
+}
+
+.flight-caption.is-on.is-end .fc-scene {
+  opacity: 0;
+  transform: translateY(-0.4rem);
+}
+
+.fc-end {
+  pointer-events: none;
+}
+
+.flight-caption.is-on.is-end .fc-end {
+  pointer-events: auto;
+}
+
+.fc-name {
+  margin: 0;
+  font-family: Fraunces, Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.4rem);
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+  color: rgb(255 252 246);
+}
+
+.fc-line {
+  margin: 0.5rem auto 0;
+  max-width: 29ch;
+  font-size: 0.98rem;
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+
+.fc-hint {
+  margin: 0.9rem 0 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+}
+
+.fc-link {
+  display: inline-block;
+  margin-top: 0.85rem;
+  padding: 0.35rem 0.2rem;
+  color: rgb(255 252 246);
+  font-size: 0.9rem;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  border-bottom: 1px solid rgb(var(--hour) / 0.8);
+}
+
+.fc-link:hover,
+.fc-link:focus-visible {
+  border-bottom-color: rgb(255 252 246);
+  outline: none;
+}
+
+/* the keys: a small card in the hour's light, top left; `?` opens and closes it */
+.flight-help {
+  position: absolute;
+  top: max(1.25rem, env(safe-area-inset-top));
+  left: max(1.25rem, env(safe-area-inset-left));
+  padding: 1rem 1.25rem;
+  border-radius: 0.9rem;
+  background: rgb(22 14 30 / 0.62);
+  box-shadow: inset 0 0 0 1px rgb(var(--hour) / 0.35);
+  backdrop-filter: blur(8px);
+  font-size: 0.8rem;
+  pointer-events: auto;
+}
+
+.flight-help h2 {
+  margin: 0 0 0.6rem;
+  font-family: Fraunces, Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: 1.05rem;
+}
+
+.flight-help dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.35rem 1rem;
+  margin: 0;
+}
+
+.flight-help dd {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.flight-help kbd {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 0.05em 0.4em;
+  border-radius: 0.3em;
+  box-shadow: inset 0 0 0 1px rgb(var(--hour) / 0.5);
+  font: inherit;
+  text-align: center;
+}
+
+/* no GPU path: one still per rest, cross-fading; the nine stops' stills stay off in the flight */
+html.is-flight .stills {
+  display: none;
+}
+
+.rest-stills {
+  position: absolute;
+  inset: 0;
+  display: none;
+}
+
+html.is-stills .rest-stills {
+  display: block;
+}
+
+.rest-still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+
+.rest-still.is-shown {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-scene,
+  .fc-end {
+    transform: none;
+    transition-duration: 0.6s;
+  }
+}

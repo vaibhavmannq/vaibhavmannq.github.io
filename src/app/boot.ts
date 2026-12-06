@@ -16,6 +16,7 @@ import { createLook, dragEnded, touchIntent } from '../journey/look';
 import { follow, LEAD_SCREENS, rideMs } from '../journey/pace';
 import { nearDistance, PARALLAX_RATE, parallaxOffset, parallaxWeight } from '../journey/parallax';
 import { canSwap } from '../journey/passages';
+import { REST_STILLS, REST_STOPS } from '../journey/scenes';
 import { SHOTS } from '../journey/shots';
 import { SPOT_WALK_MS, SPOTS, type SpotPath, sampleSpot, spotsAt, spotsOpen } from '../journey/spots';
 import { STOPS, stopIndex } from '../journey/stops';
@@ -885,7 +886,7 @@ export async function boot(): Promise<App> {
       scroll.glideToProgress(p, true, Math.max(500, rideMs(track, from, p * track.total)));
     },
     stops: snapStops(track),
-    enabled: () => params.p === undefined,
+    enabled: () => params.p === undefined && !html.classList.contains('is-flight'),
     turnedHead: () => gesture.turned,
   });
   const target = targetFromLocation(location.hash, location.search);
@@ -903,7 +904,8 @@ export async function boot(): Promise<App> {
     track,
     scroll,
     () => cameraU(performance.now()),
-    () => params.p === undefined,
+    // never in the flight: its → glided the old scroll under the world (s48: a dark band over the top of the screen)
+    () => params.p === undefined && !html.classList.contains('is-flight'),
   );
   // Sound (plan M8 Task 9): silent until the visitor presses the toggle; it follows the places with or without a GPU.
   const sound = createSound();
@@ -1377,6 +1379,7 @@ export async function boot(): Promise<App> {
   // pointer (or a tilted phone, or a finger held down) steers a little; holding a button, a finger or Space slows it.
   let flight: ReturnType<typeof createFlight> | null = null;
   let flightFrame: FlightFrame | null = null;
+  let fadeSeen = 0;
   let holding = false;
   let finger: [number, number] | null = null;
   let tilt: number | null = null;
@@ -1389,7 +1392,12 @@ export async function boot(): Promise<App> {
       flight.restart();
       return;
     }
-    if (!flight?.goOn()) return;
+    if (stillsWalk) {
+      stillsWalk.goOn();
+      return;
+    }
+    // reduced motion: the moves become cross-fades between the rests (vision)
+    if (!(caps.reducedMotion ? flight?.crossOn() : flight?.goOn())) return;
     // the first Go on is the visitor's first gesture: the sound comes in with it (once; their choice after that)
     if (!soundStarted) {
       soundStarted = true;
@@ -1398,23 +1406,51 @@ export async function boot(): Promise<App> {
     }
   };
   flightClick = () => {
-    if (flight?.phase === 'resting') goOn();
+    if (flight?.phase === 'resting' || stillsWalk) goOn();
   };
+  const goBack = () => (stillsWalk ? stillsWalk.back() : flight?.back());
+  const togglePause = () => flight?.togglePause();
+  /** No GPU path (s48): the same controls walk one still per rest, cross-fading; captions and end card as in the world. */
+  const stillsWalk = html.classList.contains('is-stills')
+    ? (() => {
+        let rest = Number.isInteger(openAt) ? Math.max(0, Math.min(REST_STILLS - 1, openAt)) : 0;
+        const lastRest = REST_STILLS - 1;
+        const tick = () => {
+          flightUi.still(rest);
+          flightUi.show({ phase: 'resting', rest, veil: 0, last: rest === lastRest });
+          requestAnimationFrame(tick);
+        };
+        flightUi.ready();
+        requestAnimationFrame(tick);
+        return {
+          goOn: () => {
+            rest = rest >= lastRest ? 0 : rest + 1;
+          },
+          back: () => {
+            rest = Math.max(0, rest - 1);
+          },
+        };
+      })()
+    : null;
   {
     html.classList.add('is-flight');
     // nothing scrolls in the flight: a position the browser restored from an earlier visit (or a key's scroll) slid
     // the world up under a dark band (s47 shots: 432 px)
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
     window.scrollTo(0, 0);
+    // and whatever else moves the page (a glide, find in page), it goes straight back (s48)
+    window.addEventListener('scroll', () => {
+      if (window.scrollY !== 0) window.scrollTo(0, 0);
+    });
     // the controls' style (owner, s47: matched with the world): `?ui=lantern|glass|line`
     const ui = new URLSearchParams(location.search).get('ui');
     html.dataset.ui = ui === 'glass' || ui === 'line' ? ui : 'lantern';
     scroll.setLocked(true);
     flightUi.on({
       goOn,
-      back: () => flight?.back(),
-      pause: () => flight?.togglePause(),
-      again: () => flight?.restart(),
+      back: goBack,
+      pause: togglePause,
+      again: () => (stillsWalk ? stillsWalk.goOn() : flight?.restart()),
     });
     const isButton = (e: Event) => e.target instanceof Element && e.target.closest('button') !== null;
     window.addEventListener('pointerdown', (e) => {
@@ -1432,10 +1468,16 @@ export async function boot(): Promise<App> {
         finger = null;
       });
     window.addEventListener('keydown', (e) => {
-      if (!flight || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // `?` shows the keys; Esc closes them before it pauses anything
+      if (e.key === '?' || (e.code === 'Escape' && flightUi.helpOpen)) {
+        flightUi.toggleHelp(e.key === '?' ? undefined : false);
+        return;
+      }
+      if (!flight && !stillsWalk) return;
       // a focused button takes its own Enter and Space
       if ((e.code === 'Enter' || e.code === 'Space') && isButton(e)) return;
-      if (e.code === 'Space' && flight.phase === 'moving') {
+      if (e.code === 'Space' && flight?.phase === 'moving') {
         e.preventDefault();
         if (!e.repeat) holding = true;
         return;
@@ -1447,10 +1489,10 @@ export async function boot(): Promise<App> {
       } else if (e.code === 'ArrowLeft') {
         if (e.repeat) return;
         e.preventDefault();
-        flight.back();
+        goBack();
       } else if (e.code === 'KeyP' || e.code === 'Escape') {
         if (e.repeat) return;
-        flight.togglePause();
+        togglePause();
       }
     });
     window.addEventListener('keyup', (e) => {
@@ -1490,6 +1532,22 @@ export async function boot(): Promise<App> {
       flightUi.ready();
     }
     if (flight) {
+      // a fade (Back, Fly again, a reduced-motion Go on) keeps its veil closed until the place it opens on is there
+      if (flight.fadeId !== fadeSeen) {
+        fadeSeen = flight.fadeId;
+        const to = flight.fadeTarget;
+        if (to !== null) {
+          flight.hold();
+          const id = fadeSeen;
+          const stops = (REST_STOPS[to] ?? []).map((st) => STOP_IDS.indexOf(st));
+          void Promise.race([
+            Promise.all(stops.map((i) => jumps.ready(i))).catch(() => undefined),
+            new Promise((r) => setTimeout(r, 4000)),
+          ]).then(() => {
+            if (flight?.fadeId === id) flight.release();
+          });
+        }
+      }
       flightFrame = flight.step(dtS, flightSteer(), holding, camera.aspect, (nowMs - startedAt) / 1000);
       app.override = flightFrame.u;
       (window as unknown as { __flight?: FlightFrame }).__flight = flightFrame;

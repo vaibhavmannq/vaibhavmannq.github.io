@@ -630,3 +630,7 @@ unit test: height accel < 60 m/s², turn < 60°/s, bank < 45°/s, speed change �
 as the flight nears, never popping in; Golden's lantern ends the ride in the inlet's shallows, claimed or not; grass
 among fewer pebbles on the end beach. Move 3 stays 25.5 s (was 24.3) for a loop that does not whip, pending the owner's
 call. The laptop fps measure moves to session 2.
+
+**D84 · 2026-12-06 · (owner, s48) Move 3 stays 25.5 s.** On s47's open question (move 3 smooth at 25.5 s, or a tighter
+arch loop for < 25 s with a little whip back): "Move 3: keep it at 25.5 s." The wider, smooth loop stays; the route's
+timing is settled (moves ~14.6 / 25.2 / 25.5 / 16.0 s).

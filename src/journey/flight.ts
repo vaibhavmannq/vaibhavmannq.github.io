@@ -303,6 +303,9 @@ export const BRAKE = 8;
 /** seconds: Back's veil closing, and opening again on the rest */
 export const FADE_IN = 0.45;
 export const FADE_OUT = 0.6;
+/** seconds: reduced motion's cross-fade to the next rest (vision: "the moves become cross-fades"), calmer than Back */
+export const CROSS_IN = 0.8;
+export const CROSS_OUT = 1.1;
 /** metres before a rest where the settle at BRAKE begins; beyond it the cap rises at ACCEL (s47: it rose by a metre
  * per metre, so a fast crossing met it at ~50 m/s² of braking, the owner's "abrupt slow") */
 export const SETTLE = 90;
@@ -358,7 +361,11 @@ export function createFlight(table: Table) {
   let steerX = 0;
   let steerY = 0;
   let lastYaw = Number.NaN;
-  let fade: { t: number; to: number; jumped: boolean } | null = null;
+  let fade: { t: number; to: number; jumped: boolean; fin: number; fout: number } | null = null;
+  /** counts the fades begun (the page asks for the place a new fade goes to, and may hold the veil until it is there) */
+  let fadeId = 0;
+  /** the veil stays closed on the new rest while held */
+  let held = false;
   const land = (i: number) => {
     at = Math.max(0, Math.min(last, i));
     s = rests[at] as number;
@@ -371,9 +378,11 @@ export function createFlight(table: Table) {
     roll = 0;
     rollM = 0;
   };
-  const fadeTo = (i: number) => {
+  const fadeTo = (i: number, fin = FADE_IN, fout = FADE_OUT) => {
     phase = 'fading';
-    fade = { t: 0, to: i, jumped: false };
+    fade = { t: 0, to: i, jumped: false, fin, fout };
+    fadeId++;
+    held = false;
   };
   return {
     get phase() {
@@ -396,6 +405,27 @@ export function createFlight(table: Table) {
       launched = 0;
       run = 1;
       return true;
+    },
+    /** reduced motion: at a rest, cross-fade through the veil to the next one; false at the last rest or not resting */
+    crossOn(): boolean {
+      if (phase !== 'resting' || at >= last) return false;
+      fadeTo(at + 1, CROSS_IN, CROSS_OUT);
+      return true;
+    },
+    /** a new fade's number (see `fadeTarget`) */
+    get fadeId() {
+      return fadeId;
+    },
+    /** the rest the fade under way goes to, or null */
+    get fadeTarget(): number | null {
+      return fade ? fade.to : null;
+    },
+    /** keep the veil closed on the new rest (its place still loading) until `release` */
+    hold() {
+      if (fade) held = true;
+    },
+    release() {
+      held = false;
     },
     /** back to the rest before (at a rest), or to the rest a move left; false if there is none */
     back(): boolean {
@@ -450,15 +480,17 @@ export function createFlight(table: Table) {
       let veil = 0;
       if (fade) {
         fade.t += dt;
-        if (!fade.jumped && fade.t >= FADE_IN) {
+        if (!fade.jumped && fade.t >= fade.fin) {
           fade.jumped = true;
           land(fade.to);
           phase = 'fading';
         }
+        // held: the veil waits, closed, on the new rest
+        if (fade.jumped && held) fade.t = fade.fin;
         veil = fade.jumped
-          ? 1 - smootherstep(Math.min(1, (fade.t - FADE_IN) / FADE_OUT))
-          : smootherstep(fade.t / FADE_IN);
-        if (fade.t >= FADE_IN + FADE_OUT) {
+          ? 1 - smootherstep(Math.min(1, (fade.t - fade.fin) / fade.fout))
+          : smootherstep(fade.t / fade.fin);
+        if (fade.t >= fade.fin + fade.fout) {
           fade = null;
           phase = 'resting';
           veil = 0;
