@@ -35,19 +35,24 @@ subagents. Shots: `.superpowers/s50/` (`before/` is aa9786f; tool `shots.mjs`, 1
 ## Asked of s49 (its files)
 
 R4's sun disc, glow and warm cloud light; move 4's sky seam; the horizon band; Night's moon as a thin crescent with a
-small halo. s49 took all four (order: clouds at every rest, then moon, seam, band).
+small halo. s49 took all four and did them (32763fa, 68e87e0). **I merged s49 68e87e0 into s50 (fde6426)** to judge my
+scenes with its sky: the crescent reads, the move-4 seam is gone, late move 4 has a warm gold horizon; the horizon band
+is lighter, not gone. `?srsun` (Sunrise's sun) barely changes anything from 6,0.8,0.5 to 16,2.6,1.3: the grade washes
+it out; told s49 (10,1.6,0.9 if it wants a number). After the merge the R4 lace showed dotted bands again at some
+swash phases: the front line and the meniscus, thin bands of depth on rippled sand; they now fade in Sunrise's light
+too (152032a; five phases shot, `.superpowers/s50/m2/phases.jpg`).
 
 ## Next (exact)
 
-Commits on `s50`: 7641cd7, b1b6418 (not merged; s49's sky is 32763fa on `s49`).
+Commits on `s50`: 7641cd7, b1b6418, merge fde6426 (s49 68e87e0), 152032a.
 
 My verdict, full-size, rounded down: move 3 ~40 → ~55 % (aurora ahead and mirrored in the sea, outcrops on the plain;
 still a long dark stretch at 400 m/s); R3 ~70 → ~72 % (softer spray, framed lanterns: small steps on an approved
-scene); move 4 ~55 → ~58 % (no panel ends; the seam and the horizon band are s49's); R4 ~60 → ~63 % (the lace; the
-sunrise itself waits on s49's sun and clouds).
+scene); move 4 ~55 → ~58 % (no panel ends; the seam and the horizon band are s49's); R4 ~60 → ~64 % (the lace gone; s49's
+warmer sky helps a little; the sun is still a pale bloom, not a sunrise).
 
 1. Owner: look at `.superpowers/s50/show/*-old-top-new-bottom.jpg`; `?s50=0` for R3's falls and lanterns as before.
-2. After the merge with s49: R4 with s49's sun (`?srsun=core,bloom,lobe`, now 6,0.8,0.5), send it numbers; re-shoot
-   all five rests and four moves (D47).
+2. Final merge (second session to finish): re-shoot all five rests and four moves (D47). The sunrise sun needs a lever
+   past `srsun` (Sunrise's grade), s49's file or a session 5 item.
 3. Remove `?s50` once the owner picks.
 4. Open: R3's rim trees are flat black cut-outs against the aurora; the plain's ground texture smears at speed.
