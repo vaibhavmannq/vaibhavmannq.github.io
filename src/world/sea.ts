@@ -70,6 +70,17 @@ const RIPPLES: [number, number, number][] = [
 ];
 // s35b shots `18f`, `18f2`: at full slope the mirror smeared the clouds away; 0.6 keeps them, broken into bands
 const RP: number[] = [0.6, 0.5, 0.012];
+/**
+ * s49 (scene 1, "light on water"; the Sunset render's tall bright road under the sun): Sunset's road, by its own weight
+ * (HourPreset.sunsetLook): × the far road's brightness, the lobe's width (÷ its power) and a third, 12 m facet that
+ * keeps glinting where the 2 m ones have faded to their mean, and the far road broken in dashes. `?ssr=gain,width,far,dashes` while tuning (`?ssr=1,1,0,0` before).
+ */
+const SSR: number[] = (() => {
+  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('ssr') ?? '');
+  const v = q.split(',').map(Number);
+  const d = [6.5, 0.45, 1, 1];
+  return d.map((x, i) => (q !== '' && Number.isFinite(v[i]) ? (v[i] as number) : x));
+})();
 /** How much of the foam Dusk takes away (s35b, 18e); `?fm=` while tuning. */
 const FOAM_DUSK = (() => {
   const v = Number.parseFloat(
@@ -388,7 +399,22 @@ export function createSea(
   // 0.6 cycles/m read as cartoon spots under a 0.75 m-high camera.
   const sigma = chop.mul(0.04 / 0.55);
   const r0 = reflect(v.negate(), n);
-  const mean = max(dot(r0, u.keyDir), 0).pow(glitterPow).mul(0.35);
+  const ssk = u.sunsetLook as unknown as Node<'float'>;
+  // the far road in broken dashes (the render; every far sun road): a noise long across the sun's bearing (~25 m) and
+  // short along it (~4 m, a few pixels tall at 500 m), drifting with the swell; Sunset's weight only
+  const sunF = normalize(vec2(u.keyDir.x, u.keyDir.z).add(vec2(0.0001, 0)));
+  const along = dot(p, sunF);
+  const across = dot(p, vec2(sunF.y.negate(), sunF.x));
+  const dn = mx_noise_float(vec3(across.mul(0.04), along.mul(0.25), time.mul(0.35)))
+    .mul(0.5)
+    .add(0.5);
+  const roadDashes = mix(float(1), smoothstep(0.35, 0.75, dn).mul(1.9).add(0.15), ssk.mul(SSR[3] ?? 1).min(1));
+  const roadPow = glitterPow.div(float(1).add(ssk.mul(SSR[1] - 1)));
+  const mean = max(dot(r0, u.keyDir), 0)
+    .pow(roadPow)
+    .mul(0.35)
+    .mul(float(1).add(ssk.mul(SSR[0] - 1)))
+    .mul(roadDashes);
   const facetGlint = (freq: number, seed: number) => {
     const q = p.add(carried);
     const t = mx_noise_vec3(vec3(q.mul(freq), time.mul(0.6).add(seed)));
@@ -401,7 +427,11 @@ export function createSea(
   };
   // no road from a light that is out (s17: Blue hour's sun is 6° down with strength 0; a breath of wind let its facets
   // glint as a white blob on the flats)
-  const glint = max(facetGlint(4.0, 0), facetGlint(0.5, 11))
+  const glint = (
+    SSR[2] > 0
+      ? max(max(facetGlint(4.0, 0), facetGlint(0.5, 11)), mix(mean, facetGlint(0.08, 23), ssk.mul(SSR[2]).min(1)))
+      : max(facetGlint(4.0, 0), facetGlint(0.5, 11))
+  )
     .mul(u.keyColor)
     .mul(6.0)
     .mul(smoothstep(0.0, 0.05, u.keyStrength))
