@@ -4,7 +4,7 @@
  * speed (m/s) and where on the journey the light is (`at`). The `crossing` segments stand in for the four cloud passes
  * (F2): straight and low for now. Drawn and checked with tools/journey/flight_map_report.test.ts + flightMap.py.
  */
-import type { Key } from './flight';
+import type { Key, Table } from './flight';
 import { stopIndex } from './stops';
 import { stopCentre, type Track } from './timeline';
 
@@ -186,6 +186,49 @@ export const FLIGHT_PATH: readonly Segment[] = [
     ],
   },
 ];
+
+/**
+ * The flight's acts (plan F2 Task 4): which group of places the camera is among. Parts of the other acts are hidden,
+ * and the act changes only in the middle of a cloud pass, where nothing is seen.
+ */
+export const ACTS = ['cove', 'arch', 'lagoon', 'ridge'] as const;
+export type Act = (typeof ACTS)[number];
+/** a crossing's act is the one it leaves; it hands over at its middle (actAt) */
+export const SEGMENT_ACT: Record<SegmentName, Act> = {
+  beach: 'cove',
+  meadow: 'cove',
+  headland: 'cove',
+  dive: 'cove',
+  pass1: 'cove',
+  arch: 'arch',
+  pass2: 'arch',
+  lagoon: 'lagoon',
+  pass3: 'lagoon',
+  ridge: 'ridge',
+  pass4: 'ridge',
+  beach2: 'cove',
+  rise: 'cove',
+};
+
+/** The act at `s` metres: a crossing's first half is the act it leaves, its second half the act it reaches. */
+export function actAt(table: Table, path: readonly Segment[], s: number): Act {
+  let at = 0;
+  for (let i = 0; i < path.length; i++) {
+    const seg = path[i] as Segment;
+    const next = path[i + 1];
+    const s0 = table.keyS[at] as number;
+    const s1 = next ? (table.keyS[at + seg.keys.length] as number) : Number.POSITIVE_INFINITY;
+    if (s < s1) {
+      if (seg.crossing && next) {
+        const mid = (s0 + (table.keyS[at + seg.keys.length - 1] as number)) / 2;
+        return s < mid ? SEGMENT_ACT[seg.name] : SEGMENT_ACT[next.name];
+      }
+      return SEGMENT_ACT[seg.name];
+    }
+    at += seg.keys.length;
+  }
+  return SEGMENT_ACT[(path[path.length - 1] as Segment).name];
+}
 
 /** The segments' keys joined into one list. */
 export function flightKeys(): Key[] {

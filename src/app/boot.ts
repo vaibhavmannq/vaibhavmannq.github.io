@@ -7,7 +7,7 @@ import { projects } from '../content/projects';
 import { fovFor, type Pose, poseAt, shortestYaw } from '../journey/camera';
 import { cloudProfile, passRanges } from '../journey/cloudPass';
 import { buildTable, createFlight, type FlightFrame } from '../journey/flight';
-import { FLIGHT_PATH, flightKeys, uOfAt } from '../journey/flightPath';
+import { type Act, actAt, FLIGHT_PATH, flightKeys, uOfAt } from '../journey/flightPath';
 import flightPaths from '../journey/flightPaths.json';
 // s43b: the rides before IV → V, V → VI and VI → VII flew low (`?fp=old`, the owner's A/B)
 import flightPathsS43 from '../journey/flightPaths-s43.json';
@@ -100,7 +100,7 @@ import { createMist } from '../world/mist';
 import { createNearRocks, nearRocksOn } from '../world/nearRocks';
 import { createNightLife, nightLure, nightReedsOn, nightWeight } from '../world/nightlife';
 import type { WorldFrame, WorldPart } from '../world/part';
-import { joinedShare, openingParts, PART_STOPS, partOrder } from '../world/partOrder';
+import { joinedShare, openingParts, PART_STOPS, partOrder, shownParts } from '../world/partOrder';
 import {
   buildPassage,
   junctionVisible,
@@ -1357,6 +1357,13 @@ export async function boot(): Promise<App> {
   let finger: [number, number] | null = null;
   let tilt: number | null = null;
   const flightUi = mountFlightUi();
+  // the acts (F2 Task 4): parts of other acts hidden, swapped only inside thick cloud. Off unless `?acts=on`: on the
+  // s46 laptop ride the flight crawled (a frame every ~20 s) after the ridge, when the cove's parts came back in pass4
+  const actsOn = new URLSearchParams(location.search).get('acts') === 'on';
+  let act: Act = 'cove';
+  let actJump = true;
+  let flightTable: ReturnType<typeof buildTable> | null = null;
+  const actHidden = new Set<string>();
   let seekTo: number | null = Number(new URLSearchParams(location.search).get('seek') ?? '') || null;
   {
     html.classList.add('is-flight');
@@ -1404,6 +1411,7 @@ export async function boot(): Promise<App> {
     if (!flight && app.heightAt) {
       // the white fade over the last 30 m (s46 owner ride: 62 m at the end's slow pace was 10 s of white; F5 designs the end)
       const table = buildTable(flightKeys(), app.heightAt, (at) => uOfAt(track, at));
+      flightTable = table;
       const ranges = passRanges(FLIGHT_PATH, table);
       flight = createFlight(table, { from: 30, full: 6 }, cloudProfile(table, ranges));
       // the cards rushing past inside each pass (F2 Task 3)
@@ -1419,11 +1427,30 @@ export async function boot(): Promise<App> {
     if (flight && flight.phase === 'flying' && seekTo !== null) {
       flight.seek(seekTo);
       seekTo = null;
+      actJump = true;
     }
     if (flight) {
       flightFrame = flight.step(dtS, flightSteer(), holding, camera.aspect, (nowMs - startedAt) / 1000);
       app.override = flightFrame.u;
       app.cloudFog?.set(flightFrame.cloud);
+      if (actsOn && flightTable) {
+        const want = actAt(flightTable, FLIGHT_PATH, flightFrame.s);
+        if (want !== act && (actJump || flightFrame.cloud >= 0.6 || flightFrame.s < 1)) act = want;
+        actJump = false;
+        const names = [...app.parts.keys()];
+        const shown = shownParts(act, names);
+        for (const n of names) {
+          if (!shown.has(n)) {
+            if (!actHidden.has(n)) {
+              actHidden.add(n);
+              app.partsOff.add(n);
+            }
+          } else if (actHidden.has(n)) {
+            actHidden.delete(n);
+            app.partsOff.delete(n);
+          }
+        }
+      }
       (window as unknown as { __flight?: FlightFrame }).__flight = flightFrame;
       flightUi.show(flightFrame.phase, flightFrame.veil);
     }
