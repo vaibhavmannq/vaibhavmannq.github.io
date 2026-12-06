@@ -29,7 +29,7 @@ import { SHOTS } from '../journey/shots';
 import { type LightUniforms, MIN_MOON_RADIUS } from './light';
 import type { WorldPart } from './part';
 import { slotTexture } from './slotTexture';
-import { createVolClouds, type VolNoise } from './volClouds';
+import { createVolClouds, highSheetScale, type VolNoise } from './volClouds';
 
 type V3 = Node<'vec3'>;
 type F = Node<'float'>;
@@ -475,6 +475,51 @@ export function createSky(
       .mul(smoothstep(-0.02, 0.01, dir.y));
     col = col.add(mix(u.keyColor, vec3(1, 0.95, 0.85), 0.6).mul(gs));
   }
+  // s49 (s50's ask; the Sunrise render): Sunrise's sun was a pale dot in a pale sky. A warm disc with a hot core, a
+  // peach bloom ~4° and a wide warm lobe ~20° that tints the sky (and the clouds' fade) toward it. Sunrise's own
+  // weight, its own uniform branch (no other hour pays). `?srsun=core,bloom,lobe` while tuning.
+  const SR_SUN = (() => {
+    const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('srsun') ?? '');
+    const v = q.split(',').map(Number);
+    return [0, 1, 2].map((i, k) =>
+      Number.isFinite(v[i]) && q !== '' ? (v[i] as number) : ([6, 0.8, 0.5][k] as number),
+    );
+  })();
+  const sunriseSunFn = Fn(([c, d]: [V3, V3]) => {
+    const out = vec3(0).toVar();
+    out.assign(c);
+    If(u.sunrise.greaterThan(0.001), () => {
+      const cs = max(dot(d, u.keyDir as unknown as V3), 0);
+      // fresh nodes only in this branch (s43b's trap: a node first built inside one branch reads as zero elsewhere)
+      const sunOnly = float(1).sub(step(0.001, u.moonStrength as unknown as F));
+      const k = u.sunrise
+        .mul(u.road)
+        .mul(sunOnly)
+        .mul(smoothstep(-0.02, 0.01, d.y));
+      const l = dot(out, vec3(0.2126, 0.7152, 0.0722));
+      // the lobe: the sky's own brightness, turned peach and lifted toward the sun
+      const lobe = cs.pow(14).mul(SR_SUN[2]).mul(k);
+      out.assign(mix(out, vec3(1.0, 0.7, 0.5).mul(l.mul(1.25)), lobe.min(0.85)));
+    });
+    return out;
+  });
+  col = sunriseSunFn(col, dir) as unknown as V3;
+  // the disc and bloom go on after the high sheet (below): the sun shines through thin high cloud
+  const sunriseBloomFn = Fn(([c, d]: [V3, V3]) => {
+    const out = vec3(0).toVar();
+    out.assign(c);
+    If(u.sunrise.greaterThan(0.001), () => {
+      const cs = max(dot(d, u.keyDir as unknown as V3), 0);
+      const sunOnly = float(1).sub(step(0.001, u.moonStrength as unknown as F));
+      const k = u.sunrise
+        .mul(u.road)
+        .mul(sunOnly)
+        .mul(smoothstep(-0.02, 0.01, d.y));
+      const bloom = cs.pow(12000).mul(SR_SUN[0]).add(cs.pow(700).mul(SR_SUN[1]));
+      out.addAssign(vec3(1.0, 0.56, 0.3).mul(bloom).mul(k));
+    });
+    return out;
+  });
 
   // Crepuscular rays (Task 16g, s34; reference book §light): a low sun behind cloud past the horizon throws a fan of
   // light and shadow beams across the hazy sky, radiating from the sun, strongest 3-30° from it, gone by ~60°. Each beam
@@ -598,14 +643,19 @@ export function createSky(
   col = col.add(starField());
   // s43b: the volumetric clouds over everything above (sun, moon, stars), `?sky=vol`
   const vc = vol
-    ? createVolClouds(vol, {
-        keyDir: u.keyDir as unknown as Node<'vec3'>,
-        keyColor: u.keyColor as unknown as Node<'vec3'>,
-        keyStrength: u.keyStrength as unknown as Node<'float'>,
-        moonStrength: u.moonStrength as unknown as Node<'float'>,
-      })
+    ? createVolClouds(
+        vol,
+        {
+          keyDir: u.keyDir as unknown as Node<'vec3'>,
+          keyColor: u.keyColor as unknown as Node<'vec3'>,
+          keyStrength: u.keyStrength as unknown as Node<'float'>,
+          moonStrength: u.moonStrength as unknown as Node<'float'>,
+        },
+        highSheetScale(),
+      )
     : null;
   if (vc) col = vc.apply(col, dir, colorAt(normalize(vec3(0.02, 1, 0.01))), horizonAt(dir));
+  col = sunriseBloomFn(col, dir) as unknown as V3;
 
   // the clouds (Task 12, s32) are their own part (cloudCards.ts): cards in the world, drawn over this dome
 

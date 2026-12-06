@@ -63,7 +63,24 @@ const sr = (own: CloudWeather): CloudWeather => (SR_STYLE ? { cover: SR_COVER, o
  */
 export const BH_WIDE = typeof location === 'undefined' || new URLSearchParams(location.search).get('bc') !== '0';
 
-export const CLOUD_WEATHER: Record<StopId, CloudWeather> = {
+/** s49 tuning (temporary): `?ccv=` every hour's card cover × this */
+const CCV = tuneCover('ccv', 1);
+/**
+ * s49: with the volumetric high sheet over the cards (`?hs=`, volClouds.ts SHEET) the cards thin where the renders'
+ * skies are mostly that sheet (Sunset's dappled sky, Blue hour's mackerel sky); their few big masses stay.
+ */
+const HS_ON = (() => {
+  const v = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('hs');
+  return v !== '0';
+})();
+const HS_CARDS: Partial<Record<StopId, number>> = { sunset: 0.6, dusk: 0.8, bluehour: 0.4, sunrise: 0.6 };
+const scaleCover = (w: Record<StopId, CloudWeather>): Record<StopId, CloudWeather> => {
+  for (const k of Object.keys(w) as StopId[])
+    w[k] = { ...w[k], cover: w[k].cover * CCV * (HS_ON ? (HS_CARDS[k] ?? 1) : 1) };
+  return w;
+};
+
+export const CLOUD_WEATHER: Record<StopId, CloudWeather> = scaleCover({
   // scattered fair-weather cumulus
   // s40 (the Golden render: a clear gold sky with a few lit puffs and one bank across the sun): 0.4 read as a lid; `?gcv=`
   golden: { cover: goldenCover(), opacity: 0.95, lean: 0 },
@@ -80,7 +97,7 @@ export const CLOUD_WEATHER: Record<StopId, CloudWeather> = {
   beforedawn: { cover: dawnOld() ? 0.78 : 0.6, opacity: 0.95, lean: 0 },
   firstlight: { cover: 0.72, opacity: 0.93, lean: 0 },
   sunrise: { cover: 0.4, opacity: 0.95, lean: 0 },
-};
+});
 
 /** Pure: two hours' weather mixed, as the light is mixed in a ride (w 0 → a, 1 → b), each channel clamped. */
 export function blendWeather(a: CloudWeather, b: CloudWeather, w: number): CloudWeather {
