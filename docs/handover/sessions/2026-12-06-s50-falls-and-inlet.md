@@ -42,17 +42,28 @@ it out; told s49 (10,1.6,0.9 if it wants a number). After the merge the R4 lace 
 swash phases: the front line and the meniscus, thin bands of depth on rippled sand; they now fade in Sunrise's light
 too (152032a; five phases shot, `.superpowers/s50/m2/phases.jpg`).
 
-## Next (exact)
+## The merge (s50 finished second, so it merged, per the board)
 
-Commits on `s50`: 7641cd7, b1b6418, merge fde6426 (s49 68e87e0), 152032a.
+`s50` holds every s49 commit (merges fde6426, 2f76534, 7128c94 = s49 f7545b0). Unit 658/658, typecheck clean. D47:
+all five rests and four held frames per move of the merged build at 1920×1080 (`.superpowers/s50/d47/move1-4.jpg`):
+nothing broken, the light runs evenly, both sessions' changes sit together. `world` fast-forwarded to `s50` in the main
+checkout; **not pushed, /coast/ not redeployed** (owner's word first). Also `?rush=0` (953ab63): the air rush off, for
+the owner's ear.
+
+## Next (exact)
 
 My verdict, full-size, rounded down: move 3 ~40 → ~55 % (aurora ahead and mirrored in the sea, outcrops on the plain;
 still a long dark stretch at 400 m/s); R3 ~70 → ~72 % (softer spray, framed lanterns: small steps on an approved
-scene); move 4 ~55 → ~58 % (no panel ends; the seam and the horizon band are s49's); R4 ~60 → ~64 % (the lace gone; s49's
-warmer sky helps a little; the sun is still a pale bloom, not a sunrise).
+scene); move 4 ~55 → ~58 % (no panel ends; the seam gone, the horizon band lighter); R4 ~60 → ~64 % (the lace gone;
+s49's warmer sky and cells help a little; the sun is still a pale bloom, not a sunrise).
 
-1. Owner: look at `.superpowers/s50/show/*-old-top-new-bottom.jpg`; `?s50=0` for R3's falls and lanterns as before.
-2. Final merge (second session to finish): re-shoot all five rests and four moves (D47). The sunrise sun needs a lever
-   past `srsun` (Sunrise's grade), s49's file or a session 5 item.
-3. Remove `?s50` once the owner picks.
-4. Open: R3's rim trees are flat black cut-outs against the aurora; the plain's ground texture smears at speed.
+1. Owner: the four images in `.superpowers/s50/show/` (old top, new bottom); `?s50=0` (R3's falls and lanterns as
+   before); ride with sound, default vs `?rush=0`: keep the air rush, moves 3–4 only, half as loud, or remove. Then
+   push `world` and redeploy /coast/ on his word (memory: coast-live-deploy).
+2. Remove `?s50` and `?rush` once he picks (s49's `?ccv`, `?hs`, `?ssr`, `?srsun` likewise).
+3. Session 5 (speed, alone): s49's sheet and sun road first (`?hs=0`, `?ssr=1,1,0,0`); then move 1's ~30 fps and
+   move 2's ~2.5 fps (s48). My additions cost little (outcrops one draw, ~7k vertices; two more aurora curtains on the
+   same draw), unmeasured.
+4. Open looks: the sunrise sun (Sunrise's grade washes any bloom out; `srsun` is not the lever); R3's rim trees flat
+   black cut-outs; the plain's ground smears at speed; move 4's dark stretch between the aurora and the dawn.
+5. `tools/world/manifest.ts` fails on HEAD (no stop rule for `clouds/*.bin`; s49 found it).
