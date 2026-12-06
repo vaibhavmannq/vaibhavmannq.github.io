@@ -82,9 +82,9 @@ export const FLIGHT_PATH: readonly Segment[] = [
     crossing: true,
     keys: [
       // up off the lantern line, then fast and straight towards the arch (F2 puts it in cloud)
-      { x: -180, y: 222, agl: 9, minZ: 9, v: 26, at: 'dusk>bluehour@0.34' },
-      { x: -210, y: 252, agl: 30, minZ: 30, v: 45, at: 'dusk>bluehour@0.4' },
-      { x: -500, y: 560, agl: 30, minZ: 30, v: 100, at: 'dusk>bluehour@0.6' },
+      { x: -180, y: 222, agl: 9, minZ: 9, v: 30, at: 'dusk>bluehour@0.34' },
+      { x: -210, y: 252, agl: 30, minZ: 30, v: 80, at: 'dusk>bluehour@0.4' },
+      { x: -500, y: 560, agl: 30, minZ: 30, v: 170, at: 'dusk>bluehour@0.6' },
       { x: -880, y: 920, agl: 12, minZ: 12, v: 90, at: 'dusk>bluehour@0.8' },
     ],
   },
@@ -105,10 +105,10 @@ export const FLIGHT_PATH: readonly Segment[] = [
     name: 'pass2',
     crossing: true,
     keys: [
-      { x: -1360, y: 1180, agl: 70, minZ: 70, v: 100, at: 'bluehour>night@0.12' },
-      { x: -900, y: 450, agl: 60, minZ: 60, v: 110, at: 'bluehour>night@0.45' },
-      { x: -520, y: -190, agl: 50, minZ: 50, v: 90, at: 'bluehour>night@0.8' },
-      { x: -430, y: -335, agl: 30, minZ: 40, v: 40, at: 'bluehour>night@0.9' },
+      { x: -1360, y: 1180, agl: 70, minZ: 70, v: 120, at: 'bluehour>night@0.12' },
+      { x: -900, y: 450, agl: 60, minZ: 60, v: 250, at: 'bluehour>night@0.45' },
+      { x: -520, y: -190, agl: 50, minZ: 50, v: 250, at: 'bluehour>night@0.8' },
+      { x: -430, y: -335, agl: 30, minZ: 40, v: 60, at: 'bluehour>night@0.9' },
     ],
   },
   {
@@ -135,9 +135,9 @@ export const FLIGHT_PATH: readonly Segment[] = [
       // a climbing right turn off the lip, then high and fast to the ridge's low north end (F2: through the deck, out
       // above it)
       { x: -280, y: -300, agl: 30, minZ: 90, v: 40, at: 'night>midnight@0.1' },
-      { x: -200, y: -340, agl: 30, minZ: 150, v: 80, at: 'night>midnight@0.16' },
-      { x: 250, y: -640, agl: 40, minZ: 330, v: 110, at: 'night>midnight@0.6' },
-      { x: 530, y: -815, agl: 30, minZ: 310, v: 60, at: 'night>midnight@0.88' },
+      { x: -200, y: -340, agl: 30, minZ: 150, v: 90, at: 'night>midnight@0.16' },
+      { x: 250, y: -640, agl: 40, minZ: 330, v: 160, at: 'night>midnight@0.6' },
+      { x: 530, y: -815, agl: 30, minZ: 310, v: 80, at: 'night>midnight@0.88' },
     ],
   },
   {
@@ -160,8 +160,8 @@ export const FLIGHT_PATH: readonly Segment[] = [
     keys: [
       // a long glide down towards the cove, bending right to the north-west (F2: down through the deck)
       { x: 440, y: -900, agl: 30, minZ: 250, v: 60, at: 'midnight>beforedawn@0.2' },
-      { x: 150, y: -560, agl: 30, minZ: 140, v: 110, at: 'midnight>beforedawn@0.6' },
-      { x: -60, y: -260, agl: 10, minZ: 30, v: 80, at: 'beforedawn>firstlight@0.6' },
+      { x: 150, y: -560, agl: 30, minZ: 140, v: 160, at: 'midnight>beforedawn@0.6' },
+      { x: -60, y: -260, agl: 10, minZ: 30, v: 140, at: 'beforedawn>firstlight@0.6' },
       { x: -100, y: -120, agl: 3, minZ: 3, v: 40, at: 'beforedawn>firstlight@0.8' },
     ],
   },

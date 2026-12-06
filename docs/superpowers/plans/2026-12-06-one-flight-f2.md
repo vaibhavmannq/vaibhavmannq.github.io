@@ -141,19 +141,24 @@ leave every part shown, and ledger the numbers.
 ### Task 5: The dead-stretch check, then ride
 
 **Files:**
-- Create: `src/journey/deadStretch.ts`
-- Test: `tests/unit/deadStretch.test.ts`
+- Create: `tools/journey/deadStretch.mjs` (reads a ride's frames), `tools/journey/frameDiff.ts` (pure)
+- Modify: `tools/journey/ride-flight.mjs` (a frame every second)
+- Test: `tests/unit/frameDiff.test.ts`
 
 **Interfaces:**
-- Consumes: `clearance.ts`'s `Obstacles`, the cloud profile.
-- Produces: `deadStretches(table: Table, obs: Obstacles, heightAt: HeightAt, profile: Float32Array, opts = {mesh: 15, ground: 6, cloud: 0.5}): {s0: number; s1: number; seconds: number}[]`
-  (stretches where no obstacle point is within `mesh` m, the ground is more than `ground` m below, and the cloud is
-  under `cloud`; seconds at full speed).
+- Produces: `frameChange(a: Uint8Array, b: Uint8Array): number` (mean absolute difference of two equal-size greyscale
+  frames, 0..255); `deadWindows(changes: readonly number[], seconds = 5, floor = 6): {from: number; to: number}[]`
+  (runs longer than `seconds` where every 1 s change is under `floor`).
 
-- [ ] Step 1: tests — a synthetic table over flat ground at 3 m has no stretch; at 50 m with nothing near it has one
-  stretch of its whole length; with the cloud at 1 it has none; the real route's longest stretch ≤ 5 s.
+The spec's check (§8), not a geometry proxy: low ground or a near tree counts as "near" in geometry, yet bare dark
+grass at night reads as empty (s46 side note). The ride records a frame each second at 160×90 greyscale; consecutive
+frames' change below the floor for more than 5 s is a dead stretch. The floor is set from the s46 rides: pass1's
+open water (dead) against the arch approach (alive).
+
+- [ ] Step 1: tests — identical frames change 0; a frame against its inverse 255; a run of 7 low changes inside 20 high
+  ones gives one window of 7; runs of 5 or fewer give none.
 - [ ] Step 2: run — FAIL.
-- [ ] Step 3: implement; re-author keys where the real route fails.
+- [ ] Step 3: implement; set the floor from the s46 frames (`full1` pass1 vs arch), ledger it.
 - [ ] Step 4: run — PASS; full `npm test`.
-- [ ] Step 5: laptop ride (`tools/journey/ride-flight.mjs`), phone ride if connected (`ride-flight-phone.mjs`), contact
-  sheets, fps; commit "one flight F2.5: no dead stretch"; session log and HANDOVER.
+- [ ] Step 5: laptop ride, dead windows listed; re-author keys or move cards where a window shows; phone ride if
+  connected; contact sheets, fps; commit "one flight F2.5: no dead stretch"; session log and HANDOVER.

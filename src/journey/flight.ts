@@ -5,9 +5,11 @@
  * to a quarter (hold) or paused. The world (light, sets, sound) follows the journey position `u` laid along the path.
  * Coast axes: x east, y north, z up (metres). Grown from the test flights (D77, testFlight.ts).
  */
+
 import { smootherstep } from '../shared/math';
 import type { Pose } from './camera';
 import { fovFor } from './camera';
+import { cloudAt } from './cloudPass';
 import { toThree, type Vec3 } from './types';
 
 export type HeightAt = (x: number, y: number) => number;
@@ -33,6 +35,8 @@ export interface Table {
   v: number[];
   u: number[];
   length: number;
+  /** where each key lies along the table, metres */
+  keyS: number[];
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -136,7 +140,12 @@ export function buildTable(keys: readonly Key[], heightAt: HeightAt, uOf: (at: s
     }
     return Math.max(floor[i] as number, sum / wsum);
   });
-  return { step, pos: xs.map((x, i) => [x, ys[i] as number, z[i] as number] as Vec3), v, u, length };
+  const keyS: number[] = [];
+  raw.forEach((p, j) => {
+    if (p.f === 0) keyS[p.k] = cum[j] as number;
+  });
+  keyS[keys.length - 1] = length;
+  return { step, pos: xs.map((x, i) => [x, ys[i] as number, z[i] as number] as Vec3), v, u, length, keyS };
 }
 
 /** Pure: the table at distance `s` (clamped), linearly between samples. */
@@ -166,6 +175,8 @@ export interface FlightFrame {
   phase: Phase;
   /** metres along the path */
   s: number;
+  /** 0..1, how thick the cloud of a pass is here (cloudPass.ts) */
+  cloud: number;
 }
 
 /** Spec §3: the bank's cap, degrees. */
@@ -173,7 +184,7 @@ export const ROLL_CAP = 15;
 
 /** The flight's clock and state. `step` runs once per frame; `veil`: where the end's cloud starts and is whole,
  * metres before the path's end. */
-export function createFlight(table: Table, veil = { from: 62, full: 10 }) {
+export function createFlight(table: Table, veil = { from: 62, full: 10 }, profile?: Float32Array) {
   let phase: Phase = 'ready';
   let s = 0;
   let pace = 1;
@@ -262,6 +273,7 @@ export function createFlight(table: Table, veil = { from: 62, full: 10 }) {
         veil: veilNow,
         phase,
         s,
+        cloud: profile ? cloudAt(table, profile, s) : 0,
       };
     },
   };
