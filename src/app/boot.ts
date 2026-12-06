@@ -389,7 +389,8 @@ async function loadBase(
           () => undefined,
         ),
   ]);
-  const caveShot = SHOTS.beforedawn.cave;
+  // D78 (one flight, spec §2): the cave is removed: no set, no cut in the ground (its data stays until F6 deletes it)
+  const caveShot = undefined as typeof SHOTS.beforedawn.cave | undefined;
   const meta = app.manifest.base;
   const heights = new Uint16Array(heightsBuf);
   const patches = await patchesLoaded;
@@ -1390,7 +1391,11 @@ export async function boot(): Promise<App> {
   };
   const frame = (nowMs: number, dtS: number): WorldFrame => {
     if (!flight && app.heightAt) {
-      flight = createFlight(buildTable(flightKeys(), app.heightAt, (at) => uOfAt(track, at)));
+      // the white fade over the last 30 m (s46 owner ride: 62 m at the end's slow pace was 10 s of white; F5 designs the end)
+      flight = createFlight(
+        buildTable(flightKeys(), app.heightAt, (at) => uOfAt(track, at)),
+        { from: 30, full: 6 },
+      );
       flightUi.ready();
     }
     if (flight) {

@@ -34,36 +34,37 @@ export const FLIGHT_PATH: readonly Segment[] = [
   {
     name: 'beach',
     keys: [
-      // Golden's camera and heading: the first frame is its composition; then low up the inlet over the water
+      // Golden's camera and heading: the first frame is its composition; then low up the inlet along its east side
       { x: 9.5, y: -4, agl: 0.6, v: 4, at: 'golden>sunset@0.01' },
-      { x: 6, y: 12, agl: 1.2, v: 10, at: 'golden>sunset@0.08' },
-      { x: -4, y: 50, agl: 1.8, v: 14, at: 'golden>sunset@0.25' },
-      { x: 2, y: 90, agl: 2.2, v: 15, at: 'golden>sunset@0.45' },
+      { x: 10, y: 14, agl: 1.2, v: 10, at: 'golden>sunset@0.08' },
+      { x: 9, y: 34, agl: 2, v: 13, at: 'golden>sunset@0.2' },
+      { x: 12, y: 48, agl: 3, minZ: 9, v: 13, at: 'golden>sunset@0.27' },
     ],
   },
   {
     name: 'meadow',
     keys: [
-      // up onto the meadow at the inlet's head, east across the flowers (≥2 m: spec §7), past Sunset's camera, then a
-      // wide left arc so the sun swings from behind to ahead
-      { x: 14, y: 108, agl: 3, v: 15, at: 'golden>sunset@0.6' },
-      { x: 45, y: 106, agl: 2.4, v: 15, at: 'golden>sunset@0.78' },
-      { x: 72, y: 100, agl: 2.4, v: 14, at: 'golden>sunset@0.92' },
-      { x: 86, y: 96, agl: 2.2, v: 13, at: 'sunset>dusk@0.01' },
-      { x: 100, y: 108, agl: 2.4, v: 13, at: 'sunset>dusk@0.015' },
-      { x: 92, y: 128, agl: 2.6, v: 14, at: 'sunset>dusk@0.02' },
-      { x: 72, y: 154, agl: 3, v: 15, at: 'sunset>dusk@0.04' },
+      // up over the cliff's edge onto the meadow, across it with the sun behind, one sweeping left turn east of Sunset's
+      // camera, then through its own view (heading −48°, into the sun) and on as the test flight did (owner, s46)
+      { x: 20, y: 57, agl: 3, minZ: 19.5, v: 12, at: 'golden>sunset@0.33' },
+      { x: 34, y: 62, agl: 3, v: 13, at: 'golden>sunset@0.4' },
+      { x: 60, y: 66, agl: 3, v: 14, at: 'golden>sunset@0.52' },
+      { x: 88, y: 72, agl: 2.6, v: 13, at: 'golden>sunset@0.7' },
+      { x: 102, y: 85, agl: 2.4, v: 12, at: 'golden>sunset@0.88' },
+      { x: 86, y: 96, agl: 1.4, v: 11, at: 'sunset>dusk@0.01' },
+      { x: 77, y: 105, agl: 2.2, v: 12, at: 'sunset>dusk@0.015' },
+      { x: 64, y: 118, agl: 3.2, v: 13, at: 'sunset>dusk@0.02' },
+      { x: 45, y: 132, agl: 3.4, v: 15, at: 'sunset>dusk@0.03' },
     ],
   },
   {
     name: 'headland',
     keys: [
       // along the headland's north edge at treetop height, its grove (x −47…−21, y 131…150) close on the left
-      { x: 45, y: 156, agl: 3.2, minZ: 17, v: 16, at: 'sunset>dusk@0.12' },
-      { x: 20, y: 155, agl: 3.2, minZ: 18, v: 18, at: 'sunset>dusk@0.35' },
-      { x: -5, y: 157, agl: 3.2, minZ: 18.5, v: 19, at: 'sunset>dusk@0.55' },
-      { x: -30, y: 158, agl: 3.2, minZ: 18.5, v: 20, at: 'sunset>dusk@0.72' },
-      { x: -46, y: 157.5, agl: 3.6, minZ: 18.5, v: 20, at: 'sunset>dusk@0.82' },
+      { x: 28, y: 151, agl: 3.2, minZ: 17.5, v: 16, at: 'sunset>dusk@0.12' },
+      { x: 5, y: 156, agl: 3.2, minZ: 18, v: 18, at: 'sunset>dusk@0.35' },
+      { x: -20, y: 157.5, agl: 3.2, minZ: 18.5, v: 19, at: 'sunset>dusk@0.6' },
+      { x: -42, y: 157.5, agl: 3.6, minZ: 18.5, v: 20, at: 'sunset>dusk@0.8' },
     ],
   },
   {
@@ -80,75 +81,87 @@ export const FLIGHT_PATH: readonly Segment[] = [
     name: 'pass1',
     crossing: true,
     keys: [
-      { x: -400, y: 440, agl: 3, minZ: 3, v: 60, at: 'dusk>bluehour@0.5' },
-      { x: -800, y: 840, agl: 3, minZ: 3, v: 60, at: 'dusk>bluehour@0.75' },
+      // up off the lantern line, then fast and straight towards the arch (F2 puts it in cloud)
+      { x: -180, y: 222, agl: 9, minZ: 9, v: 26, at: 'dusk>bluehour@0.34' },
+      { x: -210, y: 252, agl: 30, minZ: 30, v: 45, at: 'dusk>bluehour@0.4' },
+      { x: -500, y: 560, agl: 30, minZ: 30, v: 100, at: 'dusk>bluehour@0.6' },
+      { x: -880, y: 920, agl: 12, minZ: 12, v: 90, at: 'dusk>bluehour@0.8' },
     ],
   },
   {
     name: 'arch',
     keys: [
-      { x: -1048, y: 1065.7, agl: 4, minZ: 4, v: 26, at: 'dusk>bluehour@0.87' },
-      { x: -1112.7, y: 1142.3, agl: 5, minZ: 5, v: 22, at: 'dusk>bluehour@0.92' },
-      { x: -1177.4, y: 1218.9, agl: 6, minZ: 6, v: 20, at: 'dusk>bluehour@0.95' },
-      { x: -1241.7, y: 1295.5, agl: 8, minZ: 8, v: 22, at: 'bluehour>night@0.02' },
-      // out of the arch, climbing, a wide turn west and south (away from the stacks, east of the line)
-      { x: -1300, y: 1350, agl: 30, minZ: 30, v: 30, at: 'bluehour>night@0.05' },
-      { x: -1380, y: 1330, agl: 60, minZ: 60, v: 40, at: 'bluehour>night@0.08' },
-      { x: -1420, y: 1220, agl: 80, minZ: 80, v: 50, at: 'bluehour>night@0.12' },
+      { x: -1048, y: 1065.7, agl: 4, minZ: 4, v: 32, at: 'dusk>bluehour@0.87' },
+      { x: -1112.7, y: 1142.3, agl: 5, minZ: 5, v: 28, at: 'dusk>bluehour@0.92' },
+      { x: -1177.4, y: 1218.9, agl: 6, minZ: 6, v: 26, at: 'dusk>bluehour@0.95' },
+      { x: -1241.7, y: 1295.5, agl: 8, minZ: 8, v: 30, at: 'bluehour>night@0.02' },
+      // out of the arch: a quick climbing turn west and round to the south
+      { x: -1290, y: 1342, agl: 25, minZ: 25, v: 40, at: 'bluehour>night@0.04' },
+      { x: -1350, y: 1345, agl: 50, minZ: 50, v: 60, at: 'bluehour>night@0.06' },
+      { x: -1388, y: 1290, agl: 70, minZ: 70, v: 80, at: 'bluehour>night@0.08' },
     ],
   },
   {
     name: 'pass2',
     crossing: true,
     keys: [
-      { x: -1250, y: 750, agl: 3, minZ: 3, v: 60, at: 'bluehour>night@0.3' },
-      { x: -700, y: 120, agl: 3, minZ: 3, v: 60, at: 'bluehour>night@0.6' },
-      { x: -400, y: -220, agl: 6, minZ: 6, v: 40, at: 'bluehour>night@0.85' },
+      { x: -1360, y: 1180, agl: 70, minZ: 70, v: 100, at: 'bluehour>night@0.12' },
+      { x: -900, y: 450, agl: 60, minZ: 60, v: 110, at: 'bluehour>night@0.45' },
+      { x: -520, y: -190, agl: 50, minZ: 50, v: 90, at: 'bluehour>night@0.8' },
+      { x: -430, y: -335, agl: 30, minZ: 40, v: 40, at: 'bluehour>night@0.9' },
     ],
   },
   {
     name: 'lagoon',
     keys: [
-      // in from the north, over the falls' lip (the wall's top ~31 m) and down the falls into the crater (BOWL: centre
-      // (−320, −380), wall 44 m round); across the water past Night's camera (in a pocket at the south wall), then up
-      // and out over the south-east rim
-      { x: -322, y: -300, agl: 8, minZ: 45, v: 26, at: 'bluehour>night@0.92' },
-      { x: -321, y: -332, agl: 8, minZ: 52, v: 18, at: 'bluehour>night@0.95' },
-      { x: -320, y: -350, agl: 3, minZ: 22, v: 16, at: 'bluehour>night@0.97' },
-      { x: -319, y: -364, agl: 3, minZ: 5, v: 15, at: 'bluehour>night@0.99' },
-      { x: -318, y: -378, agl: 3, minZ: 3, v: 14, at: 'night>midnight@0.01' },
-      { x: -314, y: -404, agl: 3, minZ: 3, v: 14, at: 'night>midnight@0.03' },
-      { x: -300, y: -407, agl: 3, minZ: 14, v: 14, at: 'night>midnight@0.06' },
-      { x: -287, y: -413, agl: 10, minZ: 46, v: 13, at: 'night>midnight@0.09' },
-      { x: -266, y: -428, agl: 12, minZ: 56, v: 18, at: 'night>midnight@0.13' },
+      // in over the low gap in the bowl's west wall (14 m at azimuth 285; BOWL centre (−320, −380), walls 44 m round),
+      // down to the water, a turn left past Night's camera, then straight at the falls and up them, out over the lip
+      { x: -392, y: -357, agl: 6, minZ: 24, v: 24, at: 'bluehour>night@0.93' },
+      { x: -363, y: -369, agl: 4, minZ: 18, v: 20, at: 'bluehour>night@0.95' },
+      { x: -343, y: -385, agl: 3, minZ: 7, v: 16, at: 'bluehour>night@0.97' },
+      { x: -325, y: -403, agl: 3, minZ: 3, v: 13, at: 'bluehour>night@0.99' },
+      { x: -310, y: -404, agl: 3, minZ: 3, v: 12, at: 'night>midnight@0.01' },
+      { x: -302, y: -380, agl: 3, minZ: 3, v: 12, at: 'night>midnight@0.02' },
+      { x: -312, y: -360, agl: 3, minZ: 4, v: 12, at: 'night>midnight@0.03' },
+      { x: -319, y: -349, agl: 3, minZ: 22, v: 10, at: 'night>midnight@0.04' },
+      { x: -321, y: -332, agl: 3, minZ: 52, v: 10, at: 'night>midnight@0.05' },
+      { x: -321, y: -312, agl: 6, minZ: 58, v: 18, at: 'night>midnight@0.07' },
     ],
   },
   {
     name: 'pass3',
     crossing: true,
     keys: [
-      { x: 0, y: -640, agl: 3, minZ: 120, v: 60, at: 'night>midnight@0.45' },
-      { x: 420, y: -1000, agl: 3, minZ: 250, v: 50, at: 'night>midnight@0.82' },
+      // a climbing right turn off the lip, then high and fast to the ridge's low north end (F2: through the deck, out
+      // above it)
+      { x: -280, y: -300, agl: 30, minZ: 90, v: 40, at: 'night>midnight@0.1' },
+      { x: -200, y: -340, agl: 30, minZ: 150, v: 80, at: 'night>midnight@0.16' },
+      { x: 250, y: -640, agl: 40, minZ: 330, v: 110, at: 'night>midnight@0.6' },
+      { x: 530, y: -815, agl: 30, minZ: 310, v: 60, at: 'night>midnight@0.88' },
     ],
   },
   {
     name: 'ridge',
     keys: [
-      // the crossing has climbed above the deck: in over the ridge's steep west face, onto the crest, north along it past Midnight's camera (the drop and the deck on
-      // the left), down its north end
-      { x: 530, y: -1050, agl: 8, minZ: 300, v: 30, at: 'night>midnight@0.9' },
-      { x: 590, y: -1030, agl: 5, v: 18, at: 'night>midnight@0.96' },
-      { x: 600, y: -995, agl: 5, v: 16, at: 'midnight>beforedawn@0.01' },
-      { x: 605, y: -950, agl: 4, v: 16, at: 'midnight>beforedawn@0.04' },
-      { x: 603, y: -900, agl: 6, v: 18, at: 'midnight>beforedawn@0.08' },
-      { x: 588, y: -850, agl: 10, v: 22, at: 'midnight>beforedawn@0.12' },
+      // s46 owner ride: the crest's high south end is a bare block that fills the frame from any side. Down the low north
+      // end of the crest (the block far ahead against the sky), a right turn at the deck into Midnight's own view (west,
+      // the aurora), straight off the edge over the drop
+      { x: 588, y: -862, agl: 8, v: 26, at: 'night>midnight@0.94' },
+      { x: 601, y: -905, agl: 5, v: 18, at: 'night>midnight@0.98' },
+      { x: 602, y: -938, agl: 3, v: 14, at: 'midnight>beforedawn@0.02' },
+      { x: 594, y: -950, agl: 3, v: 13, at: 'midnight>beforedawn@0.04' },
+      { x: 575, y: -951, agl: 3, minZ: 288, v: 14, at: 'midnight>beforedawn@0.06' },
+      { x: 535, y: -947, agl: 3, minZ: 285, v: 22, at: 'midnight>beforedawn@0.1' },
     ],
   },
   {
     name: 'pass4',
     crossing: true,
     keys: [
-      { x: 300, y: -520, agl: 3, v: 60, at: 'midnight>beforedawn@0.5' },
+      // a long glide down towards the cove, bending right to the north-west (F2: down through the deck)
+      { x: 440, y: -900, agl: 30, minZ: 250, v: 60, at: 'midnight>beforedawn@0.2' },
+      { x: 150, y: -560, agl: 30, minZ: 140, v: 110, at: 'midnight>beforedawn@0.6' },
+      { x: -60, y: -260, agl: 10, minZ: 30, v: 80, at: 'beforedawn>firstlight@0.6' },
       { x: -100, y: -120, agl: 3, minZ: 3, v: 40, at: 'beforedawn>firstlight@0.8' },
     ],
   },
@@ -162,9 +175,14 @@ export const FLIGHT_PATH: readonly Segment[] = [
   {
     name: 'rise',
     keys: [
-      { x: -20, y: -20, agl: 2, v: 10, at: 'firstlight>sunrise@0.5' },
-      { x: 30, y: -40, agl: 2, v: 8, at: 'firstlight>sunrise@0.95' },
-      { x: 10, y: 0, agl: 30, minZ: 60, v: 8, at: 'firstlight>sunrise@1' },
+      // s46 owner ride: climbing the cliff to Sunrise's camera filled the frame with rock. Instead the end mirrors the start:
+      // from First light's view up the inlet low over the water, then a long climb out over the headland into the sunrise
+      // (the sun low on the right)
+      { x: -52, y: 20, agl: 1.6, minZ: 1.6, v: 12, at: 'firstlight>sunrise@0.35' },
+      { x: -44, y: 62, agl: 4, minZ: 4, v: 12, at: 'firstlight>sunrise@0.6' },
+      { x: -36, y: 104, agl: 14, minZ: 14, v: 12, at: 'firstlight>sunrise@0.8' },
+      { x: -28, y: 146, agl: 30, minZ: 45, v: 12, at: 'firstlight>sunrise@0.92' },
+      { x: -20, y: 190, agl: 40, minZ: 70, v: 12, at: 'firstlight>sunrise@1' },
     ],
   },
 ];

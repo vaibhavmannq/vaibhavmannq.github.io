@@ -47,20 +47,24 @@ describe('the whole route', () => {
       () => 0,
     );
     const passes = (x: number, y: number) => table.pos.some((p) => Math.hypot(p[0] - x, p[1] - y) < 6);
-    for (const id of ['sunset', 'midnight', 'firstlight', 'sunrise'] as const)
+    // Sunrise is an hour of light along the end, not a camera spot: its camera stands on a cliff edge reached only up a
+    // rock face (s46 owner ride)
+    for (const id of ['sunset', 'midnight', 'firstlight'] as const)
       expect(passes(SHOTS[id].cam[0], SHOTS[id].cam[1]), id).toBe(true);
     // Night's camera stands in a pocket against the crater's south wall: within 15 m (F1 ruling)
     expect(table.pos.some((p) => Math.hypot(p[0] - SHOTS.night.cam[0], p[1] - SHOTS.night.cam[1]) < 15)).toBe(true);
     expect(passes(-1177.4, 1218.9), "the arch's opening").toBe(true);
   });
-  it('takes 140–240 s at nominal speed', () => {
-    let t = 0;
-    keys.forEach((k, i) => {
-      const n = keys[i + 1];
-      if (n) t += Math.hypot(n.x - k.x, n.y - k.y) / ((k.v + n.v) / 2);
-    });
+  it('takes about 2 min 40 s at full speed (spec §2), timed along the spline as the engine flies it', () => {
+    // s46 owner: the first full route rode 215 s and felt long; the spec's 2:40 is the target
+    const table = buildTable(
+      keys,
+      () => 0,
+      (at) => uOfAt(track, at),
+    );
+    const t = table.v.reduce((sum, v) => sum + table.step / Math.max(1, v), 0);
     expect(t).toBeGreaterThan(140);
-    expect(t).toBeLessThan(240);
+    expect(t).toBeLessThan(180);
   });
   it('clears the ground and every mesh', () => {
     const heightAt = loadWorldHeights();

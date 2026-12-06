@@ -49,6 +49,9 @@ it('flight map', () => {
     return sum + (len > 0 ? len / (v / len) : 0);
   }, 0);
   console.log(`path ${table.length.toFixed(0)} m, nominal ${dur.toFixed(0)} s (joints not counted)`);
+  console.log(
+    `flown ${table.v.reduce((sum, v) => sum + table.step / Math.max(1, v), 0).toFixed(0)} s along the spline`,
+  );
   for (const [name, hs] of bySeg) {
     const worst = hs.reduce((a, b) => (a.distance < b.distance ? a : b));
     console.log(
