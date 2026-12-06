@@ -1,6 +1,6 @@
 # Coast, four scenes: the vision (one page)
 
-**Status:** approved by the owner (s46, D80): the four scenes and skills, the rests, Back; captions softer; clouds improved. Replaces the one-flight spec's goal, route and timing
+**Status:** approved by the owner (s46, D80): the four scenes and skills, the rests, Back, direct skill captions; clouds improved. Replaces the one-flight spec's goal, route and timing
 (`2026-12-06-coast-one-flight-design.md`); its engine, cloud passes, clearance check and comfort rules carry over.
 
 ## The goal
@@ -14,7 +14,7 @@ no ability to stop it's forceful; each scene should have a meaning; roam without
 
 | # | Scene | Hour | What it shows (its caption says this) | The one camera move into it | Where it rests |
 |---|---|---|---|---|---|
-| 1 | **The cove** | Golden → Sunset | Light on water: the sky mirrored in the sea, sun glitter, grass in the wind | Opens at rest on Golden's view; the first move goes low up the inlet, over the cliff edge, across the flower meadow into the sun | Sunset's view: flowers, the tree, the sun on the sea |
+| 1 | **The cove** | Golden → Sunset | Real-time light on water: the sky mirrored in the sea, sun glitter, grass in the wind | Opens at rest on Golden's view; the first move goes low up the inlet, over the cliff edge, across the flower meadow into the sun | Sunset's view: flowers, the tree, the sun on the sea |
 | 2 | **The arch** | Blue hour | Composition and scale: a sea stack arch in silhouette, a mirror-flat sea, the glow of the set sun | Off the headland, down onto the lantern line, into cloud; out over the flats, the arch growing ahead | Framed by the arch, its glow and reflection (the camera stops before the opening) |
 | 3 | **The falls** | Night | Effects: a two-tier waterfall, aurora, floating lanterns, moonlight in a crater | Through the arch into cloud; out above the crater, down through the gap in its west wall, round the water | Night's view: the falls ahead, the aurora overhead |
 | 4 | **The inlet** | First light → Sunrise | The time-of-day system closing the loop: the same cove, now at dawn | Up the falls into cloud; out low over the inlet at first light, along the water | The headland mirrored in still water at sunrise; then the end card |
@@ -28,11 +28,10 @@ inside the third cloud pass. **Three cloud passes**, about 6–8 s each, join th
   **Back** (←) returns to the previous scene's rest. Nothing moves until they ask.
 - **Pause** stops any move at once (button, P, Esc). A move takes 10–15 s; holding slows it.
 - **At rest** the viewer can look around a little (drag, or tilt the phone) and the world keeps living.
-- **One line** per scene fades in at rest: its name and a soft line about the moment, not a skill label (owner, D80).
-  Drafts: "The cove · the sun going down on the water", "The arch · the last light behind the stone", "The falls ·
-  night, and the sky alight", "The inlet · morning comes back to the cove". The skills are named once, on the end card
-  ("Light on water · composition · live effects · the hours turning, all drawn live in your browser").
-- **End card:** Coast · the four skills in one line · Fly again · Share · "Made by Vaibhav Mann" (to the portfolio).
+- **One line** per scene fades in at rest: its name and the skill it shows, said directly (owner, D80). Drafts:
+  "The cove · light on water, drawn live in your browser", "The arch · one shape, placed against the last light",
+  "The falls · water, aurora and lanterns, all running live", "The inlet · one world, lit through a whole night".
+- **End card:** Coast · one line · Fly again · Share · "Made by Vaibhav Mann" (to the portfolio).
 - **Reduced motion:** the moves become cross-fades between the four rests.
 - **Length:** about 60–70 s of motion if they press on at once; as long as they like if they linger.
 

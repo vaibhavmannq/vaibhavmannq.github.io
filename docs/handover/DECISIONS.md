@@ -596,5 +596,5 @@ Task 3 (fog, cards: kept); Task 4 (acts) stays off; D78's route and 2:40 are rep
 **D80 · 2026-12-06 · (owner) The four-scenes vision approved, with two changes.** On the vision page's four questions:
 the four scenes and their skills: **yes**; the rests: **yes, and "cloud need improvement too"** (the sky's clouds at each
 rest join sessions 3–4, the passes' look stays in session 4); Back: **yes**; captions as direct skill labels ("Real-time
-light on water"): **no**, so each rest's line is a soft line about the moment, and the four skills are named once on the
-end card (Claude's call, drafts in the vision page). Session 1 of the five (s47) starts from the vision page.
+light on water"): first **no**, then, the same day, **"okay i want Direct skill captions"**: each rest's line names its
+scene and the skill it shows (drafts in the vision page). Session 1 of the five (s47) starts from the vision page.
