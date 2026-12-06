@@ -4,13 +4,12 @@ Read this file first, then `docs/handover/DECISIONS.md`, then the newest file in
 That is the whole ritual: three files, ten minutes, and you know exactly what to do. Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-12-05, session s45 (see `docs/handover/sessions/2026-12-05-s45-batch4.md` and its "Next (exact)").
-**The plan is D75: `docs/superpowers/plans/2026-12-02-looks-then-speed.md`.** Looks L1–L13 closed by the owner.
-Phase 2: S1 and S2 done as far as this session took them (no freezes, slowest stop 28 -> 39 fps here; the < 5 s first
-view and 60 fps at Sunset/Sunrise not met, D76); **S4 shipped**: the world is live and indexable at
-https://vaibhavmannq.github.io/coast/ (from `world` 2333bca). Moonlit links it as the lead project (live, `main`
-eeb569c; three projects bring back the sideways row). Waiting on the owner: keep/drop the meadow's cast shadow. **Next: S3, the phone over USB**,
-then the world is done (D72's rule after). The world is not the portfolio (D74). Older plans are records, not to-do lists.
+Last updated: 2026-12-06, session s46 (see `docs/handover/sessions/2026-12-06-s46-one-flight-f1.md` and its "Next (exact)").
+**The plan is D78: Coast becomes one continuous flight**, spec `docs/superpowers/specs/2026-12-06-coast-one-flight-design.md`,
+phases F1–F6. **F1 done on `world`** (d3741ae, not pushed): the flight engine, the whole route clear of every mesh, the
+flight is the page. Next: the owner rides it, the phone ride, then F2 (cloud passes). Do not deploy Coast before F5
+(no calm mode, no no-GPU fallback yet). The live world (https://vaibhavmannq.github.io/coast/) is still s45's journey.
+The world is not the portfolio (D74). Older plans are records, not to-do lists.
 **After the three files of the ritual, also read
 `docs/superpowers/specs/2026-11-11-world-design-amendment-1.md` and `docs/handover/research/README.md`.**
 The owner switches accounts and models between sessions: always start fresh from these files, never resume.
