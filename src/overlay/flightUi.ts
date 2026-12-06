@@ -2,7 +2,7 @@
  * The test flight's screen (`?flight=1`, review after s45): one word to start (Fly), the cloud closing in at the end,
  * then "Fly again". Nothing else while flying: html.is-flight hides the rail, the labels, Next and the spots.
  */
-import type { Phase } from '../journey/testFlight';
+import type { Phase } from '../journey/flight';
 
 export interface FlightUi {
   ready(): void;

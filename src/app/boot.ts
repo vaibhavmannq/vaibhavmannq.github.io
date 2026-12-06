@@ -5,6 +5,7 @@ import type { Manifest } from '../assets/manifest';
 import { blankSky, createSkyStore, skyAmbients } from '../assets/skies';
 import { projects } from '../content/projects';
 import { fovFor, type Pose, poseAt, shortestYaw } from '../journey/camera';
+import { buildTable, createFlight, type FlightFrame } from '../journey/flight';
 import flightPaths from '../journey/flightPaths.json';
 // s43b: the rides before IV → V, V → VI and VI → VII flew low (`?fp=old`, the owner's A/B)
 import flightPathsS43 from '../journey/flightPaths-s43.json';
@@ -17,7 +18,7 @@ import { canSwap } from '../journey/passages';
 import { SHOTS } from '../journey/shots';
 import { SPOT_WALK_MS, SPOTS, type SpotPath, sampleSpot, spotsAt, spotsOpen } from '../journey/spots';
 import { STOPS, stopIndex } from '../journey/stops';
-import { buildTable, createTestFlight, FLIGHTS, type FlightFrame } from '../journey/testFlight';
+import { FLIGHTS } from '../journey/testFlight';
 import { loadThread, saveThread } from '../journey/thread';
 import { buildTrack, type FrameState, frameAt, nearestStop, stopCentre, type Track } from '../journey/timeline';
 import { STOP_IDS, type StopId, toThree, type Vec3 } from '../journey/types';
@@ -1339,7 +1340,7 @@ export async function boot(): Promise<App> {
   const heldWalk = new URLSearchParams(location.search).get('walk');
   // The test flight (`?flight=1`, review after s45): one carried shot, built once the ground has loaded; the pointer
   // (or a tilted phone, or a finger held down) steers it, holding a button, a finger or Space slows it (testFlight.ts)
-  let flight: ReturnType<typeof createTestFlight> | null = null;
+  let flight: ReturnType<typeof createFlight> | null = null;
   let flightFrame: FlightFrame | null = null;
   let holding = false;
   let finger: [number, number] | null = null;
@@ -1396,7 +1397,7 @@ export async function boot(): Promise<App> {
   };
   const frame = (nowMs: number, dtS: number): WorldFrame => {
     if (flightOn && !flight && app.heightAt) {
-      flight = createTestFlight(buildTable(testFlight?.keys ?? [], app.heightAt, flightU));
+      flight = createFlight(buildTable(testFlight?.keys ?? [], app.heightAt, flightU));
       flightUi?.ready();
     }
     if (flight) {
