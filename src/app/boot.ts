@@ -57,7 +57,7 @@ import { type CardMeta, cardAtlasTexture, cloudMapTexture, createCloudCards, fil
 import { createCloudSea, DECK_OUTER, deckOld } from '../world/cloudSea';
 import { coronaCurves, coronaShot } from '../world/corona';
 import { COVE_SEEN_FROM } from '../world/cove';
-import { cragPrisms, createCrags, edgeScrub } from '../world/crags';
+import { cragPrisms, createCrags, edgeScrub, plateauOutcrops } from '../world/crags';
 import { createDressing, decodeDressing } from '../world/dressing';
 import { createFarStacks, farStacksOn } from '../world/farStacks';
 import {
@@ -527,6 +527,8 @@ async function loadBase(
     const prisms = cragPrisms(drawn, [site], 7 + i);
     if (prisms.length) parts.push([`crags-${site.id}`, createCrags(rock, prisms, site.id, STOP_IDS)]);
   }
+  // s50: basalt outcrops on move 3's plateau round the crater (shown at Night and its moves)
+  parts.push(['outcrops-night', createCrags(rock, plateauOutcrops(drawn), 'night', STOP_IDS)]);
   await yieldTask(); // the lantern room may draw between build steps (R216)
   // The life layer (plan M3 Task 6): gulls, bats, the flock, petals and dew in one sprite draw; First light's fish ring.
   parts.push(['life', createLife(light, surfaceWith(), reducedMotion)]);

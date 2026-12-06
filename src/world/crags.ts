@@ -167,6 +167,73 @@ export function edgeScrub(h: HeightAt, site: CragSite, seed = 11): Float32Array 
   return Float32Array.from(out);
 }
 
+/**
+ * s50 (carry from s47/s48: move 3's "dark plain hills"; the full-size shots showed ~60 % of its frames a smooth,
+ * featureless plain): basalt outcrops on the plateau round the crater, along the last ~700 m of move 3's crossing, the
+ * kind the bowl's own columns break out of (owner `cliffs-and-columns` 2: a column outcrop in a field, grass to its
+ * foot). Clusters of stumps of uneven height, the tallest in the middle, 22–150 m either side of the line the flight
+ * takes (it passes 55–60 m up), none within 30 m of the bowl's rim (its own columns), none in the sea. Pure and seeded.
+ */
+export const OUTCROPS = {
+  /** the crossing's line over the plateau (flightPath.ts pass2/lagoon keys), coast axes */
+  from: { x: -800, y: 300 },
+  to: { x: -430, y: -320 },
+  clusters: 48,
+  side: [22, 150] as const,
+  /** clear of the bowl's rim: its radius plus this */
+  rimClear: 75,
+} as const;
+
+export function plateauOutcrops(h: HeightAt, seed = 31): Prism[] {
+  const r = mulberry32(seed);
+  const out: Prism[] = [];
+  const { from, to } = OUTCROPS;
+  const lx = to.x - from.x;
+  const ly = to.y - from.y;
+  const len = Math.hypot(lx, ly);
+  const [ux, uy] = [lx / len, ly / len];
+  for (let c = 0; c < OUTCROPS.clusters; c++) {
+    const along = (c + r()) / OUTCROPS.clusters;
+    const side = (r() < 0.5 ? -1 : 1) * (OUTCROPS.side[0] + (OUTCROPS.side[1] - OUTCROPS.side[0]) * r());
+    const cx = from.x + lx * along - uy * side;
+    const cy = from.y + ly * along + ux * side;
+    if (Math.hypot(cx - -320, cy - -380) < 44 + OUTCROPS.rimClear) continue;
+    if (h(cx, cy) < 2) continue;
+    const n = 4 + Math.floor(r() * 11);
+    const spread = 4 + n * 0.9;
+    const tall = 5 + r() * 9;
+    // the cluster leans as one (the columns cooled together), 2-9°
+    const lean = rad(2 + 7 * r());
+    const dir = r() * Math.PI * 2;
+    for (let k = 0; k < n; k++) {
+      const a = r() * Math.PI * 2;
+      const d = spread * Math.sqrt(r());
+      const x = cx + Math.cos(a) * d;
+      const y = cy + Math.sin(a) * d;
+      const z = h(x, y);
+      if (z < 1) continue;
+      const s = slopeAt(h, x, y);
+      const radius = 1.4 + r() * 1.4;
+      // tallest in the middle, broken uneven tops
+      const visible = Math.max(0.6, tall * (1 - (d / spread) * 0.7) * (0.55 + 0.45 * r()));
+      const length = visible / (1 - CRAG.bury);
+      out.push({
+        x,
+        y,
+        z: z - length * CRAG.bury - s.slope * radius,
+        dx: Math.cos(dir) * Math.sin(lean),
+        dy: Math.sin(dir) * Math.sin(lean),
+        dz: Math.cos(lean),
+        length: length + s.slope * radius,
+        radius,
+        spin: r() * Math.PI,
+        kind: 0,
+      });
+    }
+  }
+  return out;
+}
+
 /** Vertices per standing column in bowlGeometry: six sides of four, and the top. */
 const VERTS = 30;
 
