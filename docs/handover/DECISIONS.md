@@ -555,3 +555,27 @@ on Claude's recommendation, "i agree", they load only on discrete NVIDIA/AMD gra
 holds the one strong-GPU rule; `?w1sk=,,n` forces). Measuring: "nobody would open site with nothing else open
 realistically": speed runs need not close other apps; old and new still run back to back. Order: "push it now, phone
 test after S4": the world shipped to /coast/ (noindex removed) before S3; moonlit's link waits for the owner's yes.
+
+**D77 · 2026-12-06 · (owner, review after s45) Coast's purpose, and one carried flight instead of nine stops.** After a
+cold first-visit review ("what's the purpose of this site, i see none"): **Coast is "a thing to share first, then proof of
+skill"**; no Instagram reel is made: the owner's FPV reels (alex_uspk) are references for how Coast itself should move.
+The owner asked to drop the nine-places mindset and design from what it does to a person; his answers to the three
+open questions: **"1. cloud passes 2. yes remove the cave 3. try a moving sea"**, and the motion is one continuous flight
+with no stops. Before any full spec, a **test flight** was built behind `?flight=1` (src/journey/testFlight.ts,
+src/overlay/flightUi.ts): Sunset's meadow → along the headland's north edge at treetop height → dive onto Dusk's lantern
+ribbon a few metres over the water, arch ahead → climb into a white veil; time-driven (Fly), steer with the pointer or
+tilt, hold to slow, bank into turns. `?sea=waves` adds a wind sea of short waves on the swell. **Owner, after riding it:
+"it was what i wanted/expected not the final product but the idea is amazing."** The idea is approved; the live site is
+unchanged until the full spec is written and approved (Claude's open caution: the test covers the densest 400 m; >90 %
+of today's travel is 1.2–2.3 km rides over open water, so a second short test over one long stretch comes before the
+rebuild is committed).
+
+**D78 · 2026-12-06 · (owner) The one-flight spec approved.** After the open-water test (`?flight=sea`: "ripples and
+reflection were good but the journey itself felt long"), Claude wrote
+`docs/superpowers/specs/2026-12-06-coast-one-flight-design.md`: one carried flight of ~2 min 40 s from Golden to Sunrise;
+never more than ~5 s without something passing near the camera; the long crossings made inside four **cloud passes**
+(which also hide streaming and the biggest light changes) instead of moving the places closer (the fallback if a pass
+feels like a trick); the cave removed; the wind sea default; one name, Coast, share tags, end card linking to moonlit;
+pause and a calm reduced-motion mode; clearance and dead-stretch checks; phases F1–F6, 9–10 sessions, the owner riding
+each phase on laptop and phone. Claude's calls in its §11 (2:40 long, the hour name fading in, no scroll, Fly pressed,
+the old journey deleted on approval, no mid-flight links): **owner: "all good, approved. go ahead".**

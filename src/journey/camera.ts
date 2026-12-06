@@ -13,6 +13,8 @@ export interface Pose {
   pitch: number;
   /** Vertical field of view, degrees. */
   fov: number;
+  /** Roll about the view axis, degrees, positive counter-clockwise (the test flight's bank; `?flight=1`). */
+  roll?: number;
 }
 
 const deg = (r: number) => (r * 180) / Math.PI;

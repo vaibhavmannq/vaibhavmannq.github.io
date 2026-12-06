@@ -85,7 +85,10 @@ export interface FieldLantern {
  */
 export function lanternField(
   seed = 61,
-  o: Partial<Pick<typeof DUSK_LANTERNS, 'n' | 'bunch' | 'w0' | 'w1'>> & { start?: readonly [number, number]; end?: readonly [number, number] } = {},
+  o: Partial<Pick<typeof DUSK_LANTERNS, 'n' | 'bunch' | 'w0' | 'w1'>> & {
+    start?: readonly [number, number];
+    end?: readonly [number, number];
+  } = {},
 ): FieldLantern[] {
   const { path, n, bunch, w0, w1 } = { ...DUSK_LANTERNS, ...o };
   const [[x0, y0], [x1, y1]] = [o.start ?? path[0], o.end ?? path[1]];
@@ -203,6 +206,9 @@ export interface DuskLanterns extends WorldPart {
  * (reference book §7). A second instanced draw lays each one's streak on the water. The visitor's lantern (the
  * thread) is a little warmer and brighter than the rest.
  */
+/** The test flight (`?flight=1`) arrives at the ribbon from the side: every lantern is already lit. */
+const LIT_AT_ONCE = typeof location !== 'undefined' && new URLSearchParams(location.search).has('flight');
+
 export function createDuskLanterns(reducedMotion = false): DuskLanterns {
   // reduced motion (M3 final review): the lanterns hold still and their streaks stop shimmering; they still light up
   const t = reducedMotion ? float(0) : time;
@@ -362,7 +368,10 @@ export function createDuskLanterns(reducedMotion = false): DuskLanterns {
   const lhq = q('lh');
   const HALO = { r: pick(lhq, 0, 0.9), gain: pick(lhq, 1, 0.22) };
   const hg = new InstancedBufferGeometry();
-  hg.setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+  hg.setAttribute(
+    'position',
+    new Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0], 3),
+  );
   hg.setAttribute('inst0', g.getAttribute('inst0'));
   hg.setAttribute('inst1', g.getAttribute('inst1'));
   hg.instanceCount = HALO.gain > 0 ? n : 0;
@@ -413,7 +422,7 @@ export function createDuskLanterns(reducedMotion = false): DuskLanterns {
       const dusk = STOP_IDS.indexOf('dusk');
       const arriving = st.kind === 'stop' || (st.b === dusk && st.t > 0.85) || st.a === dusk;
       if (arriving && started === null) started = f.timeS;
-      since.value = started === null ? 0 : f.timeS - started;
+      since.value = LIT_AT_ONCE ? 999 : started === null ? 0 : f.timeS - started;
       const w = f.hour.world;
       const az = (w.windAz * Math.PI) / 180;
       windTo.set(-Math.sin(az), 0, Math.cos(az));

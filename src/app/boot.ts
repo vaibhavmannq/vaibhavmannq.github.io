@@ -17,11 +17,13 @@ import { canSwap } from '../journey/passages';
 import { SHOTS } from '../journey/shots';
 import { SPOT_WALK_MS, SPOTS, type SpotPath, sampleSpot, spotsAt, spotsOpen } from '../journey/spots';
 import { STOPS, stopIndex } from '../journey/stops';
+import { buildTable, createTestFlight, FLIGHTS, type FlightFrame } from '../journey/testFlight';
 import { loadThread, saveThread } from '../journey/thread';
-import { buildTrack, type FrameState, frameAt, nearestStop, type Track } from '../journey/timeline';
+import { buildTrack, type FrameState, frameAt, nearestStop, stopCentre, type Track } from '../journey/timeline';
 import { STOP_IDS, type StopId, toThree, type Vec3 } from '../journey/types';
 import { createWalk } from '../journey/walk';
 import { installLoadingScreen, LD_STALL_MS, type LoadingScreen, loadingOn, mayLeave, settled } from '../loading/screen';
+import { mountFlightUi } from '../overlay/flightUi';
 import { installHud } from '../overlay/hud';
 import { createJumps, snapStops, targetFromLocation } from '../overlay/links';
 import { installNightCursor } from '../overlay/nightCursor';
@@ -189,6 +191,8 @@ export interface App {
   stageB: Promise<void>;
   /** Per stop, the distance to the nearest thing in view (pointer parallax); 10 m until the ground has loaded. */
   nearM: number[];
+  /** The ground as placements read it, once the base has loaded (the test flight follows it; `?flight=1`). */
+  heightAt?: (x: number, y: number) => number;
 }
 
 const html = document.documentElement;
@@ -251,6 +255,7 @@ function aimCamera(camera: PerspectiveCamera, pose: Pose): void {
     Math.sin(rad(pose.pitch)),
   ];
   camera.lookAt(_look.copy(camera.position).add(new Vector3(...toThree(coast))));
+  if (pose.roll) camera.rotateZ(rad(pose.roll));
   if (Math.abs(camera.fov - pose.fov) > 1e-4) {
     camera.fov = pose.fov;
     camera.updateProjectionMatrix();
@@ -389,6 +394,7 @@ async function loadBase(
   const patches = await patchesLoaded;
   // every placement reads the ground with the patches laid over it, sampled as the base is
   const heightAt = withPatch(createHeightSampler(heights, meta.heights), patches, createHeightSampler);
+  app.heightAt = heightAt;
   const surfaceWith = () => withPatch(createSurfaceSampler(heights, meta.heights), patches, createSurfaceSampler);
   app.nearM = STOPS.map((s) =>
     nearDistance(s.cam, s.landscape.yaw, s.landscape.pitch, fovFor(s.landscape.lens, 16 / 9), heightAt),
@@ -815,6 +821,11 @@ async function loadBase(
 
 /** Starts the site: the name is already on screen (index.html); the world fades in under it when ready. */
 export async function boot(): Promise<App> {
+  // the test flight (`?flight=1`, review after s45) starts in Sunset's meadow: open there so its parts load first
+  const testFlight = FLIGHTS[new URLSearchParams(location.search).get('flight') ?? ''];
+  const flightOn = testFlight !== undefined;
+  if (testFlight && !location.hash)
+    history.replaceState(null, '', `${location.pathname}${location.search}#${testFlight.opens}`);
   const caps = detectCapabilities();
   const params = readParams(location.search);
   // `?blacks=today|half|zero|deep` (Phase 2 Task 14): how far the grade lifts the darkest pixels; deep by default
@@ -1326,7 +1337,74 @@ export async function boot(): Promise<App> {
   const stopWalk = createWalk(dawnIndex);
   const lurePointer: [number, number] = [0, 0];
   const heldWalk = new URLSearchParams(location.search).get('walk');
+  // The test flight (`?flight=1`, review after s45): one carried shot, built once the ground has loaded; the pointer
+  // (or a tilted phone, or a finger held down) steers it, holding a button, a finger or Space slows it (testFlight.ts)
+  let flight: ReturnType<typeof createTestFlight> | null = null;
+  let flightFrame: FlightFrame | null = null;
+  let holding = false;
+  let finger: [number, number] | null = null;
+  let tilt: number | null = null;
+  const flightUi = flightOn ? mountFlightUi() : null;
+  const flightU = (at: string): number => {
+    const [ids = '', t] = at.split('@');
+    if (t === undefined) return stopCentre(track, stopIndex(ids));
+    const [from = '', to = ''] = ids.split('>');
+    const seg = track.segments.find((s) => s.kind === 'flight' && s.from === stopIndex(from) && s.to === stopIndex(to));
+    return seg ? seg.start + Number(t) * (seg.end - seg.start) : 0;
+  };
+  if (flightOn) {
+    html.classList.add('is-flight');
+    scroll.setLocked(true);
+    const isButton = (e: Event) => e.target instanceof Element && e.target.closest('button') !== null;
+    window.addEventListener('pointerdown', (e) => {
+      if (isButton(e) || flight?.phase !== 'flying') return;
+      holding = true;
+      if (e.pointerType === 'touch') finger = [(e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2];
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (finger && e.pointerType === 'touch')
+        finger = [(e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2];
+    });
+    for (const type of ['pointerup', 'pointercancel'] as const)
+      window.addEventListener(type, () => {
+        holding = false;
+        finger = null;
+      });
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        holding = flight?.phase === 'flying';
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'Space') holding = false;
+    });
+    window.addEventListener('deviceorientation', (e) => {
+      if (e.gamma !== null) tilt = Math.max(-1, Math.min(1, e.gamma / 30));
+    });
+    flightUi?.onGo(() => {
+      const soundButton = document.getElementById('sound');
+      if (soundButton?.getAttribute('aria-pressed') !== 'true') soundButton?.click();
+      if (flight?.phase === 'ready') flight.start();
+      else flight?.restart();
+    });
+  }
+  const flightSteer = (): [number, number] => {
+    if (finger) return [finger[0], finger[1] * 0.6];
+    if (tilt !== null) return [tilt, 0];
+    return pointerSeen ? [pointer[0], pointer[1] * 0.6] : [0, 0];
+  };
   const frame = (nowMs: number, dtS: number): WorldFrame => {
+    if (flightOn && !flight && app.heightAt) {
+      flight = createTestFlight(buildTable(testFlight?.keys ?? [], app.heightAt, flightU));
+      flightUi?.ready();
+    }
+    if (flight) {
+      flightFrame = flight.step(dtS, flightSteer(), holding, camera.aspect, (nowMs - startedAt) / 1000);
+      app.override = flightFrame.u;
+      (window as unknown as { __flight?: FlightFrame }).__flight = flightFrame;
+      flightUi?.show(flightFrame.phase, flightFrame.veil);
+    }
     const u = app.override ?? cameraU(nowMs);
     const state = frameAt(track, u, caps.reducedMotion);
     const timeS = (nowMs - startedAt) / 1000;
@@ -1382,6 +1460,13 @@ export async function boot(): Promise<App> {
         pose.position[1] + slide[1],
         pose.position[2] + Math.sin(yaw) * slide[0],
       ];
+    }
+    if (flightFrame) {
+      pose.position = flightFrame.pose.position;
+      pose.yaw = flightFrame.pose.yaw;
+      pose.pitch = flightFrame.pose.pitch;
+      pose.fov = flightFrame.pose.fov;
+      pose.roll = flightFrame.pose.roll ?? 0;
     }
     aimCamera(camera, pose);
     // a cut (a jump, a snap, a new drawing size) throws away the temporal history (Task 8, Review Focus 1, 2)

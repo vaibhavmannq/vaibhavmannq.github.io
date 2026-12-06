@@ -122,10 +122,30 @@ const LAGOON_R = 90;
 const SWELL_MIRROR = 0.34;
 /** Where the swell travels, three.js x and z: from 340° (north-north-west) toward the coast. */
 const SWELL_FROM_DEG = 340;
-export type SeaMode = 'original' | 'swell';
-/** The swell by default since the owner chose it on his phone (s31, D57); `?sea=original` is the water before. */
-export const seaMode = (search: string): SeaMode =>
-  new URLSearchParams(search).get('sea') === 'original' ? 'original' : 'swell';
+export type SeaMode = 'original' | 'swell' | 'waves';
+/** The swell by default since the owner chose it on his phone (s31, D57); `?sea=original` is the water before;
+ * `?sea=waves` (review after s45, for the test flight's low skim) adds a wind sea on top of the swell. */
+export const seaMode = (search: string): SeaMode => {
+  const q = new URLSearchParams(search).get('sea');
+  return q === 'original' ? 'original' : q === 'waves' ? 'waves' : 'swell';
+};
+
+/**
+ * `?sea=waves`: a wind sea of short waves, normals only (no level change: R164), so the mirror breaks into moving facets
+ * when the camera skims a few metres over it. [turn from the swell's heading, degrees; wavelength, m; slope a·k]; their
+ * slopes sum to an rms near 0.1, Cox and Munk's open-sea figure for a light breeze (reference book §3). Scaled by the
+ * hour's chop (Beaufort), faded where a wave is under a pixel and over the shallows.
+ */
+const WIND_SEA: readonly [number, number, number][] = [
+  [-30, 11, 0.045],
+  [15, 7.3, 0.042],
+  [-8, 4.6, 0.04],
+  [35, 3.1, 0.036],
+  [-45, 2.1, 0.032],
+  [20, 1.4, 0.028],
+  [-15, 0.95, 0.024],
+  [50, 0.65, 0.02],
+];
 
 /** Pure: a swell component's heading (three.js x, z) and wavenumber; deep water, ω = √(g·k). */
 export function swellWave(turnDeg: number, lengthM: number): { dx: number; dz: number; k: number; omega: number } {
@@ -278,7 +298,7 @@ export function createSea(
   const flatten = smoothstep(450.0, 25.0, dist);
   let sx: Node<'float'> = float(0);
   let sz: Node<'float'> = float(0);
-  if (mode === 'swell') {
+  if (mode !== 'original') {
     // none in Night's lagoon: fresh water inside the crater, out of the sea's reach (coast axes: y north = −z)
     const fromLagoon = vec2(p.x.sub(BOWL.x), p.y.add(BOWL.y)).length();
     const deep = smoothstep(1.5, 10.0, depth).mul(smoothstep(LAGOON_R, LAGOON_R + 40, fromLagoon));
@@ -295,6 +315,23 @@ export function createSea(
         .mul(smoothstep(1.2, 0.35, pixel.mul(w.k)));
       sx = sx.add(c.mul(w.dx));
       sz = sz.add(c.mul(w.dz));
+    }
+    if (mode === 'waves') {
+      const shallow = smoothstep(0.4, 4.0, depth).mul(smoothstep(LAGOON_R, LAGOON_R + 40, fromLagoon));
+      for (const [turn, length, slope] of WIND_SEA) {
+        const w = swellWave(turn, length);
+        const c = cos(
+          p.x
+            .mul(w.dx * w.k)
+            .add(p.y.mul(w.dz * w.k))
+            .sub(time.mul(w.omega)),
+        )
+          .mul(chop.mul(slope * 2.2))
+          .mul(shallow)
+          .mul(smoothstep(1.2, 0.35, pixel.mul(w.k)));
+        sx = sx.add(c.mul(w.dx));
+        sz = sz.add(c.mul(w.dz));
+      }
     }
   }
   // Dusk's long ripples, along the hour's wind (three.js x, z), only where the hour asks (u.ripple)
@@ -339,7 +376,7 @@ export function createSea(
   if (reflection.uvNode) reflection.uvNode = reflection.uvNode.add(n.xz.mul(0.12).div(dist.mul(0.08).add(1)));
   // the swell bends the mirror in slow broad bands, far out too (a reflection 300 m off sways a few pixels): its own
   // offset, fading far more gently than the ripples'
-  if (mode === 'swell' && reflection.uvNode)
+  if (mode !== 'original' && reflection.uvNode)
     reflection.uvNode = reflection.uvNode.add(vec2(sx, sz).mul(SWELL_MIRROR).div(dist.mul(0.004).add(1)));
   if (reflection.uvNode) reflection.uvNode = reflection.uvNode.add(vec2(rx, rz).mul(RP[1]).div(dist.mul(RP[2]).add(1)));
   const body = (u.ambSky as unknown as Node<'vec3'>).mul(vec3(0.05, 0.07, 0.08));

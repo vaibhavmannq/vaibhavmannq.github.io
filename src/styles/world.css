@@ -697,3 +697,82 @@ html[data-ld].is-ld-out .stage {
     opacity: 0;
   }
 }
+
+/* The test flight (`?flight=1`, review after s45): nothing on screen while flying but the sound toggle */
+html.is-flight .rail,
+html.is-flight .place,
+html.is-flight .ride,
+html.is-flight .spots,
+html.is-flight .masthead {
+  display: none !important;
+}
+
+html[data-ld]:not(.is-ld-gone) .flight-ui {
+  visibility: hidden;
+}
+
+.flight-ui {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+
+.flight-veil {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(120% 90% at 50% 45%, rgb(236 226 240) 0%, rgb(196 184 214) 60%, rgb(150 140 178) 100%);
+}
+
+.flight-go,
+.flight-again {
+  pointer-events: auto;
+  padding: 0.7rem 2.2rem;
+  border: 1px solid rgb(251 243 234 / 0.55);
+  border-radius: 999px;
+  background: rgb(26 18 32 / 0.4);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.05rem;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+
+.flight-go {
+  position: absolute;
+  bottom: max(3rem, env(safe-area-inset-bottom));
+}
+
+.flight-end {
+  position: relative;
+  display: grid;
+  gap: 1rem;
+  justify-items: center;
+  color: rgb(40 30 56);
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+}
+
+.flight-end .flight-again {
+  color: rgb(40 30 56);
+  border-color: rgb(40 30 56 / 0.4);
+  background: rgb(255 255 255 / 0.3);
+}
+
+.flight-hint {
+  position: absolute;
+  bottom: max(2rem, env(safe-area-inset-bottom));
+  margin: 0;
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  opacity: 0.8;
+}
+
+.flight-ui [hidden] {
+  display: none;
+}
