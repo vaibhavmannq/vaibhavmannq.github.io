@@ -67,7 +67,8 @@ export const projects: readonly Project[] = [
       alt: 'Night at the lagoon: a waterfall under a green aurora, two paper lanterns glowing on the dark water',
       caption: 'Frame from the live world · Night, the lagoon',
     },
-    thumb: { src: '/projects/coast-cover.jpg', focus: '74% 50%' },
+    // Cover reshot 2026-12-07 from the shipped build (world 6aac80b, rest 4, ultra tier, controls hidden).
+    thumb: { src: '/projects/coast-cover.jpg', focus: '67% 50%' },
     links: {
       live: 'https://vaibhavmannq.github.io/coast/',
       repo: 'https://github.com/vaibhavmannq/vaibhavmannq.github.io/tree/world',
