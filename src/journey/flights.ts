@@ -176,11 +176,7 @@ export const SIDEWAYS: ReadonlySet<FlightKey> = new Set<FlightKey>([
  */
 export const LOOK_UP: Partial<Record<FlightKey, { at: [number, number]; deg: number; radius: number }>> = {
   // s42: 30° over 55 m was a 0.2 s head-flick at ~200 m/s (journey report: pitch 218 °/s); 24° eased over 140 m
-  // `?lu=old` the s42 look-up (the owner's A/B)
-  'bluehour>night':
-    (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('lu')) === 'old'
-      ? { at: [-1173.0, 1217.3], deg: 30, radius: 55 }
-      : { at: [-1173.0, 1217.3], deg: 24, radius: 140 },
+  'bluehour>night': { at: [-1173.0, 1217.3], deg: 24, radius: 140 },
 };
 
 /** Pure: how far a flight's gaze tilts up at coast position (x, y), degrees. */

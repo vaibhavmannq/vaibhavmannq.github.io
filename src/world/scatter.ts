@@ -170,11 +170,7 @@ export const TALL_SLOPE = 0.95;
 
 /** s35b Task 18d tuning (temporary): `?dsl=candidates,from,to,a0,a1,patch,tall` replaces Dusk's side rule. */
 function sideRule(id: CoveStop, d: Rules['side']): Rules['side'] {
-  if (id !== 'dusk') return d;
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('dsl') ?? '');
-  if (!q) return d;
-  const [candidates, from, to, a0, a1, patch, tall] = q.split(',').map(Number);
-  return { candidates, from, to, a0, a1, patch, tall } as NonNullable<Rules['side']>;
+  return d;
 }
 
 /** How far from a camera candidates are thrown (coast.py throws 260 m; the browser stops at what reads as plants). */
@@ -431,12 +427,7 @@ export function* scatterCoveSteps(surface: HeightAt): Generator<void, Plants> {
 
     // the ground at the feet (Task 16l): its own random stream, so every plant above keeps its place
     const Ft = R.feet;
-    if (
-      Ft &&
-      !(typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('s34off') ?? '')).includes(
-        'feet',
-      )
-    ) {
+    if (Ft) {
       const rf = mulberry32(7700 + si);
       for (let i = 0; i < Ft.count; i++) {
         const d = Ft.from + (Ft.to - Ft.from) * Math.sqrt(rf());

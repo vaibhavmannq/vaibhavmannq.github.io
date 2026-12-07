@@ -33,8 +33,8 @@ type V3 = Node<'vec3'>;
  * force 1 (book §2: a breath, the tips most). One instanced draw.
  */
 
-/** `?vn=old`: the even strings along the whole rim (before s39). */
-const VINE_CORNERS = (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('vn')) !== 'old';
+/** the corner vines (s39; not the even strings along the whole rim before) */
+const VINE_CORNERS = true;
 const VINE_STRANDS = VINE_CORNERS ? 90 : 44;
 /** Per leaf: x, y, z (cave-local), size, depth below the strand's top (m), phase, turn. */
 export const LEAF_STRIDE = 7;

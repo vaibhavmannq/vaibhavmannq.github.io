@@ -84,11 +84,7 @@ export const FEET_MAX = 2400;
  * s43b: 5 000 covered too much (owner: "sparse but not that sparse"); 1 800 by default, `?pkn=<count>` to try others
  * (half of them on the near tile).
  */
-const PKN = Number.parseInt(
-  (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('pkn')) ?? '',
-  10,
-);
-export const FLATS = Number.isFinite(PKN) && PKN > 0 ? Math.min(20000, PKN) : 1800;
+export const FLATS = 1800;
 export const STIR_SPARKS = 40;
 /** A near rock's ring spark (createPlankton's `ring`): breath level and swing, the crest's flare, size in pixels. */
 export const RING = { base: 0.52, swing: 0.22, flare: 1.1, px: [4, 8] as const };
@@ -133,7 +129,7 @@ export function createPlankton(
   reduced = false,
   ring: Float32Array = new Float32Array(0),
 ): WorldPart {
-  const oldFlats = new URLSearchParams(globalThis.location?.search ?? '').get('pkf') === 'old';
+  const oldFlats = false;
   const nFar = Math.min(FEET_MAX, feet.length / 2);
   const nFeet = nFar + ring.length / 2;
   const nFlats = oldFlats ? 1600 : FLATS;

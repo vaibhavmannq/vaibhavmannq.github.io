@@ -50,11 +50,7 @@ const HORIZON_V = 2.5 / 1024;
  * The sky photo's compass smoothing (s36): how many texels along u the dome's sample is averaged over (`?ss=0` turns it
  * off). The clear-sky copies rise one 8-bit level every ~8 texels (the JPEG's blocks), a staircase the decode sharpens.
  */
-const SKY_SMOOTH = (() => {
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('ss') ?? '');
-  const n = Number.parseFloat(q);
-  return Number.isFinite(n) ? n : 8;
-})();
+const SKY_SMOOTH = 8;
 
 /** The gold lobe toward a low sun: strength, width (1 − cos), height (in y); picked against the render (s33, R241). */
 const GLOW = [1.6, 0.25, 0.18] as const;
@@ -63,36 +59,18 @@ const GLOW = [1.6, 0.25, 0.18] as const;
 const AUR = [2, 0.6, 0.12] as const;
 /** Golden's sun (s40; the Golden render: a blown-out white sun with a wide hot bloom): a larger core and skirt on top of
  * the aureole, Golden only (HourPreset.grade). `?gsun=core,skirt` (`?gsun=0,0` the sun before). */
-const GSUN = (() => {
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('gsun') ?? '');
-  const [a, b] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
-  return [Number.isFinite(a) ? (a as number) : 6, Number.isFinite(b) ? (b as number) : 1.2] as const;
-})();
+const GSUN = [6, 1.2] as const;
 
 /**
  * The violet high sky (Task 16h): strength, brightness kept (× the sky's own), from and to which height (dir.y) it
  * comes in. `?violet=a,b,c,d` while tuning (s34).
  */
 const VIOLET: number[] = [0.55, 0.9, 0.08, 0.55];
-{
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('violet') ?? '');
-  q.split(',').forEach((v, i) => {
-    const n = Number.parseFloat(v);
-    if (Number.isFinite(n) && i < VIOLET.length) VIOLET[i] = n;
-  });
-}
 /**
  * Dusk's violet high sky (s36, Task 18): strength, brightness kept (× the sky's own), from and to which height (dir.y),
  * and how much of it the sea's mirror shows (0: the water as before; D48, the water is the owner's). `?dv=a,b,c,d,e`.
  */
 const DUSK_VIOLET: number[] = [0.8, 0.62, 0.04, 0.5, 0];
-{
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('dv') ?? '');
-  q.split(',').forEach((v, i) => {
-    const n = Number.parseFloat(v);
-    if (Number.isFinite(n) && i < DUSK_VIOLET.length) DUSK_VIOLET[i] = n;
-  });
-}
 /**
  * Blue hour's glow in the arch (s37, Task 19b; the Blue hour render): strength (the core's brightness × the haze's own
  * at its aim, the same across the compass; 0 turns it off, nothing built), width (the core's Gaussian e-fold in degrees
@@ -105,13 +83,6 @@ const DUSK_VIOLET: number[] = [0.8, 0.62, 0.04, 0.5, 0];
  */
 // s36 shots (`bg2-sheet.jpg`, `bg3-sheet.jpg`): 10,9,0.26 filled the opening as a white sheet; 8,7,0.18 keeps the core low, fading up as the render
 const BGLOW: number[] = [8, 7, 0.18, 0.6, 0, 1];
-{
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('bglow') ?? '');
-  q.split(',').forEach((v, i) => {
-    const n = Number.parseFloat(v);
-    if (Number.isFinite(n) && i < BGLOW.length) BGLOW[i] = n;
-  });
-}
 /**
  * The arch's opening seen from the Blue hour camera, flat, three.js axes: the arch's origin (coast.py ARCH pos, the
  * manifest's base.arch x, y), az −69.0° from the camera; the opening measured from arch.bin spans −75.5 … −63.1 at
@@ -162,12 +133,7 @@ const DAWN_WHITE = unitHue(0.95, 0.92, 1.0);
 const SR_PEACH = unitHue(1.0, 0.62, 0.45);
 const SR_ROSE = unitHue(0.95, 0.5, 0.58);
 const SR_MAUVE = unitHue(0.55, 0.38, 0.66);
-const SRS = (() => {
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('srs') ?? '');
-  const [a, b, c, d] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
-  const f = (v: number | undefined, dflt: number) => (Number.isFinite(v) ? (v as number) : dflt);
-  return [f(a, 0.6), f(b, 0.55), f(c, 0.5), f(d, 0.15)] as const;
-})();
+const SRS = [0.6, 0.55, 0.5, 0.15] as const;
 const DAWN_BAND_HUE = unitHue(0.05, 0.055, 0.11);
 /** Violet at unit brightness, linear light (the render's overhead: ~#6a4a9a). */
 const VIOLET_HUE = unitHue(0.141, 0.069, 0.325);
@@ -177,25 +143,12 @@ const VIOLET_HUE = unitHue(0.141, 0.069, 0.325);
  * adds of the sun's gold, drift (radians of fan per second). `?rays=a,b,c,d,e` while tuning (s34).
  */
 /** s43b: Sunset's cloud cards read the true violet high sky (`?scv=1`); off by default, the owner's pick (R286). */
-const SUNSET_VIOLET_TOPS =
-  (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('scv')) === '1';
+const SUNSET_VIOLET_TOPS = false;
 
 // D73 (owner, s44 review: "these sunrays are awful", every hour, old and new): off; `?rays=2,…` brings them back
 const RAYS: number[] = [0, 0.11, 0.25, 0.65, 0.004];
 /** Golden's share of the rays' strength, and how much higher they reach there (`?rg=a,b` while tuning, s34). */
 const RAYS_GOLDEN: number[] = [1.15, 0.8]; // s40: [0.8, 0] read faint against the render's fan
-{
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('rays') ?? '');
-  q.split(',').forEach((v, i) => {
-    const n = Number.parseFloat(v);
-    if (Number.isFinite(n) && i < RAYS.length) RAYS[i] = n;
-  });
-  const g = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('rg') ?? '');
-  g.split(',').forEach((v, i) => {
-    const n = Number.parseFloat(v);
-    if (Number.isFinite(n) && i < RAYS_GOLDEN.length) RAYS_GOLDEN[i] = n;
-  });
-}
 
 export interface Sky extends WorldPart {
   /** The sky colour seen along a direction (three.js axes), for reflections in water and wet sand. */
@@ -229,15 +182,7 @@ export function createSky(
     .mul(min(u.keyStrength, 1));
   // the rays reach up to Golden's 3.6° sun (s34); the violet stays Sunset's
   const raysOn = glowOn.mul(smoothstep(0.1, 0.05, u.keyDir.y));
-  const violetOn = glowOn
-    .mul(smoothstep(0.06, 0.03, u.keyDir.y))
-    .mul(
-      (typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('s34off') ?? '')).includes(
-        'sky',
-      )
-        ? 0
-        : 1,
-    );
+  const violetOn = glowOn.mul(smoothstep(0.06, 0.03, u.keyDir.y));
   const keyCol = u.keyColor as unknown as V3;
   const glowHue = () => mix(keyCol.div(dot(keyCol, vec3(0.2126, 0.7152, 0.0722)).max(1e-3)), vec3(1.45, 0.9, 0.3), 0.6);
   /** The sky's colour `c` along `dir`, turned gold and lifted toward a low sun (its own brightness kept as the scale). */
@@ -480,20 +425,12 @@ export function createSky(
   }
   // s49 (s50's ask; the Sunrise render): Sunrise's sun was a pale dot in a pale sky. A warm disc with a hot core, a
   // peach bloom ~4° and a wide warm lobe ~20° that tints the sky (and the clouds' fade) toward it. Sunrise's own
-  // weight, its own uniform branch (no other hour pays). `?srsun=core,bloom,lobe` while tuning.
-  const SR_SUN = (() => {
-    const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('srsun') ?? '');
-    const v = q.split(',').map(Number);
-    // s50 (owner: "the sun is still a pale bloom, not a sunrise"; the Sunrise render): the sky was near white round the
-    // sun after ACES, so no bloom could show. The dome at half its light (Sunrise only), a deep-gold lobe ~25° wide and a
-    // ~8° gold ring: gold toward the sun, mauve away, the disc reads. `?srsun=core,bloom,lobe,deep,lobePow,ring,gain`;
-    // `?srsun=6,0.8,0.5,0,14,0,1` the look before
-    return [0, 1, 2, 3, 4, 5, 6].map((i, k) =>
-      Number.isFinite(v[i]) && q !== '' && v[i] !== undefined && q.split(',')[i] !== ''
-        ? (v[i] as number)
-        : ([14, 2, 1, 1, 6, 0.5, 0.5][k] as number),
-    );
-  })();
+  // weight, its own uniform branch (no other hour pays).
+  // s50 (owner: "the sun is still a pale bloom, not a sunrise"; the Sunrise render; D86 "better"): the sky was near white
+  // round the sun after ACES, so no bloom could show. The dome at half its light (Sunrise only), a deep-gold lobe ~25° wide
+  // and a ~8° gold ring: gold toward the sun, mauve away, the disc reads. core, bloom, lobe, deep, lobe power, ring, gain
+  // (6, 0.8, 0.5, 0, 14, 0, 1 before)
+  const SR_SUN: number[] = [14, 2, 1, 1, 6, 0.5, 0.5];
   const sunriseSunFn = Fn(([c, d]: [V3, V3]) => {
     const out = vec3(0).toVar();
     out.assign(c);

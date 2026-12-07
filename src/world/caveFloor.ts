@@ -178,8 +178,8 @@ export function caveFloorSite(o: {
   };
 }
 
-/** `?cv=old`: no clusters at the walls' feet (before s39). */
-const FUNGI_FEET = (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('cv')) !== 'old';
+/** clusters at the walls' feet (s39) */
+const FUNGI_FEET = true;
 
 /**
  * The fungi (plan M7 Task 5; book §6, m2-references §4: steady, faint, blue-green points in clusters on damp walls and

@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { SWELL, seaMode, swellWave } from '../../src/world/sea';
+import { SEA_MODE, SWELL, swellWave } from '../../src/world/sea';
 
-describe('the swell (Phase 2 Task 13, ?sea=swell)', () => {
-  it('the swell is the default since the owner chose it (D57); ?sea=original is the water before', () => {
-    expect(seaMode('')).toBe('swell');
-    expect(seaMode('?sea=swell')).toBe('swell');
-    expect(seaMode('?sea=original')).toBe('original');
+describe('the swell (Phase 2 Task 13)', () => {
+  it('is the water since the owner chose it (D57)', () => {
+    expect(SEA_MODE).toBe('swell');
   });
   it('travels from the open sea (north-north-west) toward the coast', () => {
     const w = swellWave(0, 96);

@@ -126,7 +126,8 @@ export function scatterTussocks(surface: HeightAt, id: 'sunset' | 'dusk' = 'suns
     const hr = r();
     const z = surface(x, y);
     if (z < 0.8 || slopeAt(x, y) > TALL_SLOPE || inFrame(off, d)) continue;
-    if (dusk && Math.hypot(x - DUSK_TUSSOCK.treeClear[0], y - DUSK_TUSSOCK.treeClear[1]) < DUSK_TUSSOCK.treeClear[2]) continue;
+    if (dusk && Math.hypot(x - DUSK_TUSSOCK.treeClear[0], y - DUSK_TUSSOCK.treeClear[1]) < DUSK_TUSSOCK.treeClear[2])
+      continue;
     const patch = coastFbm(x * 0.06 + 71, y * 0.06 + 13, 3);
     if (keep > (patch - patchLevel) * 4) continue;
     let hidden = false;
@@ -135,7 +136,11 @@ export function scatterTussocks(surface: HeightAt, id: 'sunset' | 'dusk' = 'suns
       if (surface(cx + (x - cx) * f, cy + (y - cy) * f) > cz + (z + 0.4 - cz) * f) hidden = true;
     }
     if (hidden) continue;
-    put(x, y, (0.6 + 0.4 * hr) * Math.max(1, Math.min(dusk ? DUSK_TUSSOCK.growMax : TUSSOCK.growMax, d / TUSSOCK.growFrom)));
+    put(
+      x,
+      y,
+      (0.6 + 0.4 * hr) * Math.max(1, Math.min(dusk ? DUSK_TUSSOCK.growMax : TUSSOCK.growMax, d / TUSSOCK.growFrom)),
+    );
   }
 
   // one seeded shuffle: a tier draws a prefix

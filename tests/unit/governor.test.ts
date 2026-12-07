@@ -76,6 +76,17 @@ describe('Governor', () => {
     expect(governor.current).toBe(2);
   });
 
+  it('gives no second chance to a tier that held only at rest (s51: rest frames say nothing about rides)', () => {
+    const governor = new Governor(1, ONE_SLOW);
+    let t = 0;
+    for (let i = 0; i < REOPEN_EARNED + 2; i++) t = runWindow(governor, 16, t + 2100, true, false).endMs;
+    t = runWindow(governor, 40, t).endMs;
+    expect(governor.current).toBe(0);
+    t += 3 * REOPEN_MS;
+    for (let i = 0; i < 8; i++) t = runWindow(governor, 16, t + 2100).endMs;
+    expect(governor.current).toBe(0);
+  });
+
   it('gives no second chance to a tier that never held (a device that cannot)', () => {
     const governor = new Governor(2, ONE_SLOW);
     let t = runWindow(governor, 40, 0).endMs;

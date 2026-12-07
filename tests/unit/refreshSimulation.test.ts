@@ -111,7 +111,12 @@ describe('the idle mode', () => {
 
   it('still steps down a GPU that is slow while idle', () => {
     // 50 ms frames miss even the idle mode's 33 ms (60 Hz, every other vsync)
-    const { changes } = simulate({ hzAt: () => 60, costMs: (tier) => (tier >= 1 ? 50 : 3), seconds: 30, idleAfterMs: 2000 });
+    const { changes } = simulate({
+      hzAt: () => 60,
+      costMs: (tier) => (tier >= 1 ? 50 : 3),
+      seconds: 30,
+      idleAfterMs: 2000,
+    });
     expect(changes.length).toBeGreaterThan(0);
   });
 });

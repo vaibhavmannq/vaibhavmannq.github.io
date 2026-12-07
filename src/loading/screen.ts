@@ -38,11 +38,7 @@ export const LD_STALL_MS = 200;
  * ~1 s after the last part joined, right inside the hand-off). */
 export const LD_CALM_MS = 1200;
 /** ...but the screen never waits for calm longer than this after the world is whole. */
-export const LD_CALM_CAP_MS = (() => {
-  // temporary (s49): `?ldcap=ms` to try a shorter wait for calm
-  const v = Number(typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('ldcap') ?? ''));
-  return Number.isFinite(v) && v > 0 ? v : 8000;
-})();
+export const LD_CALM_CAP_MS = 8000;
 
 /** Pure: whether the world has settled: no stall for LD_CALM_MS, or LD_CALM_CAP_MS since it was whole. */
 export function settled(nowMs: number, lastStallMs: number, wholeAtMs: number): boolean {

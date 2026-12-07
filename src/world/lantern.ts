@@ -47,10 +47,9 @@ const FLOAT_H = 0.05;
  * all over (ours had a blue-white top under Golden's warm light, a frosted-glass block), handwriting in lines across a
  * face, and a float hidden under the paper (ours, a dark slab wider than the lantern).
  */
-const OLD_LANTERN =
-  (typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('lantern') ?? '')) === 'old';
-const FLOAT_W = OLD_LANTERN ? 0.38 : 0.31;
-const FLOAT_HH = OLD_LANTERN ? FLOAT_H : 0.022;
+const OLD_LANTERN = false;
+const FLOAT_W = 0.31;
+const FLOAT_HH = 0.022;
 
 /** The flame's brightness factor: steady in calm air, a ~10 Hz shiver from force 2 (reference book §7). Pure. */
 export function lanternFlicker(timeS: number, beaufort: number): number {
@@ -76,7 +75,7 @@ type N1 = Node<'float'>;
  * thickness and long fibres the candle shows through, a hotter core low on each face, and Golden's handwriting as a few
  * larger strokes instead of rows of dots. `?lp=0` the paper before.
  */
-export const LP = typeof location === 'undefined' || new URLSearchParams(location.search).get('lp') !== '0';
+export const LP = true;
 
 /**
  * The paper look, shared by every lantern (owner `lanterns` video 4, frames 0.5–9.2 s; m3-cove-references "Lanterns"):

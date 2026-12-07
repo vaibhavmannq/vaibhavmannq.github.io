@@ -49,11 +49,8 @@ export const NEAR_ROCKS: readonly { a: number; d: number; w: number; top: number
 const RING_STEP = 0.08;
 const SPREAD = 0.35;
 
-/** `?bn=0` leaves Blue hour's near rocks out (today's Blue hour). */
-export function nearRocksOn(search: string): boolean {
-  // s36 brutal review (owner): flat slabs with LED-strip spark lines, worse than none: off by default, `?bn=1`
-  return new URLSearchParams(search).get('bn') === '1';
-}
+/** Blue hour's near rocks: off (s36 brutal review, owner: flat slabs with LED-strip spark lines, worse than none). */
+export const NEAR_ROCKS_ON = false;
 
 /** Pure: the rocks in coast axes on the ground as drawn. */
 export function nearRockField(groundAt: HeightAt): NearRock[] {

@@ -43,22 +43,12 @@ function stopAt(i: number): Stop {
   return stop;
 }
 
-/** The gaze's window along a flight (s42), a share of the flight: `?gzw=` (0: the instantaneous tangent). */
-export const GAZE_WINDOW = (() => {
-  const v = Number.parseFloat(
-    typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('gzw') ?? ''),
-  );
-  return Number.isFinite(v) ? Math.max(0, v) : 0.12;
-})();
+/** The gaze's window along a flight (s42), a share of the flight (0 would be the instantaneous tangent). */
+export const GAZE_WINDOW = 0.12;
 
 /** The gaze hand-overs (s42): the first one's length (a share of the flight), the travel pitch's floor and ceiling,
- * the last one's length. `?gzh=first,down,up,last`. */
-export const GAZE_HAND = (() => {
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('gzh') ?? '');
-  const v = q.split(',').map((x) => (x === '' ? Number.NaN : Number(x)));
-  const d = [0.42, 20, 10, 0.42];
-  return d.map((x, i) => (Number.isFinite(v[i]) ? (v[i] as number) : x));
-})();
+ * the last one's length. */
+export const GAZE_HAND: readonly number[] = [0.42, 20, 10, 0.42];
 
 /**
  * Rides whose travel pitch stays above this (degrees; s43b): Night → Midnight glides down from 412 m to the ridge,
@@ -66,20 +56,14 @@ export const GAZE_HAND = (() => {
  * and the land's edge in view. Blue hour → Night keeps the moon in frame as it drops to skim the sea (the owner: looks
  * over the dead-stretch number, which counts the dark sky at the frame's centre as dead). `?fp=old` the rides before s43b.
  */
-export const PITCH_FLOOR: Partial<Record<string, number>> =
-  (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('fp')) === 'old'
-    ? {}
-    : { 'night>midnight': -3, 'bluehour>night': -5 };
+export const PITCH_FLOOR: Partial<Record<string, number>> = { 'night>midnight': -3, 'bluehour>night': -5 };
 
 /**
  * Flights whose last hand-over ends this share of the flight before arriving (s43b): Midnight → Before dawn backs
  * into the cave, its path reversing at the mouth; the stop's view (north, the sea) is reached first, so the reversal
  * never turns the gaze (journey report: 505 °/s at t 0.80 with the hand-over half done).
  */
-export const HAND_EARLY: Partial<Record<string, number>> =
-  (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('fp')) === 'old'
-    ? {}
-    : { 'midnight>beforedawn': 0.15 };
+export const HAND_EARLY: Partial<Record<string, number>> = { 'midnight>beforedawn': 0.15 };
 
 /**
  * Rides that slow through a bend (s43b; Amendment 1 §7 "slow at the reveals"): around flight share `at` (± `width`/2)
@@ -87,13 +71,10 @@ export const HAND_EARLY: Partial<Record<string, number>> =
  * duration). Blue hour → Night's turn after the arch (110° in under a second at ~240 m/s, 180 °/s) and Night →
  * Midnight's turn east above the falls (~200 °/s).
  */
-export const SLOW_AT: Partial<Record<string, { at: number; width: number; depth: number }>> =
-  (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('fp')) === 'old'
-    ? {}
-    : {
-        'bluehour>night': { at: 0.3, width: 0.16, depth: 0.5 },
-        'night>midnight': { at: 0.27, width: 0.2, depth: 0.55 },
-      };
+export const SLOW_AT: Partial<Record<string, { at: number; width: number; depth: number }>> = {
+  'bluehour>night': { at: 0.3, width: 0.16, depth: 0.5 },
+  'night>midnight': { at: 0.27, width: 0.2, depth: 0.55 },
+};
 
 const progressTables = new Map<string, Float64Array>();
 /** Pure: how far along its path (0..1) a ride is at flight share `t`: smootherstep, or slowed through SLOW_AT's bend. */

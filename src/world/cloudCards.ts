@@ -118,8 +118,7 @@ const BANKS = 72;
  * as violet shards through the puffs, not one bank); `?sunbank=1` brings it back.
  */
 const SUN_BANK = 12;
-const SUN_BANK_ON =
-  (typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('sunbank') ?? '')) === '1';
+const SUN_BANK_ON = false;
 const TOTAL = COUNT + BANKS + SUN_BANK;
 /** Cards live in a square this wide around the eye and wrap as the wind carries them (m). */
 const BOX = 72_000;
@@ -131,19 +130,9 @@ const MIN_ALOFT = 24;
 /** The warm low-sun light on the cards (Task 16b, s33; picked by eye at Sunset against the render). */
 const CW = 1.4;
 /** Golden's bright cloud: how much a low sun lifts the lit side of clouds near it (s34). */
-const CG = (() => {
-  const v = Number.parseFloat(
-    typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('cg') ?? ''),
-  );
-  return Number.isFinite(v) ? v : 0.7;
-})();
+const CG = 0.7;
 /** Golden's violet bank: how far low clouds' shaded sides turn violet under a sun within ~5° (s34). */
-const VB = (() => {
-  const v = Number.parseFloat(
-    typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('vb') ?? ''),
-  );
-  return Number.isFinite(v) ? v : 1;
-})();
+const VB = 1;
 
 /**
  * A hue `rgb / l` as a literal vec3 (s43b): written as `vec3(…).div(l)`, a hue was one shared node that three r186 TSL
@@ -168,64 +157,31 @@ const SR_PINK = hueOver(0.98, 0.56, 0.62, 0.2126 * 0.98 + 0.7152 * 0.56 + 0.0722
 const SR_GOLD = hueOver(1.0, 0.62, 0.3, 0.2126 * 1.0 + 0.7152 * 0.62 + 0.0722 * 0.3);
 /**
  * s50 (with sky.ts's Sunrise sun): Sunrise's cards toward the sun lit cream-gold, the far ones keep their lilac (the
- * render). `?srcg=amount,cone power,lift`; `?srcg=0` the look before.
+ * render; owner D86 "better"). amount, cone power, lift (0 before).
  */
-const SR_GLOW = (() => {
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('srcg') ?? '');
-  const v = q.split(',');
-  return [1, 1.5, 1.4].map((d, i) =>
-    v[i] !== undefined && v[i] !== '' && Number.isFinite(Number(v[i])) ? Number(v[i]) : d,
-  );
-})();
+const SR_GLOW: number[] = [1, 1.5, 1.4];
 const SR_SHADE = hueOver(0.5, 0.32, 0.5, 0.2126 * 0.42 + 0.7152 * 0.28 + 0.0722 * 0.5);
 /** D73: Sunrise's clouds at the other sunlit hours: [shade's lean to the sky's hue, shade's ceiling vs the sky,
  * lit floor (looking into the sun every card turns its shade to us)].
  * `?sro=hue,ceil` while tuning. */
-const SR_OTHER = (() => {
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('sro') ?? '');
-  const [a, b, c] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
-  const f = (v: number | undefined, dflt: number) => (Number.isFinite(v) ? (v as number) : dflt);
-  return [f(a, 0.3), f(b, 0.85), f(c, 0.35)] as const;
-})();
-export const SR_CLOUD = (() => {
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('src') ?? '');
-  const [a, b, c] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
-  const f = (v: number | undefined, dflt: number) => (Number.isFinite(v) ? (v as number) : dflt);
-  return { lift: f(a, 1.45), shade: f(b, 0.72), flat: f(c, 0.5) };
-})();
+const SR_OTHER = [0.3, 0.85, 0.35] as const;
+export const SR_CLOUD = { lift: 1.45, shade: 0.72, flat: 0.5 };
 /** Golden's clouds (s40; the Golden render: puffs lit gold-white, brighter than the gold sky, shaded violet-grey; ours
  * read as muddy brown lumps). `?gcl=lift,shade,amount` (`?gcl=0,0,0` the look before). */
 const GD_LIT = hueOver(1.0, 0.9, 0.76, 0.2126 * 1.0 + 0.7152 * 0.86 + 0.0722 * 0.66);
 const GD_BANK = hueOver(0.3, 0.25, 0.36, 0.2126 * 0.3 + 0.7152 * 0.2 + 0.0722 * 0.4);
 const GD_SHADE = hueOver(0.46, 0.36, 0.48, 0.2126 * 0.42 + 0.7152 * 0.3 + 0.0722 * 0.48);
 /** Golden's sun bank's height on its card (s35: 0.32, a sliver; s40: the render's bank is a mass ~5° tall). */
-const GD_BANK_H = Number.isFinite(GD_CLOUD_Q()[3]) ? (GD_CLOUD_Q()[3] as number) : 0.5;
-function GD_CLOUD_Q(): number[] {
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('gcl') ?? '');
-  return q
-    .split(',')
-    .map((v) => (v === '' ? Number.NaN : Number(v)))
-    .map((v) => (Number.isFinite(v) ? v : Number.NaN));
-}
-export const GD_CLOUD = (() => {
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('gcl') ?? '');
-  const [a, b, c] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
-  const f = (v: number | undefined, dflt: number) => (Number.isFinite(v) ? (v as number) : dflt);
-  return { lift: f(a, 1.25), shade: f(b, 0.72), amount: f(c, 0.85) };
-})();
+const GD_BANK_H = 0.5;
+export const GD_CLOUD = { lift: 1.25, shade: 0.72, amount: 0.85 };
 /** Sunset's clouds (s41; the Sunset render: cumulus lit salmon-pink, gold toward the sun, mauve-violet shade darker than
  * the sky, a dark violet band low away from the sun; ours were flat lilac cards whose stacked see-through edges read as
  * marbled paint). `?ssc=lift,shade,thick,amount` (`?ssl=0` the look before, nothing built). Unit brightness, linear. */
 const SS_PINK = hueOver(1.0, 0.55, 0.62, 0.2126 * 1.0 + 0.7152 * 0.55 + 0.0722 * 0.62);
 const SS_GOLD = hueOver(1.0, 0.72, 0.5, 0.2126 * 1.0 + 0.7152 * 0.72 + 0.0722 * 0.5);
 const SS_SHADE = hueOver(0.46, 0.27, 0.52, 0.2126 * 0.46 + 0.7152 * 0.27 + 0.0722 * 0.52);
-const tune = (name: string, dflt: number[]): number[] => {
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get(name) ?? '');
-  const v = q.split(',').map((x) => (x === '' ? Number.NaN : Number(x)));
-  return dflt.map((d, i) => (Number.isFinite(v[i]) ? (v[i] as number) : d));
-};
 export const SS_CLOUD = (() => {
-  const [lift, shade, thick, amount, through, g0, g1, litMax] = tune('ssc', [1.3, 0.7, 2.5, 1, 0, 0.3, 0.8, 1]);
+  const [lift, shade, thick, amount, through, g0, g1, litMax] = [1.3, 0.7, 2.5, 1, 0, 0.3, 0.8, 1];
   return { lift, shade, thick, amount, through, g0, g1, litMax } as Record<
     'lift' | 'shade' | 'thick' | 'amount' | 'through' | 'g0' | 'g1' | 'litMax',
     number
@@ -236,14 +192,14 @@ export const SS_CLOUD = (() => {
 const DK_CORE = hueOver(0.3, 0.15, 0.44, 0.2126 * 0.3 + 0.7152 * 0.15 + 0.0722 * 0.44);
 const DK_ROSE = hueOver(1.0, 0.6, 0.74, 0.2126 * 1.0 + 0.7152 * 0.6 + 0.0722 * 0.74);
 export const DK_CLOUD = (() => {
-  const [dark, lift, thick, amount, through] = tune('dkc', [0.5, 1.15, 2, 1, 0]);
+  const [dark, lift, thick, amount, through] = [0.5, 1.15, 2, 1, 0];
   return { dark, lift, thick, amount, through } as Record<'dark' | 'lift' | 'thick' | 'amount' | 'through', number>;
 })();
 /** Blue hour's cards (s42): the thin-rim light's share and the thin parts' thickening, as Sunset's and Dusk's (the marbled
  * contour lines). `?bhe=through,thick` (`?bhe=1,0` the cards before). */
-const BH_EDGE = tune('bhe', [0, 2]);
-/** `?dcl=0`: Before dawn's and First light's clouds as before (s39; no branch built). */
-const DAWN_ON = (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('dcl')) !== '0';
+const BH_EDGE = [0, 2];
+/** Before dawn's and First light's clouds by the hour (s39). */
+const DAWN_ON = true;
 
 /** An empty atlas, filled later from cards.png (no shader rebuild when the pixels arrive). */
 export function cardAtlasTexture(): DataTexture {

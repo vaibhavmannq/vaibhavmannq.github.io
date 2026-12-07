@@ -27,33 +27,12 @@ export interface CloudWeather {
   lean: number;
 }
 
-function dawnOld(): boolean {
-  return typeof location !== 'undefined' && new URLSearchParams(location.search).get('dcl') === '0';
-}
-
-function midnightCards(): boolean {
-  return typeof location !== 'undefined' && new URLSearchParams(location.search).get('mcl') === '1';
-}
-
-/** s41 tuning (temporary): `?ssv=` Sunset's cover, `?dkv=` Dusk's. */
-function tuneCover(name: string, dflt: number): number {
-  const v = Number.parseFloat(
-    typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get(name) ?? ''),
-  );
-  return Number.isFinite(v) ? v : dflt;
-}
-function goldenCover(): number {
-  const v = Number.parseFloat(
-    typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('gcv') ?? ''),
-  );
-  return Number.isFinite(v) ? v : 0.28;
-}
 /**
  * D73 (owner, s44 review): Sunrise's clouds also at Sunset: Sunrise's cover and shading (cloudCards.ts `SR_STYLE`).
  * Tried at every sunlit hour first; only Sunset was better for it (Golden, Blue hour, the cave, First light went flat).
  * `?cst=0` is Sunset's own clouds as before.
  */
-export const SR_STYLE = typeof location === 'undefined' || new URLSearchParams(location.search).get('cst') !== '0';
+export const SR_STYLE = true;
 const SR_COVER = 0.4;
 const sr = (own: CloudWeather): CloudWeather => (SR_STYLE ? { cover: SR_COVER, opacity: 0.95, lean: 0 } : own);
 /**
@@ -61,40 +40,33 @@ const sr = (own: CloudWeather): CloudWeather => (SR_STYLE ? { cover: SR_COVER, o
  * Sunrise's wider, flatter cards in its own colours (round 2; round 1's blobby crowd and the Sunrise style's white
  * patches both read badly). `?bc=0` Blue hour's clouds before.
  */
-export const BH_WIDE = typeof location === 'undefined' || new URLSearchParams(location.search).get('bc') !== '0';
+export const BH_WIDE = true;
 
-/** s49 tuning (temporary): `?ccv=` every hour's card cover × this */
-const CCV = tuneCover('ccv', 1);
 /**
- * s49: with the volumetric high sheet over the cards (`?hs=`, volClouds.ts SHEET) the cards thin where the renders'
+ * s49: with the volumetric high sheet over the cards (volClouds.ts SHEET) the cards thin where the renders'
  * skies are mostly that sheet (Sunset's dappled sky, Blue hour's mackerel sky); their few big masses stay.
  */
-const HS_ON = (() => {
-  const v = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('hs');
-  return v !== '0';
-})();
 const HS_CARDS: Partial<Record<StopId, number>> = { sunset: 0.6, dusk: 0.8, bluehour: 0.4, sunrise: 0.6 };
 const scaleCover = (w: Record<StopId, CloudWeather>): Record<StopId, CloudWeather> => {
-  for (const k of Object.keys(w) as StopId[])
-    w[k] = { ...w[k], cover: w[k].cover * CCV * (HS_ON ? (HS_CARDS[k] ?? 1) : 1) };
+  for (const k of Object.keys(w) as StopId[]) w[k] = { ...w[k], cover: w[k].cover * (HS_CARDS[k] ?? 1) };
   return w;
 };
 
 export const CLOUD_WEATHER: Record<StopId, CloudWeather> = scaleCover({
   // scattered fair-weather cumulus
   // s40 (the Golden render: a clear gold sky with a few lit puffs and one bank across the sun): 0.4 read as a lid; `?gcv=`
-  golden: { cover: goldenCover(), opacity: 0.95, lean: 0 },
-  sunset: sr({ cover: tuneCover('ssv', 0.5), opacity: 0.9, lean: 0 }),
-  dusk: { cover: tuneCover('dkv', 0.36), opacity: 0.92, lean: 0 },
+  golden: { cover: 0.28, opacity: 0.95, lean: 0 },
+  sunset: sr({ cover: 0.5, opacity: 0.9, lean: 0 }),
+  dusk: { cover: 0.36, opacity: 0.92, lean: 0 },
   // s37 (19c): the render's cloud is dense away from the glow and breaks toward the arch
   bluehour: BH_WIDE ? { cover: SR_COVER, opacity: 0.92, lean: 0.14 } : { cover: 0.46, opacity: 0.88, lean: 0.14 },
   // the aurora rules: a few thin moonlit clouds
   night: { cover: 0.08, opacity: 0.55, lean: 0 },
   // s38 (Task 21h): the render's midnight sky is clear; the few cards read as dark smudges over the aurora (`?mcl=1`)
-  midnight: { cover: midnightCards() ? 0.06 : 0, opacity: 0.5, lean: 0 },
+  midnight: { cover: 0, opacity: 0.5, lean: 0 },
   // broken to overcast
   // s39: broken (the render's bright gaps over the bank; 0.78 read as one lilac lid through the cave's mouth)
-  beforedawn: { cover: dawnOld() ? 0.78 : 0.6, opacity: 0.95, lean: 0 },
+  beforedawn: { cover: 0.6, opacity: 0.95, lean: 0 },
   firstlight: { cover: 0.72, opacity: 0.93, lean: 0 },
   sunrise: { cover: 0.4, opacity: 0.95, lean: 0 },
 });

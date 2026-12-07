@@ -6,22 +6,18 @@ import { scansFor } from '../../src/world/surface';
 describe('scans for a device', () => {
   const pc = { backend: 'webgpu' as const, coarsePointer: false };
   it('keeps them on discrete NVIDIA and AMD graphics', () => {
-    expect(scansFor('', { ...pc, vendor: 'nvidia', architecture: 'blackwell' })).toBe(true);
-    expect(scansFor('', { ...pc, vendor: 'amd', architecture: 'rdna-3' })).toBe(true);
+    expect(scansFor({ ...pc, vendor: 'nvidia', architecture: 'blackwell' })).toBe(true);
+    expect(scansFor({ ...pc, vendor: 'amd', architecture: 'rdna-3' })).toBe(true);
   });
   it('leaves them off on integrated graphics, phones, unknown GPUs and WebGL2', () => {
-    expect(scansFor('', { ...pc, vendor: 'intel', architecture: 'gen-12lp' })).toBe(false);
-    expect(scansFor('', { ...pc, vendor: 'apple', architecture: 'metal-3' })).toBe(false);
-    expect(scansFor('', { ...pc, vendor: '', architecture: '' })).toBe(false);
-    expect(scansFor('', { backend: 'webgpu', coarsePointer: true, vendor: 'nvidia', architecture: '' })).toBe(false);
-    expect(scansFor('', { backend: 'webgl2', coarsePointer: false, vendor: 'nvidia', architecture: '' })).toBe(false);
+    expect(scansFor({ ...pc, vendor: 'intel', architecture: 'gen-12lp' })).toBe(false);
+    expect(scansFor({ ...pc, vendor: 'apple', architecture: 'metal-3' })).toBe(false);
+    expect(scansFor({ ...pc, vendor: '', architecture: '' })).toBe(false);
+    expect(scansFor({ backend: 'webgpu', coarsePointer: true, vendor: 'nvidia', architecture: '' })).toBe(false);
+    expect(scansFor({ backend: 'webgl2', coarsePointer: false, vendor: 'nvidia', architecture: '' })).toBe(false);
   });
   it('leaves them off with no GPU path', () => {
-    expect(scansFor('', null)).toBe(false);
-  });
-  it('follows ?w2= over the device', () => {
-    expect(scansFor('?w2=1', { ...pc, vendor: 'intel', architecture: '' })).toBe(true);
-    expect(scansFor('?stop=night&w2=0', { ...pc, vendor: 'nvidia', architecture: '' })).toBe(false);
+    expect(scansFor(null)).toBe(false);
   });
 });
 

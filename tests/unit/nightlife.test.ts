@@ -10,8 +10,8 @@ import {
   fireflyHomesNear,
   fireflyLight,
   flashPeriod,
-  nightFliesOn,
-  nightReedsOn,
+  NIGHT_FLIES_ON,
+  NIGHT_REEDS_ON,
   nightWeight,
   REEDS,
   reedClumpSites,
@@ -144,12 +144,9 @@ describe("Night's fireflies and reeds (plan M5 Task 4; book §6; owner fireflies
     }
   });
 
-  it('switches: ?nr=0 and ?ff=0 keep M5 reeds and fireflies', () => {
-    expect(nightReedsOn('')).toBe(true);
-    expect(nightReedsOn('?nr=0')).toBe(false);
-    expect(nightFliesOn('?x=1')).toBe(false); // s36 brutal review: off by default
-    expect(nightFliesOn('?ff=1')).toBe(true);
-    expect(nightFliesOn('?ff=0&nr=0')).toBe(false);
+  it('the new reeds on, the bokeh fireflies off (s36 brutal review)', () => {
+    expect(NIGHT_REEDS_ON).toBe(true);
+    expect(NIGHT_FLIES_ON).toBe(false);
   });
 
   it('show only around Night', () => {

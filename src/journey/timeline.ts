@@ -7,12 +7,9 @@ import { STOP_IDS, type Stop } from './types';
  * the sea flies along the moon's road toward the crater (a hand-over from one light to another shows no road while the
  * key swings). `?fp=old` the rides before s43b.
  */
-export const LIGHT_SPAN: Partial<Record<string, readonly [number, number]>> =
-  (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('fp')) === 'old'
-    ? {}
-    : // s47 (owner: the moves between scenes must change seamlessly; the four scenes' flight crosses the sea in the
-      // open): the night comes on across the whole crossing, whole as the crater comes into view (was [0.03, 0.38])
-      { 'bluehour>night': [0.05, 0.85] };
+// s47 (owner: the moves between scenes must change seamlessly; the four scenes' flight crosses the sea in the
+// open): the night comes on across the whole crossing, whole as the crater comes into view (was [0.03, 0.38])
+export const LIGHT_SPAN: Partial<Record<string, readonly [number, number]>> = { 'bluehour>night': [0.05, 0.85] };
 
 /** Scroll length of a stop, in screen heights (Amendment 1 §7: was 1.0). */
 export const STOP_SCREENS = 1.5;

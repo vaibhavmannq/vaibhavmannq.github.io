@@ -37,6 +37,8 @@ export interface FrameIn {
 
 export interface Sound {
   readonly on: boolean;
+  /** Makes the audio context ahead of the first toggle (silent, suspended; no loop fetched). */
+  prepare(): void;
   /** Turns sound on or off; must be called from the click itself the first time. */
   toggle(): Promise<boolean>;
   /** The places and the hour's turn, every frame (with or without a GPU). */
@@ -55,6 +57,8 @@ export function createSound(base = `${WORLD}sound/`): Sound {
   let pan: StereoPannerNode | null = null;
   const gains = new Map<LoopId, GainNode>();
   let on = false;
+  /** the loops are fetched on the first toggle on */
+  let started = false;
   let eyeAt: { position: Vec3; yaw: number } | null = null;
   let gustNow = 0;
   // s50: the eye's speed (m/s), eased over ~0.5 s; a jump (Back, Fly again) is not flight
@@ -62,7 +66,9 @@ export function createSound(base = `${WORLD}sound/`): Sound {
   let lastEye: { position: Vec3; t: number } | null = null;
   let last = 0;
 
-  const start = async (first: Levels) => {
+  /** The context and its graph, silent. s51: making it opens the audio device, ~220 ms of a blocked page on the laptop;
+   * inside the first Go on that froze move 1's first frame, so boot makes it behind the loading screen (`prepare`). */
+  const makeContext = (): AudioContext => {
     const c = new AudioContext();
     ctx = c;
     const comp = c.createDynamicsCompressor();
@@ -84,6 +90,11 @@ export function createSound(base = `${WORLD}sound/`): Sound {
       if (document.hidden) void ctx.suspend();
       else void ctx.resume();
     });
+    return c;
+  };
+
+  const start = async (first: Levels) => {
+    const c = ctx ?? makeContext();
     // the loops the visitor hears now come first, then the rest, one at a time (no burst on a slow line)
     const order = [...LOOPS].sort((x, y) => first[y] - first[x]);
     for (const id of order) {
@@ -118,9 +129,15 @@ export function createSound(base = `${WORLD}sound/`): Sound {
     get on() {
       return on;
     },
+    prepare() {
+      if (ctx || typeof AudioContext === 'undefined') return;
+      // made without a tap it starts suspended (autoplay rules); where it starts running, it is silent until the toggle
+      void makeContext().suspend();
+    },
     async toggle() {
       on = !on;
-      if (on && !ctx) {
+      if (on && !started) {
+        started = true;
         void start(levels());
       }
       const c = ctx as AudioContext | null;

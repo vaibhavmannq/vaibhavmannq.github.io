@@ -24,8 +24,7 @@ export const TREE_AT = { x: 586.1, y: -958.0 } as const;
  * heather in clumps with short grass between, a bank of tall grass low left, and a dark knoll with thrift low centre.
  * `?mh=0` brings back the old carpet.
  */
-export const moorOn = (search = typeof location === 'undefined' ? '' : location.search): boolean =>
-  new URLSearchParams(search).get('mh') !== '0';
+export const moorOn = (): boolean => true;
 /** the thrift knoll: metres ahead of the eye and to its left (the render: low centre, just left), its height and radius */
 export const THRIFT_KNOLL = { ahead: 6.2, left: 0.4, height: 1.05, radius: 1.05 } as const;
 /** the grass bank low left: a sector, degrees left of the gaze and metres out (the render: the frame's left third) */

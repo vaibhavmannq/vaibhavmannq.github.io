@@ -58,8 +58,7 @@ export const caveLure: { dir: [number, number, number]; energy: number } = { dir
  * curtains, the roof as a soft smear, the pool a flat pale blob, the fungi a few specks): calmer columns under a rock
  * grain read per pixel, a larger pool and a wetter floor toward the mouth, the fungi larger and brighter.
  */
-export const CAVE_NEW =
-  (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('cv')) !== 'old';
+export const CAVE_NEW = true;
 /** How far a fungus's light reaches over the rock, metres (reference book §6: faint, never a lamp). */
 export const FUNGI_REACH = 0.35;
 /** How strongly the sky through the mouth lights the rock it reaches (baked share x sky colour). */

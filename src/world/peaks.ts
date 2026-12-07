@@ -148,9 +148,6 @@ export const MASSIF_LAYERS: readonly MassifLayer[] = [
   },
 ];
 
-/** Pure: is the old saw-tooth look asked for (`?mpk=old`)? */
-export const peaksOld = (search: string): boolean => new URLSearchParams(search).get('mpk') === 'old';
-
 export function peakGeometry(
   eye: { x: number; y: number; z?: number },
   yawDeg: number,
@@ -244,7 +241,7 @@ export function createPeaks(
   /** the cloud deck's box (coast x0, x1, y0, y1): the far plain starts where it ends */
   box?: readonly number[],
 ): WorldPart {
-  const old = typeof location !== 'undefined' && peaksOld(location.search);
+  const old = false;
   const d = peakGeometry(eye, yawDeg, box, old);
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(d.position, 3));

@@ -228,35 +228,22 @@ const LIT_AT_ONCE = true;
 export function createDuskLanterns(reducedMotion = false): DuskLanterns {
   // reduced motion (M3 final review): the lanterns hold still and their streaks stop shimmering; they still light up
   const t = reducedMotion ? float(0) : time;
-  // s35b 18a tuning (temporary): ?lf=n,bunch,w0,w1  ?lp=pool m,pool gain,streak m,streak w
-  const q = (k: string) =>
-    (typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get(k) ?? ''))
-      .split(',')
-      .map((v) => (v === '' ? Number.NaN : Number(v)));
-  const lf = q('lf');
-  const lpq = q('lp');
-  // s36 tuning (temporary): ?ls=x,y moves the path's start (coast axes)
-  const ls = q('ls');
-  const pick = (a: number[], i: number, d: number) => (Number.isFinite(a[i]) ? (a[i] as number) : d);
   const field: FieldLantern[] = lanternField(61, {
-    n: pick(lf, 0, DUSK_LANTERNS.n),
-    bunch: pick(lf, 1, DUSK_LANTERNS.bunch),
-    w0: pick(lf, 2, DUSK_LANTERNS.w0),
-    w1: pick(lf, 3, DUSK_LANTERNS.w1),
-    ...(Number.isFinite(ls[0]) && Number.isFinite(ls[1]) ? { start: [ls[0] as number, ls[1] as number] as const } : {}),
+    n: DUSK_LANTERNS.n,
+    bunch: DUSK_LANTERNS.bunch,
+    w0: DUSK_LANTERNS.w0,
+    w1: DUSK_LANTERNS.w1,
   });
   // s36 (the Dusk render: the stream reaches the bottom of the frame, its nearest lights big and close): a short string
-  // of its own under the right cliff, drifting out to the field's start; the field itself unchanged. `?ln=0` none,
-  // `?ln=n,x0,y0` while tuning.
-  const lnq = q('ln');
-  const nearN = pick(lnq, 0, DUSK_NEAR.n);
+  // of its own under the right cliff, drifting out to the field's start; the field itself unchanged.
+  const nearN = DUSK_NEAR.n;
   if (nearN > 0) {
     const near = lanternField(62, {
       n: nearN,
       bunch: 1,
       w0: DUSK_NEAR.w,
       w1: 0,
-      start: [pick(lnq, 1, DUSK_NEAR.start[0]), pick(lnq, 2, DUSK_NEAR.start[1])],
+      start: [DUSK_NEAR.start[0], DUSK_NEAR.start[1]],
       end: DUSK_LANTERNS.path[0],
     }).filter((a) => field.every((b) => Math.hypot(a.x - b.x, a.y - b.y) >= 0.8));
     field.unshift(...near);
@@ -333,8 +320,8 @@ export function createDuskLanterns(reducedMotion = false): DuskLanterns {
   // 40–150 m off and high, a lantern is a few pixels, and the pool is what says it is lit (owner video 4).
   // s35b, Task 18a: from Dusk's height the 1.4 m pool and 2.5 m streak lay a wide ellipse with a spike under each
   // lantern, a four-point star; video 4 shows a small halo and a short bar (?lp=1.4,0.8,2.5,0.32 was s16's)
-  const STREAK = { w: pick(lpq, 3, 0.25), l: pick(lpq, 2, 1.0), pool: pick(lpq, 0, 0.6) };
-  const POOL_GAIN = pick(lpq, 1, 0.4);
+  const STREAK = { w: 0.25, l: 1.0, pool: 0.6 };
+  const POOL_GAIN = 0.4;
   const W = Math.max(STREAK.pool * 2.1, STREAK.w * 1.2);
   const root = vec3(a0.x.add(drift.x), 0.012, a0.y.add(drift.y));
   const toEye = vec3(cameraPosition.x.sub(root.x), 0, cameraPosition.z.sub(root.z)).normalize();
@@ -381,9 +368,8 @@ export function createDuskLanterns(reducedMotion = false): DuskLanterns {
     .mul(streakLight.add(pool))
     .mul(DUSK_GLOW * 0.9); // near the paper's own brightness: at this angle the water mirrors most of it
   // s36 (the Dusk render: each lantern sits in a soft warm halo about twice its size; ours had a sharp edge): a quad
-  // per lantern facing the eye, its light falling off from the paper's centre. `?lh=size m,gain` (0 gain: none).
-  const lhq = q('lh');
-  const HALO = { r: pick(lhq, 0, 0.9), gain: pick(lhq, 1, 0.22) };
+  // per lantern facing the eye, its light falling off from the paper's centre.
+  const HALO = { r: 0.9, gain: 0.22 };
   const hg = new InstancedBufferGeometry();
   hg.setAttribute(
     'position',

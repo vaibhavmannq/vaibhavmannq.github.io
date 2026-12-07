@@ -65,10 +65,6 @@ export const DECK_WIND_SHARE = 0.4;
  */
 export const DECK_OUTER = [-3600, 380, -3600, 1400] as const;
 
-/** Pure: is the old deck asked for (`?deck=old`)? */
-export const deckOld = (search = typeof location === 'undefined' ? '' : location.search): boolean =>
-  new URLSearchParams(search).get('deck') === 'old';
-
 /** The highest the deck can reach, metres. */
 export const cloudTop = (cfg: CloudShot): number => cfg.z + TOP_SHARE * cfg.amp;
 
@@ -156,7 +152,7 @@ export function createCloudSea(
   const detail = uniform(1);
   /** metres over which the box's edges fade: 150 at Midnight's eye (its view is built on it), 700 away from it */
   const edgeWidth = uniform(150);
-  const eyeEdge = deckOld() ? 150 : 450;
+  const eyeEdge = 450;
   const [x0, x1, y0, y1] = cfg.box;
 
   /** Height above the deck's level at coast (x, y): a long swell plus sharper crests, both drifting. */
@@ -216,7 +212,7 @@ export function createCloudSea(
   // as dark veins (marble, not cotton).
   // s38 (finish plan §3 VI, 21e; `?deck=old`): at 1920 the 10 m and 4 m lumps read as crumpled foil, not the render's
   // soft cotton; 20 m and 8 m with the finer set weaker, a gentler side toward the moon and softer creases
-  const soft = !deckOld();
+  const soft = true;
   const [bigM, smallM, smallW] = soft ? [20, 8, 0.25] : [10, 4, 0.35];
   const lumpAt = (p: V2): F =>
     // s19 (plan M6 Task 5; owner cloud-sea 3: lumps much smaller and more numerous): 10 m and 4 m (were 16 and 6.7)

@@ -24,10 +24,10 @@ import {
 } from 'three/tsl';
 import {
   BufferAttribute,
+  type Camera,
   DoubleSide,
   Group,
   InstancedBufferAttribute,
-  type Camera,
   InstancedBufferGeometry,
   Mesh,
   MeshBasicNodeMaterial,
@@ -42,17 +42,16 @@ import { mulberry32 } from '../shared/random';
 import { GUST_TIMES, gustAt } from './gust';
 import { FILL_SHARE, HEMI_INTENSITY, type LightUniforms } from './light';
 import type { WorldPart } from './part';
-import { moorOn } from './ridge';
 import { CellCuller, groupByCell, PlantView } from './plantCells';
+import { moorOn } from './ridge';
 import { COVE_STOPS, PLANT, PLANT_STRIDE, type Plants, swayAmplitude } from './scatter';
 import { TUSSOCK_KIND } from './tussocks';
 
 /** The share of a plant's surface that stands upright and takes a low sun from the side (s22). */
 export const BLADE_UP = 0.6;
 
-/** s33 16e, temporary: `?gust=0` turns Sunset's gust off, `?gust=now` starts one at once (to watch it). */
-const GUST_Q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('gust');
-const GUST_ON = GUST_Q === '0' ? 0 : 1;
+/** Sunset's gust (s33 16e) on. */
+const GUST_ON = 1;
 
 /** Flowers this far from their stop's eye (m) are drawn as their far version (farOf; s33, the phone's 2 fps). */
 export const FAR_FROM = 22;
@@ -88,7 +87,12 @@ interface Shape {
  * ~11 ms of ~23 at low on them). Identical vertices (position, bend, part) become one, drawn by index: the same
  * triangles, the same values at every corner, the same picture. Pure.
  */
-export function indexShape(shape: Shape): { pos: Float32Array; bend: Float32Array; part: Float32Array; index: Uint32Array } {
+export function indexShape(shape: Shape): {
+  pos: Float32Array;
+  bend: Float32Array;
+  part: Float32Array;
+  index: Uint32Array;
+} {
   const seen = new Map<string, number>();
   const pos: number[] = [];
   const bend: number[] = [];
@@ -119,15 +123,11 @@ export function indexShape(shape: Shape): { pos: Float32Array; bend: Float32Arra
 
 /** s44 L2 (looks plan, owner kept it): on by default (`?gf=0` the blades before); tall grass blades with a midrib (the edges marked through `part`, below a head's 0.3, so
  * backlit edges glow and the middle stays darker, as real grass against a low sun) and one more joint. */
-export const GF = typeof location === 'undefined' || new URLSearchParams(location.search).get('gf') !== '0';
+export const GF = true;
 /** `part` on a ribbed blade's edge (a head starts at 0.3) */
 export const RIB_EDGE = 0.2;
-/** `?gfk=rim,mid`: the extra backlit glow at a ribbed blade's edge, and its middle's brightness against its edges */
-const GFK = (() => {
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('gfk') ?? '');
-  const v = q.split(',').map((x) => (x === '' ? Number.NaN : Number(x)));
-  return [Number.isFinite(v[0]) ? (v[0] as number) : 1.2, Number.isFinite(v[1]) ? (v[1] as number) : 0.8] as const;
-})();
+/** the extra backlit glow at a ribbed blade's edge, and its middle's brightness against its edges */
+const GFK: readonly number[] = [1.2, 0.8];
 
 function blade(
   s: Shape,
@@ -232,11 +232,7 @@ export function tallTuft(): Shape {
   return s;
 }
 
-const SHORT_BLADES = (() => {
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('sb') ?? '');
-  const v = q.split(',').map((x) => (x === '' ? Number.NaN : Number(x)));
-  return [Number.isFinite(v[0]) ? Math.round(v[0] as number) : 16, Number.isFinite(v[1]) ? (v[1] as number) : 0.032];
-})();
+const SHORT_BLADES: readonly number[] = [16, 0.032];
 /** The short meadow: a low, wide mat of single-triangle blades (scaled to 0.1–0.36 m). */
 export function shortTuft(): Shape {
   const s: Shape = { pos: [], bend: [], part: [] };
@@ -253,21 +249,11 @@ export function shortTuft(): Shape {
 
 /** s44 L1 (looks plan, owner kept it): on by default (`?fl=0` the flowers before); the new flowers: thrift heads near their real size on taller stalks, poppies cupped
  * with rounded petals, light through every petal against the sun. */
-export const FL = typeof location === 'undefined' || new URLSearchParams(location.search).get('fl') !== '0';
-/** the petals' backlight under `?fl=1` (`?flg=`; 0.3 turned Sunset's thrift into a candy-pink wall) */
-const FL_GLOW = (() => {
-  const v = Number.parseFloat(
-    typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('flg') ?? ''),
-  );
-  return Number.isFinite(v) ? v : 0.12;
-})();
-/** thrift head size under `?fl=1` (`?flh=`): half read right up close but vanished at Dusk's and Midnight's 10–30 m */
-const FL_HEAD = (() => {
-  const v = Number.parseFloat(
-    typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('flh') ?? ''),
-  );
-  return Number.isFinite(v) ? v : 0.7;
-})();
+export const FL = true;
+/** the petals' backlight (0.3 turned Sunset's thrift into a candy-pink wall) */
+const FL_GLOW = 0.12;
+/** thrift head size: half read right up close but vanished at Dusk's and Midnight's 10–30 m */
+const FL_HEAD = 0.7;
 
 /**
  * A clump of flowers (coast.py flower_mesh): thin stalks of different heights, each with a round head (thrift is a
@@ -651,21 +637,12 @@ function instances(
   return { a0: new Float32Array(a0), a1: new Float32Array(a1), n: a0.length / 4 };
 }
 
-/** s41 tuning: Sunset's grass bases and cool shade (`?ssg=bases,cool`). */
-const SSG = (() => {
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('ssg') ?? '');
-  const v = q.split(',').map((x) => (x === '' ? Number.NaN : Number(x)));
-  return [Number.isFinite(v[0]) ? (v[0] as number) : 1, Number.isFinite(v[1]) ? (v[1] as number) : 1];
-})();
+/** s41: Sunset's grass bases and cool shade. */
+const SSG: readonly number[] = [1, 1];
 /** s44 (D72 s45, Golden/Sunset grass; compared at full size, old beside new): `?gm=green,glow,glowHue,tipPow,spread`: share of tall grass that stays green (by plant),
  * the backlit glow (GRASS_GLOW), the glow's hue from gold (0) to yellow-green (1), the glow's power along the blade (1:
  * linear in bend; higher keeps it to the tips), its spread plant to plant (0: all alike). `?gm=0,0.45,0,1,0` is the look before. */
-const GM = (() => {
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('gm') ?? '');
-  const v = q.split(',').map((x) => (x === '' ? Number.NaN : Number(x)));
-  const f = (i: number, d: number) => (Number.isFinite(v[i]) ? (v[i] as number) : d);
-  return [f(0, 0.6), f(1, GRASS_GLOW), f(2, 0.3), f(3, 2.5), f(4, 0.7)] as const;
-})();
+const GM: readonly number[] = [0.6, GRASS_GLOW, 0.3, 2.5, 0.7];
 export function createMeadow(plants: Plants, light: LightUniforms, camera?: Camera): Meadow {
   /** s51: the plants in view only (plantCells.ts); without a camera (tests) every plant is drawn */
   const view = camera ? new PlantView(camera) : null;
@@ -940,9 +917,7 @@ export function createMeadow(plants: Plants, light: LightUniforms, camera?: Came
         group.add(mesh);
         const slot = SLOT[shapeIndex] as number;
         const floor = FLOOR[shapeIndex] as number;
-        return [
-          { mesh, g, n, culler, shapeIndex: slot, floor, stopIndex: id === 'route' ? -1 : STOP_IDS.indexOf(id) },
-        ];
+        return [{ mesh, g, n, culler, shapeIndex: slot, floor, stopIndex: id === 'route' ? -1 : STOP_IDS.indexOf(id) }];
       });
     });
   });

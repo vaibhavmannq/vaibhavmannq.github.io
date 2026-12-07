@@ -3,7 +3,15 @@ import { FLIGHT_OVERRIDES, sampleFlight } from '../../src/journey/flights';
 
 import { SHOTS } from '../../src/journey/shots';
 import { BOWL, FALLS_AZ, fallsLayout, wallRadius } from '../../src/world/bowl';
-import { SHELL, SHELL_ROWS, shellBlocks, shellFace, shellGeometry, shellTop, wallKind } from '../../src/world/wallShell';
+import {
+  SHELL,
+  SHELL_ROWS,
+  shellBlocks,
+  shellFace,
+  shellGeometry,
+  shellTop,
+  wallKind,
+} from '../../src/world/wallShell';
 
 const cam = { x: SHOTS.night.cam[0], y: SHOTS.night.cam[1] };
 const azOf = (x: number, y: number) => (Math.atan2(x - BOWL.x, y - BOWL.y) * 180) / Math.PI;
@@ -11,10 +19,9 @@ const g = shellGeometry({ x: -320, y: -330.5 }, cam);
 
 // s37 (finish plan §3 Night 1; R275: "a fence of vertical columns"): one cliff of layered stone
 describe("Night's walls as layered stone (s37)", () => {
-  it('is the same on every visit, and `?wall=columns` keeps the prisms', () => {
+  it('is the same on every visit, and the shell by default', () => {
     expect(shellGeometry({ x: -320, y: -330.5 }, cam).position).toEqual(g.position);
-    expect(wallKind('?wall=columns')).toBe('columns');
-    expect(wallKind('?wall=shell')).toBe('shell');
+    expect(wallKind()).toBe('shell');
   });
 
   it('is wide blocks, not columns: 6-17 m each, a few dozen round the bowl', () => {

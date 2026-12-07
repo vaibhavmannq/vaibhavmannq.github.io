@@ -37,7 +37,7 @@ export interface Pebble {
  * fist), half sunk, and wet (the rock material's sheen over the waterline), so at a low sun their tops glint instead
  * of reading as black beads. `?sd=0` the pebbles before.
  */
-export const SD = typeof location === 'undefined' || new URLSearchParams(location.search).get('sd') !== '0';
+export const SD = true;
 
 export const PEBBLES = { n: SD ? 800 : 500, near: 1.5, far: 30, spread: 0.9, size: 0.42 };
 
@@ -83,8 +83,7 @@ export function pebbleField(groundAt: HeightAt, stop: (typeof PEBBLE_STOPS)[numb
  * wet stones). `?fp=0` Golden's only.
  */
 export function pebbleStops(): (typeof PEBBLE_STOPS)[number][] {
-  const fp = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fp') === '0';
-  return fp ? ['golden'] : [...PEBBLE_STOPS];
+  return [...PEBBLE_STOPS];
 }
 
 /** Shown at their stops and over the first part of the flight away, like Golden's lantern, and the last part in. The

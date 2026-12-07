@@ -29,14 +29,9 @@ export const AURORA_AMBIENT: RGB = [0.02, 0.1, 0.05];
  * (A shadow read inside a caster's colour is a read of the map being drawn: the shadow pass builds a caster's colour for
  * its alpha. WebGPU rejected the pass and every mesh after drew as a silhouette, s44.)
  */
-export const LIVE_SHADOWS = typeof location !== 'undefined' && new URLSearchParams(location.search).get('w1s') !== '0';
-const LIVE_K = (() => {
-  const k = (typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('w1sk') ?? ''))
-    .split(',')
-    .map(Number.parseFloat);
-  const v = (i: number, d: number) => (Number.isFinite(k[i]) ? (k[i] as number) : d);
-  return { far: v(0, 300), map: v(1, 2048), cascades: Number.isFinite(k[2]) ? (k[2] as number) : undefined };
-})();
+// in the browser only (the unit tests build no shadow)
+export const LIVE_SHADOWS = typeof location !== 'undefined';
+const LIVE_K: { far: number; map: number; cascades: number | undefined } = { far: 300, map: 2048, cascades: undefined };
 /**
  * The live shadow's cascades for a device (S2, s45, owner: "2 cascades as you say"): four on a strong GPU, two
  * elsewhere. On this laptop's Intel UHD four cost 4-13 ms a frame (Sunset's meadow casts into each); two save about
@@ -415,25 +410,15 @@ export function createLightUniforms(cascades = 4) {
 export type LightUniforms = ReturnType<typeof createLightUniforms>;
 
 /**
- * How strongly Golden's own grade shows (s35, Task 17d; owner: "Golden only, behind a switch"): `?grade=0` is the look
- * before it, `?grade=0.5` half.
+ * How strongly Golden's own grade shows (s35, Task 17d; owner kept it: "beautiful and amazing"; 0 the look before).
  */
-export const GOLDEN_GRADE = (() => {
-  const v = Number.parseFloat(
-    typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('grade') ?? ''),
-  );
-  return Number.isFinite(v) ? v : 1;
-})();
+export const GOLDEN_GRADE = 1;
 
 /**
  * How far Golden's water goes toward the render's (s35; owner: "try it behind a switch"): darker and violet, the sun's
- * own reflection kept. `?water=old` (or `?water=0`) is the sea before it; D48 keeps every other hour's water.
+ * own reflection kept (0 the sea before it); D48 keeps every other hour's water.
  */
-export const GOLDEN_WATER = (() => {
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('water') ?? '');
-  const v = q === 'old' ? 0 : Number.parseFloat(q);
-  return Number.isFinite(v) ? v : 1;
-})();
+export const GOLDEN_WATER = 1;
 
 /** The glitter's facets drift along the wind at this speed (reference-book §3: capillary ripples ride the wind). */
 export const GLITTER_DRIFT_MS = 0.05;

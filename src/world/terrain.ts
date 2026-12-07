@@ -350,12 +350,7 @@ export function ringGeometry(q: Uint16Array, r: RingMeta, base: GridMeta): Buffe
 }
 
 /** Dusk's turf toward the violet (s41): its share (0 none). `?dkt=`. */
-const DUSK_TURF = (() => {
-  const v = Number.parseFloat(
-    typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('dkt') ?? ''),
-  );
-  return Number.isFinite(v) ? v : 0.6;
-})();
+const DUSK_TURF = 0.6;
 
 export function createTerrain(
   heights: Uint16Array,

@@ -43,28 +43,18 @@ type V3 = Node<'vec3'>;
  * detail: the albedo relative to its own mean (the hour's art colour stays, the grain is real), the normal bent by the
  * scan's (whiteout blend), roughness and occlusion from the scan. Behind `?w2=1` while judged.
  */
-export const W2 = typeof location !== 'undefined' && new URLSearchParams(location.search).get('w2') !== '0';
+export const W2 = typeof location !== 'undefined';
 
 /**
  * Pure: whether this visit loads the scanned surfaces (S2, s45, owner agreed). On this laptop's Intel UHD they cost two
  * thirds of the frames (20-23 fps against a steady 60 without: the rock's and ground's shaders read 70-117 texels a
  * pixel), so they are for strong GPUs only (quality/gpu.ts). `?w2=1` and `?w2=0` decide over the device.
  */
-export function scansFor(search: string, gpu: GpuHints | null): boolean {
-  const q = new URLSearchParams(search).get('w2');
-  if (q === '1') return true;
-  if (q === '0') return false;
+export function scansFor(gpu: GpuHints | null): boolean {
   return strongGpu(gpu);
 }
-/** `?w2k=albedo,normal,keep` while tuning: the scans' strengths (default 1, 1) and how much of the painted ground
- * detail stays under them (default 1: all of it) */
-export const W2K = (() => {
-  const k = (typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('w2k') ?? ''))
-    .split(',')
-    .map(Number.parseFloat);
-  const v = (i: number, d: number) => (Number.isFinite(k[i]) ? (k[i] as number) : d);
-  return { albedo: v(0, 1), normal: v(1, 1), keep: v(2, 1) };
-})();
+/** the scans' strengths and how much of the painted ground detail stays under them (all of it) */
+export const W2K = { albedo: 1, normal: 1, keep: 1 };
 
 export const SURFACE_NAMES = ['rock', 'strata', 'moss', 'sand', 'shingle', 'turf', 'soil'] as const;
 export type SurfaceName = (typeof SURFACE_NAMES)[number];

@@ -55,34 +55,23 @@ type V3 = Node<'vec3'>;
  * ozone over a curved earth, Bruneton 2008/Hillaire 2020) gives each cloud point the sun's colour where it is, so after
  * sunset the high cloud is still lit pink while the low lies in the earth's shadow, lit by the sky alone. Beer-Powder, a
  * two-lobe phase and multiple-scattering octaves (Wrenninge 2013), an energy-conserving step (Hillaire 2016).
- * Behind `?sky=vol` while it is judged; the cards stay the default until the owner picks.
- * `?vcl=light,ambient,density,cover` scales the look while tuning (each × its default).
- * `?vcx=lowCover,lowType,highCover,streak,gain,el,lowFar,sat` overrides the hour's own values (blank keeps one).
+ * Off (s44's full volumetric sky was not picked; s49's high sheet alone is what ships, `highSheetScale`).
  */
-export const volCloudsOn = (search = typeof location === 'undefined' ? '' : location.search): boolean =>
-  new URLSearchParams(search).get('sky') === 'vol';
+export const volCloudsOn = (): boolean => false;
 
-const QS = typeof location === 'undefined' ? new URLSearchParams('') : new URLSearchParams(location.search);
 /** where, into a sheetless hour, the sheet is gone (hour weight): s49, 0.22 left orange-lit cells on the night sky a
  * quarter into move 3 (the sky darkens faster than the hour weight turns) */
 const SFO = 0.08;
-const nums = (key: string, n: number): number[] => {
-  const v = (QS.get(key) ?? '').split(',').map((x) => (x === '' ? Number.NaN : Number(x)));
-  return Array.from({ length: n }, (_, i) => v[i] ?? Number.NaN);
-};
 /**
- * s49 (D80, "cloud need improvement"): the high sheet alone (by default since s49; `?hs=0` the cards alone as before, a number scales its cover) over the cloud
+ * s49 (D80, "cloud need improvement"; owner D85 "Better"): the high sheet alone over the cloud
  * cards: the fine altocumulus cells and cirrus streaks every render's sky has and the cards cannot make. No low layer,
  * no ray march: one sheet per sky pixel, its 1 MB weather texture only.
  */
-export const highSheetScale = (search = typeof location === 'undefined' ? '' : location.search): number => {
-  const v = new URLSearchParams(search).get('hs');
-  if (v === null || v === '') return 1;
-  const n = Number(v);
-  return Number.isFinite(n) && n > 0 ? n : 0;
-};
-const VCL = nums('vcl', 4).map((v) => (Number.isFinite(v) ? v : 1));
-const VCX = nums('vcx', 8);
+export const highSheetScale = (): number => 1;
+/** light, ambient, density, cover: each × its default (s44's tuning, written in) */
+const VCL = [1, 1, 1, 1];
+/** no override of the hours' own values (NaN keeps each hour's: s44's `vcx` tuning, written in) */
+const VCX: number[] = Array.from({ length: 8 }, () => Number.NaN);
 
 /** Each hour's sky of cloud, read off its render (out3) and the owner's references. */
 interface CloudHour {
@@ -160,16 +149,17 @@ const SHEET: Record<StopId, SheetHour> = {
   firstlight: { cover: 0, streak: 0.45, light: 1, amb: 1, dens: 1 },
   sunrise: { cover: 1.0, streak: 0.45, light: 0.7, amb: 1.1, dens: 0.9, sat: 1.45 },
 };
-const VCD = Number(QS.get('vcd') ?? 0);
+/** the debug views (s44): off */
+const VCD: number = 0;
 const EARTH_R = 6_360_000;
 const ATMOS_R = 6_460_000;
 /** the far bank's share behind the eye relative to toward the sun */
 const BANK_BEHIND = 0.45;
 /** multiple scattering: each octave this share as absorbed (lower: more light through thick cloud) */
-const VMS = Number(QS.get('vms') || 0.55);
+const VMS = 0.55;
 /** where the far bank begins and is full (horizontal metres from the eye) */
-const BANK_NEAR = Number(QS.get('vbk')?.split(',')[0] || 4000);
-const BANK_FAR = Number(QS.get('vbk')?.split(',')[1] || 18000);
+const BANK_NEAR = 4000;
+const BANK_FAR = 18000;
 const LOW_BASE = 1200;
 const LOW_TOP = 3200;
 /** the high sheet's altitude, and its optical depth seen straight up at full density */

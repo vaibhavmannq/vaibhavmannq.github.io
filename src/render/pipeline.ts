@@ -38,13 +38,8 @@ import {
 } from 'three/webgpu';
 import { GOLDEN_GRADE, LIVE_SHADOWS, type LightUniforms } from '../world/light';
 
-/** Sunset's share of Golden's grade (s41): `?ssgr=` while tuning; `?ssl=0` none. */
-const SUNSET_GRADE = (() => {
-  const v = Number.parseFloat(
-    typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('ssgr') ?? ''),
-  );
-  return Number.isFinite(v) ? v : 0.8;
-})();
+/** Sunset's share of Golden's grade (s41). */
+const SUNSET_GRADE = 0.8;
 
 import type { Mirror } from '../world/sea';
 import type { AaMode } from './aa';
@@ -179,14 +174,6 @@ export async function createPipeline(
   // the near field's defocus (Task 16j): how much shows, and the eye's clip planes for the depth's distance
   const near = { on: uniform(0), zNear: uniform(0.1), zFar: uniform(1000) };
   const nb = { ...NEAR_BLUR };
-  {
-    const q = (typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('nb') ?? ''))
-      .split(',')
-      .map(Number.parseFloat);
-    (['full', 'none', 'radius'] as const).forEach((k, i) => {
-      if (Number.isFinite(q[i])) nb[k] = q[i] as number;
-    });
-  }
   let nearTex: ReturnType<typeof rtt> | null = null;
   /** TAAU gathers at the scene's size and resolves at the canvas's: like the upscaler, the canvas stays full size */
   const fullCanvas = () => upscale.up || aaNow === 'taau';

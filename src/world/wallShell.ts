@@ -13,9 +13,8 @@ import { BOWL, FALLS_AZ, wallHeight, wallRadius } from './bowl';
  */
 export type WallKind = 'shell' | 'columns';
 export const WALL_DEFAULT: WallKind = 'shell'; // s37: after the full-size review (shots .superpowers/w100/s37/r1, sh12-16)
-export function wallKind(search: string = typeof location === 'undefined' ? '' : location.search): WallKind {
-  const q = new URLSearchParams(search).get('wall');
-  return q === 'shell' || q === 'columns' ? q : WALL_DEFAULT;
+export function wallKind(): WallKind {
+  return WALL_DEFAULT;
 }
 
 /** One turn of the wall measured on its mean line, metres. */
@@ -140,7 +139,19 @@ export function shellBlocks(): Block[] {
   const first = out[0] as Block;
   const last = out[out.length - 1] as Block;
   for (const b of [first, last]) Object.assign(b, { out: 1.3, drop: 0, tier: 9 });
-  out.push({ s0: end, w: 2 * notchS, out: 0, drop: 0, tier: 9, back: 0, crease: 0.6, cw: 0.6, phase: 0, tone: -0.1, grooves: [] });
+  out.push({
+    s0: end,
+    w: 2 * notchS,
+    out: 0,
+    drop: 0,
+    tier: 9,
+    back: 0,
+    crease: 0.6,
+    cw: 0.6,
+    phase: 0,
+    tone: -0.1,
+    grooves: [],
+  });
   return out;
 }
 
@@ -242,8 +253,7 @@ function strataAt(z: number, az: number, b: Block): { relief: number; tone: numb
   const dn = 1 - smooth(cur.z, cur.z + 0.25, zz);
   // a band's relief swells and pinches out along the wall (eroded unevenly)
   const swell = 0.35 + 0.65 * vnoise((rad(az) * BOWL.radius) / 9, j * 1.7, SHELL.seed + 6);
-  const relief =
-    (cur.relief + (next.relief - cur.relief) * up * 0.5 + (prev.relief - cur.relief) * dn * 0.5) * swell;
+  const relief = (cur.relief + (next.relief - cur.relief) * up * 0.5 + (prev.relief - cur.relief) * dn * 0.5) * swell;
   const tone = cur.tone + (next.tone - cur.tone) * up * 0.5 + (prev.tone - cur.tone) * dn * 0.5;
   return { relief, tone, j };
 }
@@ -315,7 +325,11 @@ export const SHELL_ROWS = SHELL.faceRows + 1 + LIP_ROWS + TOP_ROWS + BACK_ROWS;
 /** The rock material's column cell (arch.ts COLUMN): one cell per stratum, so each band takes a tone of its own. */
 const COLUMN = 1.8;
 /** Toward Night's aurora (corona.ts: its main fold's foot, az ~-20, el ~18-25), coast axes. */
-const AUR = [Math.sin(rad(-20)) * Math.cos(rad(25)), Math.cos(rad(-20)) * Math.cos(rad(25)), Math.sin(rad(25))] as const;
+const AUR = [
+  Math.sin(rad(-20)) * Math.cos(rad(25)),
+  Math.cos(rad(-20)) * Math.cos(rad(25)),
+  Math.sin(rad(25)),
+] as const;
 /** Toward Night's moon (shots.json night.moon: az 140, el 22), coast axes. */
 const MOON = [
   Math.sin(rad(140)) * Math.cos(rad(22)),
@@ -370,7 +384,10 @@ export function* shellGeometrySteps(
       const z = SHELL.foot + ((zf - SHELL.foot) * j) / SHELL.faceRows;
       const f = shellFace(az, z, top);
       const w = nearOf(BOWL.x + sa * f.r, BOWL.y + ca * f.r);
-      const rr = w > 0 ? f.r + w * (0.32 * ringNoise(s, z, 0.85, SHELL.seed + 12) + 0.14 * ringNoise(s, z, 2.6, SHELL.seed + 13)) : f.r;
+      const rr =
+        w > 0
+          ? f.r + w * (0.32 * ringNoise(s, z, 0.85, SHELL.seed + 12) + 0.14 * ringNoise(s, z, 2.6, SHELL.seed + 13))
+          : f.r;
       near[i * R + j] = w;
       put(j, rr, z, 0, f);
     }
@@ -459,12 +476,11 @@ export function* shellGeometrySteps(
     // the moon's side (Night's moon, az 140, 22 deg up, behind the eye on the right): the bowl lies in the south rim's
     // shadow, so the light it scatters is baked here: faces turned to it lighter, faces turned away darker, so each
     // block reads round (the render's blocks: a lit flank and a dark one)
-    const toMoon =
-      (normal[v * 3] as number) * MOON[0] + (normal[v * 3 + 1] as number) * MOON[1] + nz * MOON[2];
+    const toMoon = (normal[v * 3] as number) * MOON[0] + (normal[v * 3 + 1] as number) * MOON[1] + nz * MOON[2];
     // and the aurora's (north-west, ~25 deg up): it lights the faces turned to it, most of all the near buttress
-    const toAur =
-      (normal[v * 3] as number) * AUR[0] + (normal[v * 3 + 1] as number) * AUR[1] + nz * AUR[2];
-    const side = 0.72 + 0.6 * clamp01(toMoon) - 0.12 * clamp01(-toMoon) + (0.6 + 0.4 * (near[v] as number)) * clamp01(toAur);
+    const toAur = (normal[v * 3] as number) * AUR[0] + (normal[v * 3 + 1] as number) * AUR[1] + nz * AUR[2];
+    const side =
+      0.72 + 0.6 * clamp01(toMoon) - 0.12 * clamp01(-toMoon) + (0.6 + 0.4 * (near[v] as number)) * clamp01(toAur);
     const nw = near[v] as number;
     light[v] = Math.max(
       0.12,
@@ -479,16 +495,16 @@ export function* shellGeometrySteps(
         ? 0.03 + 0.42 * cushion
         : zn === 2
           ? 0.04 + 0.4 * cushion // s37 ride in: a full cap read as a neon band from above under the aurora
-        : zn === 3
-          ? 0.2
-          : Math.min(
-              1,
-              smooth(0.3, 0.7, nz) * 0.6 +
-                wet +
-                spray * 0.4 +
-                // cushions of moss on the near rock (the left view: its form shows where they catch the aurora)
-                (near[v] as number) * 0.75 * smooth(0.5, 0.7, vnoise(x * 0.45, z * 0.6 + y * 0.3, SHELL.seed + 14)),
-            );
+          : zn === 3
+            ? 0.2
+            : Math.min(
+                1,
+                smooth(0.3, 0.7, nz) * 0.6 +
+                  wet +
+                  spray * 0.4 +
+                  // cushions of moss on the near rock (the left view: its form shows where they catch the aurora)
+                  (near[v] as number) * 0.75 * smooth(0.5, 0.7, vnoise(x * 0.45, z * 0.6 + y * 0.3, SHELL.seed + 14)),
+              );
     // the material's cell pattern laid on the face itself (along the wall x up, its z drift taken out): cells wider
     // than tall, so the per-pixel joints read as bedded, jointed stone, not upright columns; the rim's top and back one
     // cell (moss covers them). The ring's seam (s = L -> 0) lies behind the falls.
@@ -525,7 +541,18 @@ export function shellLedgePlants(): Float32Array {
       const f = shellFace(az, z + 0.6);
       const rr = f.r - 0.6 * b.back * 0.5;
       const scale = 0.9 + 0.6 * r();
-      out.push(3, BOWL.x + Math.sin(rad(az)) * rr, BOWL.y + Math.cos(rad(az)) * rr, z + 0.1, scale, scale, scale, 0, 0, r() * 6.283);
+      out.push(
+        3,
+        BOWL.x + Math.sin(rad(az)) * rr,
+        BOWL.y + Math.cos(rad(az)) * rr,
+        z + 0.1,
+        scale,
+        scale,
+        scale,
+        0,
+        0,
+        r() * 6.283,
+      );
     }
   }
   return Float32Array.from(out);

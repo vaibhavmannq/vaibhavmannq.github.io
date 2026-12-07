@@ -300,18 +300,7 @@ describe('`?nf`: the wide plunge, its skirt, rings and mist band (s37 Task 20d; 
     expect((g.index?.count ?? 0) / 3).toBeLessThan(9000);
   });
 
-  it('reads `?nf=` as on, skirt, rings, band (s36: on by default after round 2, `?nf=0` off)', () => {
-    const g = globalThis as { location?: { search: string } };
-    const keep = g.location;
-    try {
-      g.location = { search: '' };
-      expect(nightFalls()).toEqual({ on: true, skirt: 1, rings: 1, band: 1 });
-      g.location = { search: '?nf=0' };
-      expect(nightFalls().on).toBe(false);
-      g.location = { search: '?nf=1,1.3,0,0.5' };
-      expect(nightFalls()).toEqual({ on: true, skirt: 1.3, rings: 0, band: 0.5 });
-    } finally {
-      g.location = keep;
-    }
+  it('is on with skirt, rings and band at 1 (s51: the `?nf` switch removed)', () => {
+    expect(nightFalls()).toEqual({ on: true, skirt: 1, rings: 1, band: 1 });
   });
 });

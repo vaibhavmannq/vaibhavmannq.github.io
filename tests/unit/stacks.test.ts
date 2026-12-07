@@ -55,12 +55,9 @@ describe('the headland stacks (M2.5 Task 3c)', () => {
     for (let i = 0; i < meta.verts; i++) if ((stacks.position[i * 3 + 2] ?? 0) < 8) expect(stacks.moss[i]).toBe(0);
   });
 
-  it('?stacks=old loads the stacks before Task 19e when the build has them, outside the files list', () => {
+  it("loads today's stacks; the old ones stay outside the files list", () => {
     const old = { ...meta, file: `${HEADLAND_PACK}stacks-old.bin` };
-    expect(stacksMetaFor('?stacks=old', { stacks: meta, stacksOld: old })).toBe(old);
-    expect(stacksMetaFor('?stacks=old', { stacks: meta })).toBe(meta);
-    expect(stacksMetaFor('', { stacks: meta, stacksOld: old })).toBe(meta);
-    expect(stacksMetaFor('?stacks=new', { stacks: meta, stacksOld: old })).toBe(meta);
+    expect(stacksMetaFor({ stacks: meta })).toBe(meta);
     const manifest = JSON.parse(readFileSync('public/world/manifest.json', 'utf8'));
     expect(manifest.files.some((f: { path: string }) => f.path === old.file)).toBe(false);
   });

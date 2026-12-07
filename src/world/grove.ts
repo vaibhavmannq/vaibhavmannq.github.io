@@ -40,12 +40,8 @@ import { FILL_SHARE, HEMI_INTENSITY, type LightUniforms } from './light';
 import { EYE_ONLY_LAYER } from './meadow';
 import type { WorldPart } from './part';
 
-/** s50: the aurora's top light on the crowns at Night (`?rimt=` while tuning; 0 the look before). */
-const RIM_T = (() => {
-  const v = Number(typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('rimt') ?? ''));
-  const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('rimt');
-  return q !== null && q !== '' && Number.isFinite(v) ? v : 1.5;
-})();
+/** s50: the aurora's top light on the crowns at Night (owner D86 "better"; 0 the look before). */
+const RIM_T = 1.5;
 /** One model's simplified wood and leaf cards, in its own frame (coast axes: x east, y north, z up; metres). */
 export interface GroveProto {
   woodPos: Float32Array;
@@ -312,14 +308,7 @@ function leafAtlas(): CanvasTexture {
 const LEAF_EDGE: number[] = [0.8, 5, 8];
 /** s44 L3 (looks plan, owner kept it): on by default (`?tr=0` the look before); the leaf-edge glow also under Golden's sun (up to ~7°; it was Sunset's 1–3° only and
  * Golden's crowns were flat black cut-outs against the gold), not Sunrise's 12°. */
-export const TR = typeof location === 'undefined' || new URLSearchParams(location.search).get('tr') !== '0';
-{
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('lg') ?? '');
-  q.split(',').forEach((v, i) => {
-    const n = Number.parseFloat(v);
-    if (Number.isFinite(n) && i < LEAF_EDGE.length) LEAF_EDGE[i] = n;
-  });
-}
+export const TR = true;
 
 /** Leaf colours (linear; Poly Haven island_tree leaves: mean of the leaf texels (0.116, 0.135, 0.014), made greener for
  * the coast's dark olive crowns (owner cove-and-stacks 6, 12); the shrub darker). Bark: a dark grey-brown. */
@@ -567,7 +556,7 @@ export function createLoneTree(grove: GrovePart, groundAt: HeightAt): WorldPart 
   ]);
   // s38 (finish plan §3 VI, Task 21d; `?mt=0` the old dense crown): the crown read as one black blob; whole clumps
   // dropped (Sunset's method, s35) so the aurora and sky show between them and the limbs read, with a faint wood rim
-  const thin = typeof location === 'undefined' || new URLSearchParams(location.search).get('mt') !== '0';
+  const thin = true;
   const protos = thin ? grove.protos.map((p, k) => (k === t.model ? trimCrown(p, LONE_CROWN) : p)) : grove.protos;
   const g = bakeGrove({ instances, protos, woodRim: thin ? WOOD_RIM : 0 }, groundAt);
   const geometry = groveGeometry(g);

@@ -16,15 +16,9 @@ export function decodeStacks(buf: ArrayBuffer, meta: StacksMeta): StacksParts {
 
 export { STACKS_SEEN_FROM, STACKS_SEEN_ON };
 
-/**
- * Which stacks file to load (plan world-to-100 Task 19e, the owner's A/B): `?stacks=old` loads the stacks before the
- * reshape (stacks-old.bin, base.json's `stacksOld`) when the build has them, else today's.
- */
-export function stacksMetaFor(
-  search: string,
-  base: { stacks?: StacksMeta; stacksOld?: StacksMeta },
-): StacksMeta | undefined {
-  return new URLSearchParams(search).get('stacks') === 'old' && base.stacksOld ? base.stacksOld : base.stacks;
+/** Which stacks file to load: today's (the reshape of Task 19e; s51 removed the `stacksOld` A/B). */
+export function stacksMetaFor(base: { stacks?: StacksMeta }): StacksMeta | undefined {
+  return base.stacks;
 }
 
 export function stacksInPlay(state: FrameState): boolean {

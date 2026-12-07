@@ -34,4 +34,7 @@ export const COVE_SEEN_ON: ReadonlySet<FlightKey> = new Set<FlightKey>([
 ]);
 
 /** Flights that draw them only over part of their length (plan M3 Global Constraints: hidden from the far third on). */
-export const COVE_SPAN: Partial<Record<FlightKey, readonly [number, number]>> = { 'dusk>bluehour': [0, 2 / 3], 'bluehour>night': [0.55, 0.85] };
+export const COVE_SPAN: Partial<Record<FlightKey, readonly [number, number]>> = {
+  'dusk>bluehour': [0, 2 / 3],
+  'bluehour>night': [0.55, 0.85],
+};

@@ -58,8 +58,7 @@ export const LEDGE = [15.4, 16.0, 16.5] as const;
 export type FallsKind = 'plunge' | 'shoulder' | 'old';
 export const FALLS_DEFAULT: FallsKind = 'plunge'; // s26 pick: the shoulder's strike read as a broken piece
 export function fallsKind(): FallsKind {
-  const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('falls');
-  return q === 'plunge' || q === 'shoulder' || q === 'old' ? q : FALLS_DEFAULT;
+  return FALLS_DEFAULT;
 }
 /**
  * s37 Task 20d (`?nf=`; Night draft gaps 3 and 9; research m85 §3; owner `waterfall` 5, Abiqua): the plunge 1.5x wider
@@ -76,12 +75,9 @@ export interface NightFalls {
   band: number;
 }
 export function nightFalls(): NightFalls {
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('nf') ?? '');
-  const [o, s, r, b] = q.split(',').map((v) => (v.trim() === '' ? Number.NaN : Number(v)));
-  const k = (v: number | undefined) => (Number.isFinite(v) ? Math.max(0, v as number) : 1);
   // s36: round 1's skirt read as a flat diamond (`nfin-sheet.jpg`); round 2's billowing puffs read as spray at the
-  // foot (`nf2-sheet.jpg`): on by default again, `?nf=0` the plunge before
-  return { on: o !== 0, skirt: k(s), rings: k(r), band: k(b) };
+  // foot (`nf2-sheet.jpg`): on
+  return { on: true, skirt: 1, rings: 1, band: 1 };
 }
 /** Under `?nf`: the alcove's front rows are stumps this far round each side (degrees; was ALCOVE_HALF + 6), the lip
  * row stands to the rim this far (was ALCOVE_HALF), and no drum lies this close (was 7): the wider sheet falls clear. */
@@ -909,10 +905,7 @@ export function createBowl(
   const all = bowlPrisms([{ ...camera, r: shell ? 24 : 4.5 }]);
   // s37: the shell walls keep only the fallen drums of the prisms (the heap at the foot)
   const prisms = shell ? all.filter((p) => p.kind === 2) : all;
-  const d = joinGeometry(
-    bowlGeometry(roundStones ? roundNear(prisms, camera) : prisms, fallsAt),
-    shell,
-  );
+  const d = joinGeometry(bowlGeometry(roundStones ? roundNear(prisms, camera) : prisms, fallsAt), shell);
   const n = d.position.length / 3;
   const position = new Float32Array(n * 3);
   const normal = new Float32Array(n * 3);

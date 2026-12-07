@@ -73,46 +73,22 @@ const RP: number[] = [0.6, 0.5, 0.012];
 /**
  * s49 (scene 1, "light on water"; the Sunset render's tall bright road under the sun): Sunset's road, by its own weight
  * (HourPreset.sunsetLook): × the far road's brightness, the lobe's width (÷ its power) and a third, 12 m facet that
- * keeps glinting where the 2 m ones have faded to their mean, and the far road broken in dashes. `?ssr=gain,width,far,dashes` while tuning (`?ssr=1,1,0,0` before).
+ * keeps glinting where the 2 m ones have faded to their mean, and the far road broken in dashes (owner D85 "Better").
+ * gain, width, far, dashes (1, 1, 0, 0 before).
  */
-const SSR: number[] = (() => {
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('ssr') ?? '');
-  const v = q.split(',').map(Number);
-  const d = [6.5, 0.45, 1, 1];
-  return d.map((x, i) => (q !== '' && Number.isFinite(v[i]) ? (v[i] as number) : x));
-})();
-/** How much of the foam Dusk takes away (s35b, 18e); `?fm=` while tuning. */
-const FOAM_DUSK = (() => {
-  const v = Number.parseFloat(
-    typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('fm') ?? ''),
-  );
-  return Number.isFinite(v) ? v : 0.6;
-})();
+const SSR: number[] = [6.5, 0.45, 1, 1];
+/** How much of the foam Dusk takes away (s35b, 18e). */
+const FOAM_DUSK = 0.6;
 /**
  * s44 L4 (looks plan, owner kept it): on by default; the shore as the owner's beach references show it: a thin bright foam line at the
  * water's edge that runs up the shallows and slides back (swash, a set every ~11 s, its phase drifting along the
  * beach), lace of foam cells left behind it and trailing seaward, in place of the soft pale band. `?sh=0` the shore
  * before. `?shk=period s,reach (m of depth, at most),line m,lace m` while tuning.
  */
-export const SH = typeof location === 'undefined' || new URLSearchParams(location.search).get('sh') !== '0';
-const SHK: number[] = (() => {
-  const d = [11, 0.22, 0.35, 3];
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('shk') ?? '');
-  q.split(',').forEach((t, i) => {
-    const v = Number.parseFloat(t);
-    if (Number.isFinite(v) && i < d.length) d[i] = v;
-  });
-  return d;
-})();
+export const SH = true;
+const SHK: number[] = [11, 0.22, 0.35, 3];
 /** Dusk's wind heading (shots.json dusk world.windAz): the ripples run with it. */
 const DUSK_WIND_AZ = 305;
-{
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('rp') ?? '');
-  q.split(',').forEach((v, i) => {
-    const n = Number.parseFloat(v);
-    if (Number.isFinite(n) && i < RP.length) RP[i] = n;
-  });
-}
 
 /**
  * The swell (plan world-to-100 Phase 2 Task 13, C7 "still water"; reference book §3: "swell arrives in sets"), behind
@@ -134,12 +110,8 @@ const SWELL_MIRROR = 0.34;
 /** Where the swell travels, three.js x and z: from 340° (north-north-west) toward the coast. */
 const SWELL_FROM_DEG = 340;
 export type SeaMode = 'original' | 'swell' | 'waves';
-/** The swell by default since the owner chose it on his phone (s31, D57); `?sea=original` is the water before;
- * `?sea=waves` (review after s45, for the test flight's low skim) adds a wind sea on top of the swell. */
-export const seaMode = (search: string): SeaMode => {
-  const q = new URLSearchParams(search).get('sea');
-  return q === 'original' ? 'original' : q === 'waves' ? 'waves' : 'swell';
-};
+/** The swell since the owner chose it on his phone (s31, D57). */
+export const SEA_MODE: SeaMode = 'swell';
 
 /**
  * `?sea=waves`: a wind sea of short waves, normals only (no level change: R164), so the mirror breaks into moving facets

@@ -21,10 +21,6 @@ export const FAR_STACKS: [number, number, number, number, number][] = [
   [-4.0, 520, 3.6, 8, 5],
 ];
 
-export function farStacksOn(search: string): boolean {
-  return new URLSearchParams(search).get('fst') !== '0';
-}
-
 /** The rocks' mesh in coast axes (x east, y north, z up): lumpy lathed columns with a flared foot. Pure. */
 export function farStacksGeometry(cam: readonly number[]): {
   position: Float32Array;

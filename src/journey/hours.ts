@@ -1,12 +1,8 @@
 import { lerp, smoothstep } from '../shared/math';
 import { SHOTS } from './shots';
 
-/** s50 tuning: where Blue hour's cloud look has gone, leaving it (`?bcn=0` the even fade before). */
-const BCN = (() => {
-  const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('bcn');
-  const v = Number(q);
-  return q !== null && q !== '' && Number.isFinite(v) ? v : 0.3;
-})();
+/** s50 (owner D86): where Blue hour's cloud look has gone, leaving it (0 was the even fade before). */
+const BCN = 0.3;
 
 import {
   type HourPreset,
@@ -75,8 +71,8 @@ export const SKY_FILL: Record<StopId, number> = {
   beforedawn: 1,
   firstlight: 1,
   // s40 (the Sunrise render: the sun low on the right, the headlands backlit, dark with form): less of the dome's light
-  // on the land (light, not the floor: D59's floor is untouched); `?srl=0` the look before
-  sunrise: (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('srl')) === '0' ? 1 : 0.35,
+  // on the land (light, not the floor: D59's floor is untouched); 1 before
+  sunrise: 0.35,
 };
 
 /**
@@ -88,11 +84,9 @@ export const SKY_FILL: Record<StopId, number> = {
  * Dusk the render's arch and stacks are dark silhouettes with reflections; the live fog, the night's heaviest (0.28),
  * paled them into flat ghosts in the horizon's own colour.
  */
-// s35b, Task 18c: 0.4 tried (the arch darker); held at 0.5 until the owner judges it (`?df=,0.4`)
-export const FOG_TRIM: Partial<Record<StopId, number>> = { dusk: 0.5 };
+// s35b, Task 18c: 0.4 tried (the arch darker); 0.5 kept
 // s40 (finish plan §3 IX; the Sunrise render: the arch and stacks crisp and dark on a clear far sea): Sunrise's fog at 0.4
-if (new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('srl') !== '0')
-  FOG_TRIM.sunrise = 0.4;
+export const FOG_TRIM: Partial<Record<StopId, number>> = { dusk: 0.5, sunrise: 0.4 };
 
 /**
  * Long slow ripples on the mirror (s35b, Task 18f; owner: "yes for ripples"; the Dusk render: rings of ripple that
@@ -125,15 +119,8 @@ export const ARCH_GLOW: Partial<Record<StopId, number>> = { bluehour: 1 };
  * `toward` how far the cards toward the glow turn rose and lift on the side they turn to it (default 0.6).
  */
 export const BLUE_CLOUDS: Partial<Record<StopId, number>> = { bluehour: 1 };
-export const BLUE_CLOUD_LOOK = (() => {
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('bcl') ?? '');
-  const [s, a, t] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
-  const strength = Number.isFinite(s) ? Math.max(0, s as number) : 1.2; // s36 shots `bcl-sheet.jpg`: 1,0.22,0.6 too faint; 1.4,0.32,0.9 the render's left
-  const away = Number.isFinite(a) ? Math.min(0.9, Math.max(0, a as number)) : 0.28;
-  const toward = Number.isFinite(t) ? Math.max(0, t as number) : 0.75;
-  return { strength, away, toward };
-})();
-if (BLUE_CLOUD_LOOK.strength === 0) BLUE_CLOUDS.bluehour = 0;
+// s36 shots `bcl-sheet.jpg`: 1,0.22,0.6 too faint; 1.4,0.32,0.9 the render's left
+export const BLUE_CLOUD_LOOK = { strength: 1.2, away: 0.28, toward: 0.75 };
 
 /**
  * Before dawn's and First light's clouds by the hour (s39, finish plan §3 VII/VIII; the renders). Before dawn: a dark
@@ -141,49 +128,25 @@ if (BLUE_CLOUD_LOOK.strength === 0) BLUE_CLOUDS.bluehour = 0;
  * more contrast, bright where they turn to the coming light. First light: the clouds on the sun's side rose, silver-white
  * away from it. Each through its rides; `?dcl=0` the look before (nothing built).
  */
-const DAWN_CLOUDS_ON = (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('dcl')) !== '0';
-export const DAWN_BANK: Partial<Record<StopId, number>> = DAWN_CLOUDS_ON ? { beforedawn: 1 } : {};
-export const DAWN_ROSE: Partial<Record<StopId, number>> = DAWN_CLOUDS_ON ? { firstlight: 1 } : {};
+export const DAWN_BANK: Partial<Record<StopId, number>> = { beforedawn: 1 };
+export const DAWN_ROSE: Partial<Record<StopId, number>> = { firstlight: 1 };
 /**
  * Sunrise's own look (s40, finish plan §3 IX; the Sunrise render: pink-peach streaked stratocumulus lit from below, a
  * crisp far sea, the land backlit by a sun low on the right). A per-hour weight on the cards, the sky and the land; Sunrise
  * and its rides. `?srl=0` the look before (nothing built).
  */
-export const SUNRISE_ON =
-  (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('srl')) !== '0';
-export const SUNRISE_LOOK: Partial<Record<StopId, number>> = SUNRISE_ON ? { sunrise: 1 } : {};
+export const SUNRISE_ON = true;
+export const SUNRISE_LOOK: Partial<Record<StopId, number>> = { sunrise: 1 };
 /**
  * Sunset's and Dusk's own looks (s41, finish plan §3 II/III; the renders). Sunset: cumulus lit pink to gold on the side
  * turned to the sun, violet-mauve shade darker than the sky. Dusk: the clouds' cores a darker violet than the sky, the
  * side turned to the set sun rimmed rose. Per-hour weights on the cards (and what else is listed at each); `?ssl=0`,
  * `?dkl=0` the looks before (nothing built).
  */
-export const SUNSET_ON =
-  (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('ssl')) !== '0';
-export const SUNSET_LOOK: Partial<Record<StopId, number>> = SUNSET_ON ? { sunset: 1 } : {};
-export const DUSK_ON = (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('dkl')) !== '0';
-export const DUSK_LOOK: Partial<Record<StopId, number>> = DUSK_ON ? { dusk: 1 } : {};
-// s40 tuning (temporary): ?gfill= Golden's sky fill
-{
-  const v = Number.parseFloat(
-    typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('gfill') ?? ''),
-  );
-  if (Number.isFinite(v)) SKY_FILL.golden = v;
-}
-// s40 tuning (temporary): ?srt=fogTrim,skyFill,mist for Sunrise
-{
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('srt') ?? '');
-  const [f, k] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
-  if (Number.isFinite(f)) FOG_TRIM.sunrise = f as number;
-  if (Number.isFinite(k)) SKY_FILL.sunrise = k as number;
-}
-// s35b Task 18 tuning (temporary): ?df=skyFill,fogTrim for Dusk
-{
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('df') ?? '');
-  const [f, t] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
-  if (Number.isFinite(f)) SKY_FILL.dusk = f as number;
-  if (Number.isFinite(t)) FOG_TRIM.dusk = t as number;
-}
+export const SUNSET_ON = true;
+export const SUNSET_LOOK: Partial<Record<StopId, number>> = { sunset: 1 };
+export const DUSK_ON = true;
+export const DUSK_LOOK: Partial<Record<StopId, number>> = { dusk: 1 };
 
 /**
  * Blue hour's silhouettes (s36, Task 19d; the Blue hour render: arch and stacks near-black against the bright low sky,
@@ -198,20 +161,8 @@ export const DUSK_LOOK: Partial<Record<StopId, number>> = DUSK_ON ? { dusk: 1 } 
  * dark pixel of the frame, the rock's reflection and the darkest water too, not only the rock).
  */
 export const SILHOUETTE: Partial<Record<StopId, number>> = { bluehour: 1 };
-export const BLUE_SILHOUETTE = (() => {
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('bh') ?? '');
-  const [d, r, f] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
-  const dark = Number.isFinite(d) ? Math.min(1, Math.max(0, d as number)) : 1;
-  const rim = Number.isFinite(r) ? Math.max(0, r as number) : dark;
-  // s36: the floor at 0.4 by default (the arch and stacks near-black as the render; shots `bh-sheet.jpg`): the owner's
-  // blacks call (D56/D59), so `?bh=0` is the look before and `?bh=1,1,1` keeps the floor as it was
-  // s36, owner (D59 reconfirmed): not the renders' blacks; the floor stays `today` by default (`?bh=1,1,0.4` the darker try)
-  const floor = Number.isFinite(f) ? Math.max(0, f as number) : 1;
-  return { dark, rim, floor };
-})();
-if (BLUE_SILHOUETTE.dark === 0 && BLUE_SILHOUETTE.rim === 0) SILHOUETTE.bluehour = 0;
-if (BLUE_SILHOUETTE.floor !== 1)
-  SHADOW_FLOOR.bluehour = SHADOW_FLOOR.bluehour.map((c) => c * BLUE_SILHOUETTE.floor) as RGB;
+// s36, owner (D59 reconfirmed): not the renders' blacks; the floor stays `today` (× 1; 0.4 was the darker try)
+export const BLUE_SILHOUETTE = { dark: 1, rim: 1, floor: 1 };
 
 /**
  * Night's walls as dark rock (s37, Task 20b; the Night render: dark brown basalt with soft horizontal banding, moss only
@@ -226,16 +177,8 @@ if (BLUE_SILHOUETTE.floor !== 1)
  * the aurora's olive light on the moss line at the water (default 1).
  */
 export const NIGHT_WALLS: Partial<Record<StopId, number>> = { night: 1 };
-export const NIGHT_WALL_LOOK = (() => {
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('nw') ?? '');
-  const [s, d, b, m] = q.split(',').map((v) => (v === '' ? Number.NaN : Number(v)));
-  // s36 brutal review: brown made the prism walls read as a wooden picket fence: off by default, `?nw=1`
-  const strength = Number.isFinite(s) ? Math.min(1, Math.max(0, s as number)) : 0;
-  const dark = Number.isFinite(d) ? Math.max(0, d as number) : 0.7; // s36 shots `s36/nw`: 0.8,0.25 read as a fence of planks; 0.7,0.35 nearer the render
-  const band = Number.isFinite(b) ? Math.min(0.9, Math.max(0, b as number)) : 0.35;
-  const moss = Number.isFinite(m) ? Math.max(0, m as number) : 1;
-  return { strength, dark, band, moss };
-})();
+// s36 brutal review: brown made the prism walls read as a wooden picket fence: off (strength 0)
+export const NIGHT_WALL_LOOK = { strength: 0, dark: 0.7, band: 0.35, moss: 1 };
 NIGHT_WALLS.night = NIGHT_WALL_LOOK.strength;
 
 /**
@@ -246,24 +189,15 @@ NIGHT_WALLS.night = NIGHT_WALL_LOOK.strength;
  * pixels under 4x its own luminance, so the falls, lanterns, corona and its mirror keep their colour; only Night, through
  * its rides (Midnight keeps its own).
  */
-export const NIGHT_BLACKS = (() => {
-  const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('nb');
-  const v = q === null || q === '' ? Number.NaN : Number(q);
-  return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0; // s36, owner (D59 reconfirmed): `today` by default; `?nb=0.6` the darker try
-})();
-if (NIGHT_BLACKS !== 0) SHADOW_FLOOR.night = SHADOW_FLOOR.night.map((c) => c * (1 - NIGHT_BLACKS)) as RGB;
+// s36, owner (D59 reconfirmed): `today` (0); 0.6 was the darker try
+export const NIGHT_BLACKS = 0;
 
 /**
  * First light's mist (s39; the First light render: a thin blue-grey haze at the headland's foot, its reflection dark and
  * crisp; at 1 the band glowed white and paled the mirror): 0.3. `?fm=1` the mist before (the owner's call: the s22 bolder
  * mist came from his mist photos). Sunrise keeps the same share of it as before (0.35 of First light's).
  */
-const FIRST_MIST = (() => {
-  const v = Number.parseFloat(
-    typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('fm') ?? ''),
-  );
-  return Number.isFinite(v) ? v : 0.3;
-})();
+const FIRST_MIST = 0.3;
 export const MIST: Record<StopId, number> = {
   golden: 0,
   sunset: 0,

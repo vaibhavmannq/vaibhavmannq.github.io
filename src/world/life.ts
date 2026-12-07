@@ -277,12 +277,9 @@ function petals(t: number, world: Pick<WorldState, 'windAz' | 'beaufort'>, groun
   }
 }
 
-/** A mote's flare toward the sun: the lobe's power and its gain over the key light (`?mote=lobe,gain` while tuning). */
-const MOTE_TUNE = (typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('mote') ?? ''))
-  .split(',')
-  .map(Number.parseFloat);
-const MOTE_LOBE = Number.isFinite(MOTE_TUNE[0]) ? (MOTE_TUNE[0] as number) : 3;
-const MOTE_GAIN = Number.isFinite(MOTE_TUNE[1]) ? (MOTE_TUNE[1] as number) : 40;
+/** A mote's flare toward the sun: the lobe's power and its gain over the key light. */
+const MOTE_LOBE = 3;
+const MOTE_GAIN = 40;
 /** How many motes hang in Sunset's air (Task 16g). */
 export const MOTES = 300;
 
@@ -418,13 +415,7 @@ export function lifeSprites(
     if (has('bat')) bats(timeS, out);
     if (stop === 'sunrise') flock(sinceS, groundAt, out);
     if (has('petal')) petals(timeS, world, groundAt, out);
-    if (
-      has('mote') &&
-      !(typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('s34off') ?? '')).includes(
-        'mote',
-      )
-    )
-      motes(timeS, world, groundAt, out);
+    if (has('mote')) motes(timeS, world, groundAt, out);
     if (stop === 'sunset') gustPetals(timeS, world, groundAt, gust, out);
   }
   if (has('dew')) dew(timeS, groundAt, reduced, out);

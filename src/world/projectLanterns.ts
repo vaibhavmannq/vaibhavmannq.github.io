@@ -52,9 +52,8 @@ export const MAX_LANTERNS = 6;
 export const SCALE = 1.7;
 const GLOW = 1.05;
 const LIFT = 0.35;
-/** `?pl=old`: the project lanterns before Task 20e (s37). */
-const OLD_PL =
-  (typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('pl') ?? '')) === 'old';
+/** the project lanterns before Task 20e (s37): no */
+const OLD_PL = false;
 /** Task 20e: the float shrunk under the paper (xz, y), as Golden's (D61), so the paper sits on the water. */
 const FLOAT_IN = { xz: 0.78, y: 0.4 };
 
@@ -229,10 +228,7 @@ export function createProjectLanterns(reduced: boolean): ProjectLanterns {
   }
   // Task 20e (`?plw=streak w,streak l,pool r,pool gain,halo r,halo gain`, metres before SCALE, while tuning)
   function newWater() {
-    const q = (typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('plw') ?? ''))
-      .split(',')
-      .map((v) => (v === '' ? Number.NaN : Number(v)));
-    const pick = (i: number, d: number) => (Number.isFinite(q[i]) ? (q[i] as number) : d);
+    const pick = (_i: number, d: number) => d;
     // the streak a little over half the paper's width, about four lanterns long; the pool round, under 2 m across;
     // the halo about twice the paper (Dusk's s36)
     const S = { w: pick(0, 0.24) * SCALE, l: pick(1, 1.6) * SCALE };

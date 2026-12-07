@@ -208,7 +208,9 @@ export class Governor {
       return null;
     }
     this.slowWindows = 0;
-    if (slowFrames < this.options.upRatio * this.targetMs) this.fastHere += 1;
+    // s51: only a fast window in motion earns the second chance: at rest frames are cheap and say nothing about rides
+    // (this laptop held mid only while resting at Golden, earned it, and stuttered ~3 s on mid at the end of move 1)
+    if (slowFrames < this.options.upRatio * this.targetMs && mostlyMoving) this.fastHere += 1;
     if (slowFrames < this.options.upRatio * this.targetMs) {
       // A fast window at rest neither vouches for a higher tier nor breaks a run of fast moving ones.
       if (!mostlyMoving) return null;

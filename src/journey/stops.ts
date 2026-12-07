@@ -28,10 +28,7 @@ const LABELS: Record<StopId, [string, string, string]> = {
  * framing; toward the sun the arch and stacks leave and the view is an empty meadow).
  */
 function sunriseTurn(): { yaw: number; pitch: number } | null {
-  const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('sunrise');
-  if (q === null) return null;
-  const yaw = q === 'sun' ? 12 : Number(q);
-  return Number.isFinite(yaw) ? { yaw, pitch: -3 } : null;
+  return null;
 }
 
 /** The nine stops, at the render cameras (spec §5). */

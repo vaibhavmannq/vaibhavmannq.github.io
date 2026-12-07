@@ -50,12 +50,8 @@ type F = Node<'float'>;
  * where Night's first-trip hitch lives, R38): fireflies as sprites, reeds as instanced blades in the near shallows.
  */
 
-/** s36: the new reeds' light (Task 20f), a third of the agent's first value; `?nrb=` while tuning. */
-const REED_LIGHT = (() => {
-  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('nrb') ?? '');
-  const n = Number.parseFloat(q);
-  return Number.isFinite(n) ? n : 0.25;
-})();
+/** s36: the new reeds' light (Task 20f), a third of the agent's first value. */
+const REED_LIGHT = 0.25;
 export const FIREFLIES = 72;
 export const REEDS = 170;
 /** A flash: on about ¾ s (book §6: one flash of ~¾ s every 5–6 s, measured 5.9 ± 0.6 s). */
@@ -152,14 +148,10 @@ export function reedPlants(n = REEDS): Float32Array {
  * boxy drums near the eye; otherwise the reeds stand in dense clumps in both lower corners and along the buttress's
  * foot, and the drums within ROUND_NEAR m of the eye are rounded stones (bowl.ts).
  */
-export function nightReedsOn(search: string): boolean {
-  return new URLSearchParams(search).get('nr') !== '0';
-}
-/** Task 20g (gap 6): `?ff=0` keeps M5's fireflies (2–3 px specks); otherwise warm bokeh discs near the lens, trails far. */
-export function nightFliesOn(search: string): boolean {
-  // s36 brutal review: hard-edged discs like soap bubbles, too big and too many: off by default, `?ff=1`
-  return new URLSearchParams(search).get('ff') === '1';
-}
+export const NIGHT_REEDS_ON = true;
+/** Task 20g (gap 6): warm bokeh discs near the lens, trails far; off, M5's fireflies (2–3 px specks) kept (s36 brutal
+ * review: hard-edged discs like soap bubbles, too big and too many). */
+export const NIGHT_FLIES_ON = false;
 
 /** The clumped reeds at the high tier (D54: low draws a share of every clump, never fewer clumps). */
 export const CLUMP_BLADES = 800; // s37 (finish plan §3 Night 2): sparser (was 1500)
@@ -277,12 +269,9 @@ export function fireflyHomesNear(n = FIREFLIES): Float32Array {
 /** Where the pointer last met the water at Night (three.js x, z) and when (s); boot.ts writes it, the part reads it. */
 export const nightLure = { x: 0, z: 0, atS: -1e9 };
 
-export function createNightLife(
-  reduced: boolean,
-  search: string = typeof location === 'undefined' ? '' : location.search,
-): WorldPart {
-  const newFlies = nightFliesOn(search);
-  const newReeds = nightReedsOn(search);
+export function createNightLife(reduced: boolean): WorldPart {
+  const newFlies = NIGHT_FLIES_ON;
+  const newReeds = NIGHT_REEDS_ON;
   const group = new Group();
   const weight = uniform(0);
   /** the lure point (three.js), eased, and how far the fireflies have come to it (0..1) */
@@ -341,7 +330,9 @@ export function createNightLife(
     // it, warmer (the halo amber, the core pale gold) instead of a bare yellow-green dot
     const HALO_ROOM = 2.8;
     fm.scaleNode = vec2(px.mul(HALO_ROOM).mul(dist).mul(pxAngle));
-    const q = uv().sub(0.5).mul(2 * HALO_ROOM);
+    const q = uv()
+      .sub(0.5)
+      .mul(2 * HALO_ROOM);
     const core = exp(dot(q, q).mul(-7));
     const halo = exp(dot(q, q).mul(-0.55)).mul(0.22);
     const col = mix(vec3(1.0, 0.72, 0.22), vec3(1.0, 0.95, 0.72), core.mul(glow));
