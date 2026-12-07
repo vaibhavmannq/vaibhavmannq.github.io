@@ -51,6 +51,16 @@ The test Chrome's normal profile caches the old build's shaders; compare loads o
    and moves (`.superpowers/s50/all.mjs`, `shots.mjs`, `moving.mjs`; set RIDE_URL; `__app` needs a dev server);
    owner review (old top / new bottom); ship on his word; HANDOVER close (the D79/D80 plan ends with s51).
 
+## State at the end of part 1
+
+- Unit tests 663/663 and `tsc --noEmit` clean at 5e49754; Biome's 2 errors (light.test.ts, trimCrown.test.ts forEach
+  returns) were already in 280cb80.
+- Every server and the test Chrome stopped; start fresh (dev 5193; old-code dev 5194 from `../wt-head`, which stays
+  detached at 280cb80 for A/B; its node_modules is a junction, never delete it recursively).
+- Small leftovers from the switch removal, harmless: `skyMode()` in `skyClouds.ts` is no longer called (delete it);
+  `npx tsc --noEmit` reports nothing else unused.
+- The old-build production bundle for A/B was in the scratchpad (gone); rebuild it from `../wt-head` if needed.
+
 ## Tools (`.superpowers/s51/`, not in git)
 
 `ride.mjs` (prod ride: fps per move, tier and gov marks), `load.mjs` (load timeline), `early.mjs` (long frames after
