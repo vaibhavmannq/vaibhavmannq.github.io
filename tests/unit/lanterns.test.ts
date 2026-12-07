@@ -66,13 +66,15 @@ describe("Dusk's lanterns (plan M3 Task 5; owner lanterns video 4; reference boo
     expect(mid.some((v) => v === 1) && mid.some((v) => v === 0)).toBe(true);
   });
 
-  it('are drawn at Dusk and on the flights’ near halves only', () => {
+  it('are drawn at Dusk, at Sunset and all the way in from it, and the near part out', () => {
     const at = (kind: 'stop' | 'flight', a: string, b: string, t: number) =>
       duskLanternsInPlay({ kind, a: STOP_IDS.indexOf(a as never), b: STOP_IDS.indexOf(b as never), t });
     expect(at('stop', 'dusk', 'dusk', 0.5)).toBe(true);
     expect(at('flight', 'sunset', 'dusk', 0.6)).toBe(true);
     expect(at('flight', 'sunset', 'dusk', 0.35)).toBe(true);
-    expect(at('flight', 'sunset', 'dusk', 0.2)).toBe(false);
+    // s49 (owner): before the water is in view, not from 0.3 (move 2's gaze sees the inlet off the cliff)
+    expect(at('flight', 'sunset', 'dusk', 0.02)).toBe(true);
+    expect(at('stop', 'sunset', 'sunset', 0)).toBe(true);
     expect(at('flight', 'dusk', 'bluehour', 0.5)).toBe(true);
     expect(at('flight', 'dusk', 'bluehour', 0.8)).toBe(false);
     expect(at('stop', 'golden', 'golden', 0.5)).toBe(false);
@@ -87,11 +89,13 @@ describe("Dusk's lanterns (plan M3 Task 5; owner lanterns video 4; reference boo
       b: STOP_IDS.indexOf(b as never),
       t,
     });
-    expect(duskLitSince(st('flight', 'sunset', 'dusk', 0.3))).toBe(0);
-    const mid = duskLitSince(st('flight', 'sunset', 'dusk', 0.7));
+    expect(duskLitSince(st('stop', 'sunset', 'sunset', 0))).toBe(0);
+    expect(duskLitSince(st('flight', 'sunset', 'dusk', 0.05))).toBe(0);
+    // s49: half lit at the drop off the cliff, all lit at 0.55
+    const mid = duskLitSince(st('flight', 'sunset', 'dusk', 0.3));
     expect(litLevel(0, 20, mid)).toBe(1);
     expect(litLevel(19, 20, mid)).toBe(0);
-    expect(litLevel(19, 20, duskLitSince(st('flight', 'sunset', 'dusk', 0.95)))).toBe(1);
+    expect(litLevel(19, 20, duskLitSince(st('flight', 'sunset', 'dusk', 0.56)))).toBe(1);
     expect(litLevel(19, 20, duskLitSince(st('flight', 'dusk', 'bluehour', 0.1)))).toBe(1);
     expect(duskLitSince(st('stop', 'dusk', 'dusk', 0))).toBeGreaterThan(LIGHT_SPAN + 1);
   });
