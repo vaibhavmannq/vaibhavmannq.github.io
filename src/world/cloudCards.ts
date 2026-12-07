@@ -165,6 +165,18 @@ const SILVER_UNIT = hueOver(0.79, 0.81, 0.9, 0.2126 * 0.79 + 0.7152 * 0.81 + 0.0
  * sky. Unit brightness, linear light. `?src=lift,shade,flat` while tuning. */
 const SR_CREAM = hueOver(1.0, 0.78, 0.62, 0.2126 * 1.0 + 0.7152 * 0.78 + 0.0722 * 0.62);
 const SR_PINK = hueOver(0.98, 0.56, 0.62, 0.2126 * 0.98 + 0.7152 * 0.56 + 0.0722 * 0.62);
+const SR_GOLD = hueOver(1.0, 0.62, 0.3, 0.2126 * 1.0 + 0.7152 * 0.62 + 0.0722 * 0.3);
+/**
+ * s50 (with sky.ts's Sunrise sun): Sunrise's cards toward the sun lit cream-gold, the far ones keep their lilac (the
+ * render). `?srcg=amount,cone power,lift`; `?srcg=0` the look before.
+ */
+const SR_GLOW = (() => {
+  const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('srcg') ?? '');
+  const v = q.split(',');
+  return [1, 1.5, 1.4].map((d, i) =>
+    v[i] !== undefined && v[i] !== '' && Number.isFinite(Number(v[i])) ? Number(v[i]) : d,
+  );
+})();
 const SR_SHADE = hueOver(0.5, 0.32, 0.5, 0.2126 * 0.42 + 0.7152 * 0.28 + 0.0722 * 0.5);
 /** D73: Sunrise's clouds at the other sunlit hours: [shade's lean to the sky's hue, shade's ceiling vs the sky,
  * lit floor (looking into the sun every card turns its shade to us)].
@@ -682,6 +694,13 @@ export function createCloudCards(
       const shadeHue = mix(SR_SHADE, mix(SR_SHADE, skyHue, SR_OTHER[0]), other);
       const shadeC = shadeHue.mul(l.mul(SR_CLOUD.shade).min(skyL.mul(mix(float(0.78), float(SR_OTHER[1]), other))));
       out.assign(mix(out, mix(shadeC, litC, litF), k));
+      // s50: near the sun (Sunrise only) the cards glow gold, their lit parts most (the render's cream-gold edges)
+      const near = max(dot(d, normalize(u.keyDir as unknown as V3)), 0)
+        .pow(SR_GLOW[1] as number)
+        .mul(SR_GLOW[0] as number)
+        .mul(u.sunrise as unknown as F);
+      const goldC = SR_GOLD.mul(lum(out).mul(SR_GLOW[2] as number));
+      out.assign(mix(out, goldC, near.mul(litF.mul(0.6).add(0.4)).min(0.9)));
     });
     return out;
   });

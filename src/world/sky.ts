@@ -484,8 +484,14 @@ export function createSky(
   const SR_SUN = (() => {
     const q = typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('srsun') ?? '');
     const v = q.split(',').map(Number);
-    return [0, 1, 2].map((i, k) =>
-      Number.isFinite(v[i]) && q !== '' ? (v[i] as number) : ([6, 0.8, 0.5][k] as number),
+    // s50 (owner: "the sun is still a pale bloom, not a sunrise"; the Sunrise render): the sky was near white round the
+    // sun after ACES, so no bloom could show. The dome at half its light (Sunrise only), a deep-gold lobe ~25° wide and a
+    // ~8° gold ring: gold toward the sun, mauve away, the disc reads. `?srsun=core,bloom,lobe,deep,lobePow,ring,gain`;
+    // `?srsun=6,0.8,0.5,0,14,0,1` the look before
+    return [0, 1, 2, 3, 4, 5, 6].map((i, k) =>
+      Number.isFinite(v[i]) && q !== '' && v[i] !== undefined && q.split(',')[i] !== ''
+        ? (v[i] as number)
+        : ([14, 2, 1, 1, 6, 0.5, 0.5][k] as number),
     );
   })();
   const sunriseSunFn = Fn(([c, d]: [V3, V3]) => {
@@ -499,10 +505,16 @@ export function createSky(
         .mul(u.road)
         .mul(sunOnly)
         .mul(smoothstep(-0.02, 0.01, d.y));
+      // s50: the dome's light at Sunrise (the sun needs a darker sky to stand out)
+      out.assign(out.mul(mix(float(1), float(SR_SUN[6] as number), u.sunrise)));
       const l = dot(out, vec3(0.2126, 0.7152, 0.0722));
       // the lobe: the sky's own brightness, turned peach and lifted toward the sun
-      const lobe = cs.pow(14).mul(SR_SUN[2]).mul(k);
-      out.assign(mix(out, vec3(1.0, 0.7, 0.5).mul(l.mul(1.25)), lobe.min(0.85)));
+      const lobe = cs
+        .pow(SR_SUN[4] as number)
+        .mul(SR_SUN[2])
+        .mul(k);
+      const tint = mix(vec3(1.0, 0.7, 0.5), vec3(1.0, 0.52, 0.2), SR_SUN[3] as number);
+      out.assign(mix(out, tint.mul(l.mul(1.25)), lobe.min(0.85)));
     });
     return out;
   });
@@ -518,7 +530,11 @@ export function createSky(
         .mul(u.road)
         .mul(sunOnly)
         .mul(smoothstep(-0.02, 0.01, d.y));
-      const bloom = cs.pow(12000).mul(SR_SUN[0]).add(cs.pow(700).mul(SR_SUN[1]));
+      const bloom = cs
+        .pow(12000)
+        .mul(SR_SUN[0])
+        .add(cs.pow(700).mul(SR_SUN[1]))
+        .add(cs.pow(90).mul(SR_SUN[5] as number));
       out.addAssign(vec3(1.0, 0.56, 0.3).mul(bloom).mul(k));
     });
     return out;
