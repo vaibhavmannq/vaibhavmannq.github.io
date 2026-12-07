@@ -1,12 +1,12 @@
 /**
  * The night cursor (plan M8 Task 8; research/owner-sites.md M8, Originkit "Aura Cursor" and "Ribbon Trails"): a soft
- * glow under the pointer with a short trail, only in the night hours (Blue hour to Before dawn) and only for a mouse or
- * trackpad. The system pointer stays; over links, buttons and the project card the glow steps aside. None under
+ * glow under the pointer with a short trail, only at Blue hour (s50, owner: the trail went on over the falls and into the
+ * dawn; Blue hour is where the pointer stirs the sea's sparkle) and only for a mouse or trackpad. The system pointer stays; over links, buttons and the project card the glow steps aside. None under
  * reduced motion. A few DOM dots moved by transform: no canvas, no library.
  */
 
-/** Stops whose hour is night: Blue hour, Night, Deep midnight, Before dawn. */
-const NIGHT = new Set([3, 4, 5, 6]);
+/** The stop whose hour shows the cursor: Blue hour (s50; was Blue hour to Before dawn). */
+const NIGHT = new Set([3]);
 
 /** Pure: how much of the night cursor shows, by the light's turn between the frame's two stops. */
 export function nightWeight(state: { a: number; b: number; hourWeight: number }): number {

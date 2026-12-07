@@ -33,7 +33,6 @@ import { FALL_ROWS, type FallsLayout, nightFalls } from './bowl';
 import type { LightUniforms } from './light';
 import { fbm2, remap } from './noise';
 import type { WorldPart } from './part';
-import { S50_LOOK } from './projectLanterns';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -292,11 +291,7 @@ export function createWaterfall(f: FallsLayout, u: LightUniforms): WorldPart {
   const streams = remap(fbm2(vec2(metres.mul(0.3).add(4.2), clock.mul(0.03)), 1), 0.38, 0.6, 0.75, 1);
   // ragged edges (s26 look: straight ones read as a curtain): the coarse streaks eat into each side a little (a fifth
   // made the ropes braid apart with dark gaps)
-  // s50 (full size: the sheet stood as a straight-sided column; owner waterfall 2, 5, 8 fray into strands low down):
-  // the sides fray more toward the foot
-  const rimZ = f.strands[0]?.rows[0]?.z ?? 37;
-  const lowDown = remap(positionGeometry.y.div(rimZ), 0.7, 0.1);
-  const edge = S50_LOOK && f.wide ? coarse.mul(lowDown.mul(0.08).add(0.09)) : coarse.mul(0.09);
+  const edge = coarse.mul(0.09);
   const sides = across.sub(edge).div(0.1).clamp(0, 1).mul(edge.oneMinus().sub(across).div(0.1).clamp(0, 1));
   // The lip is glassy: one smooth sheet that breaks white over the first few metres (reference book §3); the rows say
   // how white (bowl.ts fallsLayout)
@@ -339,21 +334,16 @@ export function createWaterfall(f: FallsLayout, u: LightUniforms): WorldPart {
     // `?nf` round 2: every puff's edge eaten by noise that climbs through it as it lives (a cloud billowing, no disc),
     // denser low in the puff; faded out near the eye (each class its own distance)
     const ero = fbm2(vec2(q.x.mul(1.3).add(seed.mul(31)), q.y.mul(1.3).sub(life.mul(1.6)).add(seed.mul(17))), 2, 0.6);
-    // s50: softer edges (full size: the puffs read as cotton balls with outlines)
-    const shape = (
-      S50_LOOK
-        ? remap(q.length().add(ero.sub(0.5).mul(1.2)), 1.05, -0.15).pow(2.0)
-        : remap(q.length().add(ero.sub(0.5).mul(1.5)), 1, 0.1).pow(1.4)
-    ).mul(remap(q.y, 1, -0.6, 0.55, 1));
+    const shape = remap(q.length().add(ero.sub(0.5).mul(1.5)), 1, 0.1)
+      .pow(1.4)
+      .mul(remap(q.y, 1, -0.6, 0.55, 1));
     const eye = positionWorld.sub(cameraPosition).length();
     const near = smoothstep(pick(0, NF_CLS.near), pick(1, NF_CLS.near), eye);
     const peak = byCls([0.13, 0.13, NF_SKIRT_ALPHA * nf.skirt, NF_BAND_ALPHA * nf.band]);
     puff = shape
       .mul(sin(life.mul(Math.PI)))
       .mul(peak)
-      .mul(near)
-      // s50: the softer puffs carry less light each; the skirt stays the frame's brightest white (Abiqua)
-      .mul(S50_LOOK ? byCls([1.3, 1.3, 1.9, 1.2]) : float(1));
+      .mul(near);
   }
 
   // the skirt: spray rising slowly from the foot (force 0: ~0.4 m/s), densest low and in the middle
