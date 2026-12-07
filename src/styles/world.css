@@ -1019,50 +1019,6 @@ html.is-flight .sound {
   outline: none;
 }
 
-/* the keys: a small card in the hour's light, top left; `?` opens and closes it */
-.flight-help {
-  position: absolute;
-  top: max(1.25rem, env(safe-area-inset-top));
-  left: max(1.25rem, env(safe-area-inset-left));
-  padding: 1rem 1.25rem;
-  border-radius: 0.9rem;
-  background: rgb(22 14 30 / 0.62);
-  box-shadow: inset 0 0 0 1px rgb(var(--hour) / 0.35);
-  backdrop-filter: blur(8px);
-  font-size: 0.8rem;
-  pointer-events: auto;
-}
-
-.flight-help h2 {
-  margin: 0 0 0.6rem;
-  font-family: Fraunces, Georgia, serif;
-  font-style: italic;
-  font-weight: 400;
-  font-size: 1.05rem;
-}
-
-.flight-help dl {
-  display: grid;
-  grid-template-columns: auto auto;
-  gap: 0.35rem 1rem;
-  margin: 0;
-}
-
-.flight-help dd {
-  margin: 0;
-  color: var(--ink-soft);
-}
-
-.flight-help kbd {
-  display: inline-block;
-  min-width: 1.5em;
-  padding: 0.05em 0.4em;
-  border-radius: 0.3em;
-  box-shadow: inset 0 0 0 1px rgb(var(--hour) / 0.5);
-  font: inherit;
-  text-align: center;
-}
-
 /* no GPU path: one still per rest, cross-fading; the nine stops' stills stay off in the flight */
 html.is-flight .stills {
   display: none;
@@ -1103,7 +1059,7 @@ html.is-stills .rest-stills {
 /*
  * s49 (owner: "focus on the UI UX part as apple does"): two styles in the platform's own idiom. `capsule` (default):
  * one frosted capsule holds the controls; the main action is a filled pill in one fixed place (Go on, Pause, Resume,
- * Fly again swap in it, so nothing jumps); Back, Share and Keys are round icons with a tooltip naming their key; Back
+ * Fly again swap in it, so nothing jumps); Back and Share are round icons with a tooltip naming their key; Back
  * slides in rather than popping. `float`: the same pieces, each its own glass, no capsule. Both: the system font, a
  * soft press, a spring as the bar appears, page dots for the five rests. The old styles stay (`?ui=lantern|glass|line`).
  */
@@ -1156,54 +1112,6 @@ html.is-stills .rest-stills {
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35);
   font: inherit;
   text-align: center;
-}
-
-.fc-keys {
-  pointer-events: auto;
-  padding: 0.2rem 0.1rem;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  cursor: pointer;
-  border-bottom: 1px solid rgb(255 255 255 / 0.3);
-}
-
-.fc-keys:hover,
-.fc-keys:focus-visible {
-  color: var(--ink);
-  border-bottom-color: var(--ink);
-  outline: none;
-}
-
-.flight-help-close {
-  position: absolute;
-  top: 0.55rem;
-  right: 0.55rem;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 0.1);
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.flight-help-close:hover {
-  background: rgb(255 255 255 / 0.2);
-}
-
-.flight-help-close svg {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
 }
 
 html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar {
@@ -1260,13 +1168,13 @@ html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar button:focus-visible
   outline-offset: 2px;
 }
 
-/* the round icons: Back, Share, Keys (their words stay for screen readers) */
-html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar :is(.flight-back, .flight-share, .flight-keys) {
+/* the round icons: Back, Share (their words stay for screen readers) */
+html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar :is(.flight-back, .flight-share) {
   width: 44px;
   padding: 0;
 }
 
-html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar :is(.flight-back, .flight-share, .flight-keys) span {
+html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar :is(.flight-back, .flight-share) span {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1281,7 +1189,7 @@ html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar svg {
   stroke-width: 1.7;
 }
 
-html[data-ui="capsule"] .flight-bar :is(.flight-back, .flight-share, .flight-keys):hover {
+html[data-ui="capsule"] .flight-bar :is(.flight-back, .flight-share):hover {
   background: rgb(255 255 255 / 0.14);
 }
 
@@ -1329,7 +1237,7 @@ html[data-ui="capsule"] .flight-bar .flight-pause:hover {
 }
 
 /* float: each piece its own glass */
-html[data-ui="float"] .flight-bar :is(.flight-back, .flight-share, .flight-keys, .flight-pause) {
+html[data-ui="float"] .flight-bar :is(.flight-back, .flight-share, .flight-pause) {
   background: linear-gradient(180deg, rgb(255 255 255 / 0.18), rgb(255 255 255 / 0.06)), rgb(var(--hour) / 0.1);
   box-shadow:
     inset 0 0.5px 0 rgb(255 255 255 / 0.5),
@@ -1338,7 +1246,7 @@ html[data-ui="float"] .flight-bar :is(.flight-back, .flight-share, .flight-keys,
   backdrop-filter: blur(20px) saturate(1.6);
 }
 
-html[data-ui="float"] .flight-bar :is(.flight-back, .flight-share, .flight-keys, .flight-pause):hover {
+html[data-ui="float"] .flight-bar :is(.flight-back, .flight-share, .flight-pause):hover {
   background: linear-gradient(180deg, rgb(255 255 255 / 0.26), rgb(255 255 255 / 0.1)), rgb(var(--hour) / 0.14);
 }
 
@@ -1393,25 +1301,9 @@ html:is([data-ui="capsule"], [data-ui="float"]).is-flight .sound {
   backdrop-filter: blur(20px) saturate(1.6);
 }
 
-/* the keys card in the same glass */
-html:is([data-ui="capsule"], [data-ui="float"]) .flight-help {
-  font-family:
-    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  padding: 1.1rem 1.35rem 1.2rem;
-  border-radius: 1.1rem;
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.04)), rgb(22 14 30 / 0.5);
-  box-shadow:
-    inset 0 0.5px 0 rgb(255 255 255 / 0.4),
-    inset 0 0 0 0.5px rgb(255 255 255 / 0.16),
-    0 16px 48px rgb(0 0 0 / 0.3);
-  backdrop-filter: blur(24px) saturate(1.5);
-  animation: bar-in 0.4s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
-}
-
 @media (prefers-reduced-motion: reduce) {
   html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar,
   html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar :is(.flight-go, .flight-pause),
-  html:is([data-ui="capsule"], [data-ui="float"]) .flight-help,
   .flight-dots li.is-next {
     animation: none;
   }
@@ -1424,4 +1316,37 @@ html:is([data-ui="capsule"], [data-ui="float"]) .flight-dots {
 
 html:is([data-ui="capsule"], [data-ui="float"]) .flight-caption {
   bottom: max(7.4rem, calc(env(safe-area-inset-bottom) + 6.4rem));
+}
+
+/* s49 (owner: "minimalist, only icons ... or show full only at stops"): in a move the bar is two round icons (Back,
+ * Pause or Resume); at a rest it is in full, Go on with its word. `?ui=icons`: icons only at the rests too. */
+html:is([data-ui="capsule"], [data-ui="float"]) .flight-ui.is-moving .flight-bar .flight-pause,
+html.ui-icons .flight-bar .flight-go {
+  width: 44px;
+  min-width: 44px;
+  padding: 0;
+}
+
+html:is([data-ui="capsule"], [data-ui="float"]) .flight-ui.is-moving .flight-bar .flight-pause span,
+html.ui-icons .flight-bar .flight-go span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+html:is([data-ui="capsule"], [data-ui="float"]) .flight-ui.is-moving .flight-bar .flight-pause {
+  background: transparent;
+}
+
+html[data-ui="capsule"] .flight-ui.is-moving .flight-bar .flight-pause:hover {
+  background: rgb(255 255 255 / 0.14);
+}
+
+html.ui-icons .flight-bar .flight-go svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  stroke-width: 2;
 }

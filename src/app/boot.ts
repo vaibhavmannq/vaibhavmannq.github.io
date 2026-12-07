@@ -1456,10 +1456,12 @@ export async function boot(): Promise<App> {
     window.addEventListener('scroll', () => {
       if (window.scrollY !== 0) window.scrollTo(0, 0);
     });
-    // the controls' style (owner, s47: matched with the world; s49: "as apple does"): `?ui=capsule` (default) or
-    // `float`, the old `lantern|glass|line`
+    // the controls' style (owner, s47: matched with the world; s49: "as apple does"): `?ui=capsule` (default), `icons`
+    // or `float`, the old `lantern|glass|line`
     const ui = new URLSearchParams(location.search).get('ui') ?? '';
     html.dataset.ui = ['float', 'lantern', 'glass', 'line'].includes(ui) ? ui : 'capsule';
+    // `?ui=icons`: the capsule, icons only at the rests too (owner, s49)
+    html.classList.toggle('ui-icons', ui === 'icons');
     scroll.setLocked(true);
     flightUi.on({
       goOn,
@@ -1484,11 +1486,6 @@ export async function boot(): Promise<App> {
       });
     window.addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      // `?` shows the keys; Esc closes them before it pauses anything
-      if (e.key === '?' || (e.code === 'Escape' && flightUi.helpOpen)) {
-        flightUi.toggleHelp(e.key === '?' ? undefined : false);
-        return;
-      }
       if (!flight && !stillsWalk) return;
       // a focused button takes its own Enter and Space
       if ((e.code === 'Enter' || e.code === 'Space') && isButton(e)) return;

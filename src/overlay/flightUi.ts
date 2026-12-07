@@ -5,7 +5,7 @@
  * tint (`--hour`, set by boot.ts), so they read as part of the world (owner, s47).
  *
  * s48 (vision session 2): each rest's line fades in once the camera is still (scenes.ts); the last rest's line gives
- * way to the end card; rest 0 carries a hint of the controls until the first Go on; `?` opens the keys. With no GPU
+ * way to the end card; rest 0 carries a hint of the controls until the first Go on (s49, owner: the keys card and `?` removed). With no GPU
  * path the same controls walk five stills, one per rest (`stillsMode`).
  */
 import type { Phase } from '../journey/flight';
@@ -31,9 +31,6 @@ export interface FlightUi {
   ready(): void;
   on(controls: FlightControls): void;
   show(view: FlightView): void;
-  /** open or close the keys; returns whether they are open */
-  toggleHelp(open?: boolean): boolean;
-  readonly helpOpen: boolean;
   /** no GPU path: show rest `i`'s still (cross-fades from the one before) */
   still(i: number): void;
 }
@@ -50,8 +47,6 @@ const ICON = {
   play: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4v8l6.5-4z"/></svg>',
   again: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M12.5 8a4.5 4.5 0 1 1-1.3-3.2M12 2.5v2.6H9.4"/></svg>',
   share: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10V2.5M5 5.2 8 2.3l3 2.9M3.5 8.5v4.5h9V8.5"/></svg>',
-  keys: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="4" width="13" height="8" rx="1.6"/><path d="M4 6.6h.01M6.5 6.6h.01M9 6.6h.01M11.5 6.6h.01M5 9.4h6"/></svg>',
-  close: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>',
 };
 
 const coarse = () => window.matchMedia('(pointer: coarse)').matches;
@@ -75,26 +70,15 @@ export function mountFlightUi(): FlightUi {
     `<div class="fc-end"><h2 class="fc-name">${END_CARD.name}</h2><p class="fc-line">${END_CARD.line}</p>` +
     `<a class="fc-link" href="${END_CARD.href}">${END_CARD.link} <span aria-hidden="true">→</span></a></div>` +
     '</section>' +
-    // s49 (owner: "the UI UX part as apple does"): page dots for the five rests over the controls; Back, Share and Keys
-    // carry a tooltip with their key (`data-tip`); Keys is a real button (the hint's "? keys" read as one and did nothing)
+    // s49 (owner: "the UI UX part as apple does"): page dots for the five rests over the controls; Back, Pause and Share
+    // carry a tooltip with their key (`data-tip`); in a move the bar is icons only, in full at a rest (owner)
     `<ol class="flight-dots" aria-hidden="true">${'<li></li>'.repeat(REST_STILLS)}</ol>` +
     '<nav class="flight-bar" aria-label="Journey" hidden>' +
     `<button class="flight-back" type="button" aria-keyshortcuts="ArrowLeft" data-tip="Back  ←">${ICON.back}<span>Back</span></button>` +
     `<button class="flight-go" type="button" aria-keyshortcuts="ArrowRight Enter Space">${ICON.go}<span>Go on</span></button>` +
-    `<button class="flight-pause" type="button" aria-keyshortcuts="P Escape" data-tip="P">${ICON.pause}<span>Pause</span></button>` +
+    `<button class="flight-pause" type="button" aria-keyshortcuts="P Escape" data-tip="Pause  P">${ICON.pause}<span>Pause</span></button>` +
     `<button class="flight-share" type="button" data-tip="Share the link" hidden>${ICON.share}<span>Share</span></button>` +
-    `<button class="flight-keys" type="button" aria-keyshortcuts="Shift+Slash" aria-expanded="false" data-tip="Keys  ?">${ICON.keys}<span>Keys</span></button>` +
-    '</nav>' +
-    '<div class="flight-help" role="dialog" aria-label="Keys" hidden>' +
-    `<button class="flight-help-close" type="button" aria-label="Close">${ICON.close}</button>` +
-    '<h2>Keys</h2><dl>' +
-    '<dt><kbd>→</kbd> <kbd>Enter</kbd> <kbd>Space</kbd></dt><dd>Go on to the next scene</dd>' +
-    '<dt><kbd>←</kbd></dt><dd>Back to the scene before</dd>' +
-    '<dt><kbd>P</kbd> <kbd>Esc</kbd></dt><dd>Pause or resume a move</dd>' +
-    '<dt>hold <kbd>Space</kbd></dt><dd>Slow a move down</dd>' +
-    '<dt>drag</dt><dd>Look around at a scene</dd>' +
-    '<dt><kbd>?</kbd></dt><dd>Show or hide these keys</dd>' +
-    '</dl></div>';
+    '</nav>';
   document.body.append(root);
   const $ = <T extends HTMLElement>(sel: string) => root.querySelector(sel) as T;
   const veilEl = $('.flight-veil');
@@ -107,25 +91,11 @@ export function mountFlightUi(): FlightUi {
   const go = $<HTMLButtonElement>('.flight-go');
   const pause = $<HTMLButtonElement>('.flight-pause');
   const share = $<HTMLButtonElement>('.flight-share');
-  const help = $('.flight-help');
-  const keys = $<HTMLButtonElement>('.flight-keys');
   const dots = Array.from(root.querySelectorAll<HTMLLIElement>('.flight-dots li'));
   const dotsEl = $('.flight-dots');
   const stillImgs = Array.from(root.querySelectorAll<HTMLImageElement>('.rest-still'));
-  if (coarse()) {
-    hint.textContent = 'Tap to go on · drag to look around';
-    keys.remove();
-  } else
-    hint.innerHTML =
-      '<kbd>→</kbd> go on · <kbd>←</kbd> back · <button type="button" class="fc-keys"><kbd>?</kbd> keys</button>';
-  const setHelp = (open: boolean) => {
-    help.hidden = !open;
-    keys.setAttribute('aria-expanded', String(open));
-    return open;
-  };
-  keys.addEventListener('click', () => setHelp(help.hidden === true));
-  hint.querySelector('.fc-keys')?.addEventListener('click', () => setHelp(help.hidden === true));
-  $('.flight-help-close').addEventListener('click', () => setHelp(false));
+  if (coarse()) hint.textContent = 'Tap to go on · drag to look around';
+  else hint.innerHTML = '<kbd>→</kbd> go on · <kbd>←</kbd> back · drag to look around';
   let isReady = false;
   let isLast = false;
   let last = '';
@@ -160,12 +130,6 @@ export function mountFlightUi(): FlightUi {
       go.addEventListener('click', () => (isLast ? c.again() : c.goOn()));
       back.addEventListener('click', () => c.back());
       pause.addEventListener('click', () => c.pause());
-    },
-    get helpOpen() {
-      return !help.hidden;
-    },
-    toggleHelp(open: boolean = help.hidden === true) {
-      return setHelp(open);
     },
     still(i) {
       stillImgs.forEach((img, k) => {
@@ -208,9 +172,11 @@ export function mountFlightUi(): FlightUi {
       pause.hidden = !moving;
       pause.innerHTML = phase === 'paused' ? `${ICON.play}<span>Resume</span>` : `${ICON.pause}<span>Pause</span>`;
       pause.setAttribute('aria-pressed', String(phase === 'paused'));
+      pause.dataset.tip = phase === 'paused' ? 'Resume  P' : 'Pause  P';
       back.hidden = !(moving || (phase === 'resting' && rest > 0));
       // the dots: the rests passed, the one here, and (in a move) the one ahead breathing
       dotsEl.hidden = bar.hidden;
+      root.classList.toggle('is-moving', moving);
       dots.forEach((d, k) => {
         d.classList.toggle('is-past', k < rest);
         d.classList.toggle('is-here', k === rest && !moving);

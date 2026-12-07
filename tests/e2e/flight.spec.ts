@@ -55,13 +55,5 @@ test.describe('the four scenes', () => {
     await page.locator('.flight-go').click();
     await expect.poll(shown).toBe(0);
   });
-  test('? opens the keys and Esc closes them', async ({ page }) => {
-    await page.goto('/?nogl');
-    await expect(page.locator('.flight-go')).toBeVisible();
-    await page.keyboard.press('Shift+Slash');
-    await expect(page.locator('.flight-help')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(page.locator('.flight-help')).toBeHidden();
-  });
   // rests, Back, Pause and holding are checked in tests/unit/flight.test.ts and on the laptop ride (ride-flight.mjs)
 });
