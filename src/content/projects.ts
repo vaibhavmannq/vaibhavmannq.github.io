@@ -53,7 +53,8 @@ export const projects: readonly Project[] = [
     kind: 'WebGPU world',
     role: 'Design, code and art direction',
     tools: ['TypeScript', 'Three.js', 'WebGPU and TSL shaders', 'Blender', 'Python', 'Vite'],
-    summary: 'A coast you fly through from golden hour to sunrise: four scenes, drawn live in the browser, at your pace.',
+    summary:
+      'A coast you fly through from golden hour to sunrise: four scenes, drawn live in the browser, at your pace.',
     details: [
       'A real-time world on WebGPU in four scenes, each showing one craft: the cove (light on water), the arch in the flats (composition), the falls under the aurora (effects) and the inlet at sunrise (time of day). Each flight ends at rest; you choose Go on, Back or Pause. The land was built and its light baked in Blender and Python; the sky, sea, grass and light are drawn live each frame by shaders written in three.js’s TSL.',
     ],
