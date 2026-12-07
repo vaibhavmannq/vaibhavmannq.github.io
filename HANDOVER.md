@@ -4,7 +4,16 @@ Read this file first, then `docs/handover/DECISIONS.md`, then the newest file in
 That is the whole ritual: three files, ten minutes, and you know exactly what to do. Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-12-07, s50 restart closed (see `docs/handover/sessions/2026-12-06-s50-falls-and-inlet.md`, its
+Last updated: 2026-12-07, **s51 closed: Coast shipped, the D79/D80 plan is finished (D87).** Log:
+`docs/handover/sessions/2026-12-07-s51-speed-and-switches.md` (parts 1 and 2). s51 (session 5 of 5): plants drawn by
+index and only the cells in view, ~130 tuning switches removed (defaults in source; kept `tier p stop rest hud stills
+webgl nogl aurora gpu up sharp aa ld`), sound context made at load, far parts join after the camera stops, the
+governor's failed climb steps back; move 1 ~32 → ~42 fps, move 2 ~44 → ~50 fps on this laptop, looks unchanged (proof
+in the log, D47 rechecked). Owner: "looks the same, feels smooth on phone - ship it". `world` = 6aac80b, pushed;
+**live at https://vaibhavmannq.github.io/coast/** (coast-deploy f744f59). **No work is planned.** Carried, for the
+owner to pick up or not: first visit ~44 s to Go on (laptop, fresh profile), move 3's smear on the low tier, ~4 s of
+~20 fps at rest 0 after loading, Biome's 2 old errors. Start nothing without the owner.
+Before that: s50 restart closed (see `docs/handover/sessions/2026-12-06-s50-falls-and-inlet.md`, its
 "Restart" section and "Next (exact)"). **2026-12-07 (s50 restart, alone, D86):** the owner kept the falls and lanterns as
 before (`?s50` removed) and the air rush (`?rush` removed); the cursor trail now Blue hour only. Sunrise's sun reads as a
 sunrise (the dome darker at Sunrise, a gold lobe, cards toward the sun cream-gold; `?srsun`, `?srcg`); R3's rim trees lit

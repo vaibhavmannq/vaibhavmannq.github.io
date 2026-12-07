@@ -655,3 +655,8 @@ dawn) now shows at Blue hour only, where the pointer stirs the sea. Push `world`
 session 5 (D85).
 Then, after riding the restart's build (Sunrise's sun, the rim trees, moves 3–4 without dark stretches, Night's
 clouds): "better". The defaults stay (`?srsun`, `?srcg`, `?rimt`, `?bcn` only for A/B until session 5 removes them).
+
+**D87 · 2026-12-07 · (owner, s51b) Ship it.** Shown nine old-top/new-bottom pairs of s51 (speed work, ~130 tuning
+switches removed) against s50 and having ridden on the phone: "yes looks the same, feels smooth on phone - ship it".
+`world` fast-forwarded to s51 and pushed; /coast/ redeployed. The first-visit wait (~44 s on this laptop) did not
+block shipping. The D79/D80 plan (five sessions, s47–s51) is finished.

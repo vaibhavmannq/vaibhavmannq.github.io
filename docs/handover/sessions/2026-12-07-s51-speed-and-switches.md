@@ -70,3 +70,33 @@ the loader), `same.mjs` + `samecmp.py` + `sameleft.py` (the look proof), `parts.
 
 Gotcha: starting a second Vite on a busy port still re-optimises the shared dependency cache (`node_modules/.vite`) and
 breaks the servers already running ("504 Outdated Optimize Dep"): restart them all.
+
+## Part 2 (s51b): check, owner review, ship
+
+Same day, alone on the laptop, in the same worktree.
+
+1. **Docs and the leftover** (6aac80b): `skyMode()` and its test deleted (`SkyMode` stays, used by boot/skies);
+   tool comments (`tools/world/manifest.ts`, `export_parts.py`, `src/assets/manifest.ts`) say `?stacks=old` /
+   `?arch=old` are gone (the old meshes are no longer loaded); HANDOVER §2 opens with a note that every switch named in
+   it is history except `tier p stop rest hud stills webgl nogl aurora gpu up sharp aa ld`. Unit 662/662 (one test
+   fewer: skyMode's), typecheck clean.
+2. **D47** on the s51 dev server (5193), `s50/all.mjs` → `.superpowers/s51/d47/`, compared with s50's `d47b/` per
+   image (mean abs diff, share of pixels > 30): 0.2–3 at most held points; the larger ones (R3 14, m4-1 10, m3-2..4
+   4–7, R1 4.7) looked at full size: only things that move with time (aurora curtains, card drift, lanterns,
+   fireflies, motes). A lantern glow seen through the crater in m3-4 is smaller in the new frame: the lanterns' drift
+   phase. Moving shots of all four moves (`s50/moving.mjs` → `s51/mv1..4/`): nothing broken; move 4's banked view
+   shows the hazed far coast as an arc (same in the held frames, s50 too). Move 3's low-tier smear as known.
+3. **Owner review**: page https://claude.ai/artifact/T9qF1KwnfhgpJH5pBpkunV (nine old-top/new-bottom pairs,
+   `.superpowers/s51/show/`). Owner: **"yes looks the same, feels smooth on phone - ship it"** (D87).
+4. **Shipped**: `world` fast-forwarded 280cb80 → 6aac80b in the main checkout and pushed; /coast/ rebuilt
+   (`BASE=/coast/`, `dist-coast`, index-C1rg6vkg.js) and pushed to `vaibhavmannq/coast` (f744f59; the first redeploy
+   since s48, so sessions 3–5 all went live together).
+
+## The D79/D80 plan ends here
+
+Five sessions (s47–s51) done; Coast is live with four scenes, the viewer in control. Carried, not scheduled (start
+nothing without the owner):
+- First visit ~44 s to Go on on this laptop (fresh profile); idea: show Go on before the far parts finish.
+- Move 3's smear on the low tier (high keeps the plain sharp); the upscaler costs 4–9 fps (a cheaper form untried).
+- ~4 s at ~20 fps at rest 0 after loading while the cloud sea and falls compile.
+- Biome's 2 old errors (light.test.ts, trimCrown.test.ts forEach returns); `horizon.spec.ts` (pre-existing).
