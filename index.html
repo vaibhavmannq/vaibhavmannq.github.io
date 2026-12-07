@@ -26,6 +26,12 @@
     <!-- stage A starts with the manifest (plan M8 Task 10): fetched with the page, not after the script runs -->
     <link rel="preload" href="/world/manifest.json" as="fetch" crossorigin />
     <title>Coast · Vaibhav Mann</title>
+    <!-- s49 (owner saw the bare text flash for a split second): night and nothing else until world.css arrives; world.css
+         sets body back to opacity 1 (the dev server injects CSS from the script, after the first paint) -->
+    <style>
+      html { background: #1a1220; }
+      body { margin: 0; opacity: 0; }
+    </style>
     <!-- owner, s33: the name and line hidden while the views are judged; back in M9 (?name=on shows them) -->
     <script>
       if (new URLSearchParams(location.search).get('name') !== 'on') document.documentElement.classList.add('no-masthead');
