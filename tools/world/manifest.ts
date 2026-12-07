@@ -54,6 +54,12 @@ const files: FileEntry[] = walk(world)
   .filter((path) => !INLINED.has(path))
   // sound loads only after the visitor turns it on (plan M8 Task 9), outside the speed bar and the place budgets
   .filter((path) => !path.startsWith('sound/'))
+  // the volumetric clouds' noise (volClouds.ts) is fetched by the sky itself: weather.bin (1 MB) for the high sheet
+  // (s49, on by default), shape/detail only for `?sky=vol`; outside the files list (it failed here: "no stop rule")
+  .filter((path) => !path.startsWith('clouds/'))
+  // also fetched by their own address, never through this list (s49: each broke the run with "no stop rule"): the
+  // loading screen's stills (world.css), the flight's no-GPU stills (flightUi.ts), the scanned surfaces (surface.ts)
+  .filter((path) => !/^stills\/(golden-ld|rest-)/.test(path) && !path.startsWith('surfaces/'))
   // the stacks before Task 19e's reshape load only on the owner's `?stacks=old` A/B: outside the place budget
   .filter((path) => path !== STACKS_OLD && path !== ARCH_OLD)
   .sort()

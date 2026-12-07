@@ -393,8 +393,8 @@
   },
   {
    "path": "light/light.json",
-   "bytes": 1486,
-   "sha256": "b16888832f1577d9f8d2d8d648252f0b79e4912f39017a78a143ff61467726be",
+   "bytes": 1391,
+   "sha256": "25f8010e9b5496ffaf4904c489511b067300a1973a0aacbac66e4868d78ceef0",
    "stage": "B",
    "stops": "all"
   },
