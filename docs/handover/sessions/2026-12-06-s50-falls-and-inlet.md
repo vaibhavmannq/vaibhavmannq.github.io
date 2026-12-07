@@ -83,6 +83,8 @@ For the owner, old top, new bottom: `.superpowers/s50/show3/` (`r4-sun`, `r3-tre
 
 ## Next (exact)
 
+**Owner rode the restart's build: "better" (D86).**
+
 My verdict, full size, rounded down: R4 ~64 → ~72 % (a sunrise sky at last; the disc soft, not a crisp ball; the sea
 under it still pale); R3 ~72 → ~74 % (trees read; the old spray and lanterns, the owner's pick); move 3 ~55 → ~66 % (the
 aurora from the second point, mirrored; the plain still bare at its end, and smeared at the low tier); move 4 ~58 →

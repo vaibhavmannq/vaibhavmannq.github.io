@@ -653,3 +653,5 @@ ride: "in blue hour you can interact with water and create blue dots ... but the
 hour and continue to waterfall and sunrise": the night cursor (M8 Task 8, a glow and a dot trail at Blue hour to Before
 dawn) now shows at Blue hour only, where the pointer stirs the sea. Push `world` on his word; /coast/ waits for
 session 5 (D85).
+Then, after riding the restart's build (Sunrise's sun, the rim trees, moves 3–4 without dark stretches, Night's
+clouds): "better". The defaults stay (`?srsun`, `?srcg`, `?rimt`, `?bcn` only for A/B until session 5 removes them).
