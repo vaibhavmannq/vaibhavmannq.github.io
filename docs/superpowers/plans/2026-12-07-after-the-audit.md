@@ -3,6 +3,14 @@
 Source: `docs/handover/research/2026-12-07-s52-audit.md` (read it first: every "why" is there with its evidence).
 State at writing: `world` = ee0584b (pushed, live at /coast/ from coast-deploy f744f59). Branch `s52` holds only docs.
 
+**Read `docs/superpowers/specs/2026-12-07-coast-north-star.md` first (D89).** It sets the direction to the end
+("you are the wind"), the stages and the finish line. This file is the repair work that the north star cites by
+letter; its own session table at the bottom is replaced by the north star's §5. Where the two differ, the north star
+wins. Changes that follow from it: in Phase C keep `src/journey/clearance.ts`, `look.ts`, and the pointer and tilt
+input (the wind's steering needs them); Phase E is aimed by the north star's §4.1 and §4.3 (a low, slow, steered
+corridor), so do E0 (the route plot and references) but not E1's high-camera reroutes; the "rules that hold" below
+about the owner's earlier design decisions (D26, D47/D48, D84, D86 and the like) no longer bind: D89 lifted them.
+
 **Nothing here is approved by the owner yet.** He asked for the audit and for this preparation. Section 0 lists what
 he must answer; every question has a default ("my call") so work is never blocked. Tell him the calls you took.
 

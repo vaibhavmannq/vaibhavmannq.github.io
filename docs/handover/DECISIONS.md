@@ -670,3 +670,14 @@ visible when the camera goes through it") and asked what else was left out. Last
 session "so it won't have to think itself". Result: `docs/handover/research/2026-12-07-s52-audit.md` and
 `docs/superpowers/plans/2026-12-07-after-the-audit.md`. D79's "then ship and stop" is reopened by the owner's question;
 what gets built is his to pick (the plan's Q1–Q8).
+
+**D89 · 2026-12-07 · (owner, s52) The earlier decisions no longer bind; go outside the box; make it mean something.**
+On the first preparation: "this works for just the next session, i want the findings ... to be so helpful that it helps
+till the end and please forget about the rules i have imposed as decision - i give you permission to go outside the
+box - let this work mean something and i mean something amazing and impactful with class." So: no earlier D-number
+limits the direction (D79's on-rails four scenes and "then stop", D26's pace, D47/D48 on the water, D84's move times,
+D86's cursor trail, D82 and the rest). What still holds, as working practice and not as design rules: his taste as the
+baseline to beat (old-top/new-bottom), honest measuring and scoring, push and deploy on his word, care for his machine.
+Proposed direction: `docs/superpowers/specs/2026-12-07-coast-north-star.md` ("you are the wind": the visitor steers a
+low glide and the world answers; the night's hour in the visitor's hand at rests; the making shown; a floor of load,
+picture and honesty). **Not yet approved:** Stage 0 builds a rough prototype for him to fly; his answer there decides.
