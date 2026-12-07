@@ -67,7 +67,9 @@ export function installLoadingScreen(): LoadingScreen | null {
   let gone = false;
   const paint = () => {
     if (gone) return;
-    const p = shownShare(performance.now(), real);
+    // s49 (owner: "when it reaches 100 there's still delay"): the parts all in is not the world ready (it still waits
+    // for calm, up to LD_CALM_CAP_MS): 100 only as the screen leaves
+    const p = shownShare(performance.now(), Math.min(real, 0.99));
     // only real steps reach the style (the CSS eases between them): a style change a frame would repaint the still's blur
     if (Math.abs(p - lastSet) >= 0.01) {
       el.style.setProperty('--p', p.toFixed(3));
@@ -84,7 +86,9 @@ export function installLoadingScreen(): LoadingScreen | null {
     },
     leave() {
       real = 1;
-      paint();
+      el.style.setProperty('--p', '1');
+      const pct = el.querySelector<HTMLElement>('[data-ld-pct]');
+      if (pct) pct.textContent = '100';
       window.clearInterval(timer);
       gone = true;
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

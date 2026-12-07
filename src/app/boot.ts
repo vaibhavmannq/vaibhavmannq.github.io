@@ -1396,7 +1396,11 @@ export async function boot(): Promise<App> {
   let soundStarted = false;
   const flightUi = mountFlightUi();
   const openAt = Number(new URLSearchParams(location.search).get('rest') ?? '');
+  // s49 (owner: "if you tap while it's loading it will automatically take you to the next scene"): nothing moves the
+  // flight while the loading screen is up (a tap on it, or a key)
+  const loadingUp = () => html.classList.contains('is-ld-live') && !html.classList.contains('is-ld-gone');
   const goOn = () => {
+    if (loadingUp()) return;
     // the last rest's button flies again (owner, s47: "Go on, then Fly again, doesn't make sense")
     if (flight?.phase === 'resting' && flight.rest === flight.rests - 1) {
       flight.restart();
@@ -1418,8 +1422,8 @@ export async function boot(): Promise<App> {
   flightClick = () => {
     if (flight?.phase === 'resting' || stillsWalk) goOn();
   };
-  const goBack = () => (stillsWalk ? stillsWalk.back() : flight?.back());
-  const togglePause = () => flight?.togglePause();
+  const goBack = () => (loadingUp() ? undefined : stillsWalk ? stillsWalk.back() : flight?.back());
+  const togglePause = () => (loadingUp() ? undefined : flight?.togglePause());
   /** No GPU path (s48): the same controls walk one still per rest, cross-fading; captions and end card as in the world. */
   const stillsWalk = html.classList.contains('is-stills')
     ? (() => {
@@ -1452,9 +1456,10 @@ export async function boot(): Promise<App> {
     window.addEventListener('scroll', () => {
       if (window.scrollY !== 0) window.scrollTo(0, 0);
     });
-    // the controls' style (owner, s47: matched with the world): `?ui=lantern|glass|line`
-    const ui = new URLSearchParams(location.search).get('ui');
-    html.dataset.ui = ui === 'glass' || ui === 'line' ? ui : 'lantern';
+    // the controls' style (owner, s47: matched with the world; s49: "as apple does"): `?ui=capsule` (default) or
+    // `float`, the old `lantern|glass|line`
+    const ui = new URLSearchParams(location.search).get('ui') ?? '';
+    html.dataset.ui = ['float', 'lantern', 'glass', 'line'].includes(ui) ? ui : 'capsule';
     scroll.setLocked(true);
     flightUi.on({
       goOn,
@@ -1884,7 +1889,10 @@ export async function boot(): Promise<App> {
         const now = performance.now();
         if (now - lastWatch > LD_STALL_MS) lastStall = now;
         lastWatch = now;
-        if (share >= 1 && wholeAt < 0) wholeAt = now;
+        if (share >= 1 && wholeAt < 0) {
+          wholeAt = now;
+          performance.mark('ld:whole');
+        }
         // calm: no stall lately and no pipeline still building off the frame (nothing pops in after the exit)
         if ((pipeline?.pendingBuilds() ?? 0) > 0) lastStall = now;
         const calm = wholeAt >= 0 && settled(now, lastStall, wholeAt);

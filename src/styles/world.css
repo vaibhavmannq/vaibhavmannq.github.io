@@ -1099,3 +1099,329 @@ html.is-stills .rest-stills {
     transition-duration: 0.6s;
   }
 }
+
+/*
+ * s49 (owner: "focus on the UI UX part as apple does"): two styles in the platform's own idiom. `capsule` (default):
+ * one frosted capsule holds the controls; the main action is a filled pill in one fixed place (Go on, Pause, Resume,
+ * Fly again swap in it, so nothing jumps); Back, Share and Keys are round icons with a tooltip naming their key; Back
+ * slides in rather than popping. `float`: the same pieces, each its own glass, no capsule. Both: the system font, a
+ * soft press, a spring as the bar appears, page dots for the five rests. The old styles stay (`?ui=lantern|glass|line`).
+ */
+.flight-dots {
+  position: absolute;
+  bottom: max(5.35rem, calc(env(safe-area-inset-bottom) + 4.35rem));
+  display: flex;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flight-dots li {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.32);
+  box-shadow: 0 0 6px rgb(0 0 0 / 0.25);
+  transition:
+    width 0.5s cubic-bezier(0.3, 1.3, 0.5, 1),
+    background-color 0.4s;
+}
+
+.flight-dots li.is-past {
+  background: rgb(255 255 255 / 0.6);
+}
+
+.flight-dots li.is-here {
+  width: 20px;
+  background: rgb(255 255 255 / 0.95);
+}
+
+.flight-dots li.is-next {
+  width: 20px;
+  animation: dot-breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes dot-breathe {
+  50% {
+    background: rgb(255 255 255 / 0.85);
+  }
+}
+
+.fc-hint kbd {
+  display: inline-block;
+  min-width: 1.35em;
+  padding: 0 0.3em;
+  border-radius: 0.3em;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35);
+  font: inherit;
+  text-align: center;
+}
+
+.fc-keys {
+  pointer-events: auto;
+  padding: 0.2rem 0.1rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  border-bottom: 1px solid rgb(255 255 255 / 0.3);
+}
+
+.fc-keys:hover,
+.fc-keys:focus-visible {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+  outline: none;
+}
+
+.flight-help-close {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.1);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.flight-help-close:hover {
+  background: rgb(255 255 255 / 0.2);
+}
+
+.flight-help-close svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar {
+  gap: 0.5rem;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  animation: bar-in 0.6s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+}
+
+@keyframes bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+
+html[data-ui="capsule"] .flight-bar {
+  padding: 6px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.05)), rgb(var(--hour) / 0.1);
+  box-shadow:
+    inset 0 0.5px 0 rgb(255 255 255 / 0.5),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.2),
+    0 12px 40px rgb(0 0 0 / 0.28);
+  backdrop-filter: blur(22px) saturate(1.6);
+}
+
+html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar button {
+  position: relative;
+  justify-content: center;
+  min-height: 44px;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: var(--ink);
+  background: transparent;
+  transition:
+    background-color 0.25s,
+    color 0.25s,
+    opacity 0.3s,
+    width 0.45s cubic-bezier(0.3, 1.2, 0.5, 1),
+    margin 0.45s cubic-bezier(0.3, 1.2, 0.5, 1),
+    transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1),
+    visibility 0.45s;
+}
+
+html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar button:active {
+  transform: scale(0.94);
+}
+
+html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar button:focus-visible {
+  outline: 2px solid rgb(255 255 255 / 0.95);
+  outline-offset: 2px;
+}
+
+/* the round icons: Back, Share, Keys (their words stay for screen readers) */
+html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar :is(.flight-back, .flight-share, .flight-keys) {
+  width: 44px;
+  padding: 0;
+}
+
+html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar :is(.flight-back, .flight-share, .flight-keys) span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  stroke-width: 1.7;
+}
+
+html[data-ui="capsule"] .flight-bar :is(.flight-back, .flight-share, .flight-keys):hover {
+  background: rgb(255 255 255 / 0.14);
+}
+
+/* Back slides in and out of its place instead of popping */
+html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar .flight-back[hidden] {
+  display: inline-flex;
+  visibility: hidden;
+  width: 0;
+  margin-inline-end: -0.5rem;
+  opacity: 0;
+  transform: scale(0.5);
+}
+
+/* the main action: one place, one width; at a rest a filled pill, in a move a quiet one (the world leads) */
+html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar :is(.flight-go, .flight-pause) {
+  min-width: 8.75rem;
+  padding: 0 1.3rem;
+  font-weight: 600;
+  animation: main-in 0.35s ease-out both;
+}
+
+@keyframes main-in {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+  }
+}
+
+html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar .flight-go {
+  color: rgb(28 22 30);
+  background: color-mix(in oklab, rgb(255 255 255) 88%, rgb(var(--hour)));
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.18);
+}
+
+html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar .flight-go:hover {
+  background: rgb(255 255 255);
+}
+
+html[data-ui="capsule"] .flight-bar .flight-pause {
+  background: rgb(255 255 255 / 0.14);
+}
+
+html[data-ui="capsule"] .flight-bar .flight-pause:hover {
+  background: rgb(255 255 255 / 0.22);
+}
+
+/* float: each piece its own glass */
+html[data-ui="float"] .flight-bar :is(.flight-back, .flight-share, .flight-keys, .flight-pause) {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.18), rgb(255 255 255 / 0.06)), rgb(var(--hour) / 0.1);
+  box-shadow:
+    inset 0 0.5px 0 rgb(255 255 255 / 0.5),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.2),
+    0 8px 28px rgb(0 0 0 / 0.25);
+  backdrop-filter: blur(20px) saturate(1.6);
+}
+
+html[data-ui="float"] .flight-bar :is(.flight-back, .flight-share, .flight-keys, .flight-pause):hover {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.26), rgb(255 255 255 / 0.1)), rgb(var(--hour) / 0.14);
+}
+
+html[data-ui="float"] .flight-bar .flight-go {
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.25);
+}
+
+/* the tooltip: the control's key, after a moment's hover (at once on keyboard focus) */
+html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar button[data-tip]::before {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  padding: 0.3rem 0.55rem;
+  border-radius: 0.5rem;
+  background: rgb(18 14 24 / 0.8);
+  color: rgb(255 255 255);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: pre;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 4px);
+  transition:
+    opacity 0.18s,
+    transform 0.18s;
+}
+
+html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar button[data-tip]:hover::before {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  transition-delay: 0.4s;
+}
+
+html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar button[data-tip]:focus-visible::before {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* the sound toggle top right, in the same glass */
+html:is([data-ui="capsule"], [data-ui="float"]).is-flight .sound {
+  font-family:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-weight: 500;
+  letter-spacing: 0;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.05)), rgb(var(--hour) / 0.1);
+  box-shadow:
+    inset 0 0.5px 0 rgb(255 255 255 / 0.45),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.18),
+    0 8px 24px rgb(0 0 0 / 0.22);
+  backdrop-filter: blur(20px) saturate(1.6);
+}
+
+/* the keys card in the same glass */
+html:is([data-ui="capsule"], [data-ui="float"]) .flight-help {
+  font-family:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  padding: 1.1rem 1.35rem 1.2rem;
+  border-radius: 1.1rem;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.04)), rgb(22 14 30 / 0.5);
+  box-shadow:
+    inset 0 0.5px 0 rgb(255 255 255 / 0.4),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.16),
+    0 16px 48px rgb(0 0 0 / 0.3);
+  backdrop-filter: blur(24px) saturate(1.5);
+  animation: bar-in 0.4s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar,
+  html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar :is(.flight-go, .flight-pause),
+  html:is([data-ui="capsule"], [data-ui="float"]) .flight-help,
+  .flight-dots li.is-next {
+    animation: none;
+  }
+}
+
+/* the capsule stands 56 px: the dots and the scene's line sit above it, not behind */
+html:is([data-ui="capsule"], [data-ui="float"]) .flight-dots {
+  bottom: max(6.25rem, calc(env(safe-area-inset-bottom) + 5.25rem));
+}
+
+html:is([data-ui="capsule"], [data-ui="float"]) .flight-caption {
+  bottom: max(7.4rem, calc(env(safe-area-inset-bottom) + 6.4rem));
+}
