@@ -36,6 +36,8 @@ export interface RestView {
   pitch: number;
   lens: number;
   blend?: number;
+  /** metres over which the gaze turns back to the path on the way out, if not `blend` (s49) */
+  blendOut?: number;
 }
 
 export interface Table {
@@ -536,7 +538,7 @@ export function createFlight(table: Table) {
       const wOut = atRest
         ? 1
         : here_
-          ? 1 - smootherstep((Math.max(0, s - (rests[at] as number)) / (here_.blend ?? 30)) ** 0.7)
+          ? 1 - smootherstep((Math.max(0, s - (rests[at] as number)) / (here_.blendOut ?? here_.blend ?? 30)) ** 0.7)
           : 0;
       const wIn = !atRest && ahead_ ? smootherstep(1 - (Math.max(0, next - s) / (ahead_.blend ?? 30)) ** 0.7) : 0;
       const [w, rv] = wIn > wOut ? [wIn, ahead_] : [wOut, here_];

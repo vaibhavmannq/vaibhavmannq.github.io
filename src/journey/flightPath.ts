@@ -77,7 +77,9 @@ export const FLIGHT_PATH: readonly Segment[] = [
       { x: 102, y: 85, agl: 2.2, v: 11, at: 'golden>sunset@0.85' },
       // s47 (owner: "empty/plain area" on the way): the gaze turns to Sunset's view over the last 110 m, out over the sea
       // and the low sun with the meadow below, not up the backlit slope ahead (150 m looks into the hill)
-      restOn('sunset', 'sunset', view('sunset', 110), 12),
+      // s49 (move 2's "dark drop"): leaving, the gaze keeps Sunset's sun and the inlet's mouth over 320 m, through the drop
+      // off the cliff (at 110 it faced the shaded far shore of the inlet)
+      restOn('sunset', 'sunset', { ...view('sunset', 110), blendOut: 320 }, 12),
     ],
   },
   {
@@ -88,10 +90,12 @@ export const FLIGHT_PATH: readonly Segment[] = [
       { x: 66, y: 88, agl: 2.5, v: 16, at: 'sunset>dusk@0.05' },
       { x: 44, y: 76, agl: 3, v: 21, at: 'sunset>dusk@0.12' },
       { x: 30, y: 68, agl: 4, minZ: 23, v: 24, at: 'sunset>dusk@0.2' },
-      { x: 16, y: 62, agl: 8, minZ: 14.5, v: 26, at: 'sunset>dusk@0.3' },
-      { x: 0, y: 57, agl: 3, minZ: 3, v: 28, at: 'sunset>dusk@0.42' },
-      { x: -16, y: 62, agl: 2.5, minZ: 2.5, v: 29, at: 'sunset>dusk@0.55' },
-      { x: -36, y: 78, agl: 2.5, minZ: 2.5, v: 30, at: 'dusk' },
+      // s49 (move 2's "dark drop"): off the cliff over ~80 m, not ~30 (the gaze had pitched ~26° down into the shaded
+      // inlet floor); 4 m over the ribbon at Dusk, 2.5 by the next key
+      { x: 16, y: 62, agl: 8, minZ: 22, v: 26, at: 'sunset>dusk@0.3' },
+      { x: 0, y: 57, agl: 3, minZ: 16, v: 28, at: 'sunset>dusk@0.42' },
+      { x: -16, y: 62, agl: 2.5, minZ: 10, v: 29, at: 'sunset>dusk@0.55' },
+      { x: -36, y: 78, agl: 2.5, minZ: 4, v: 30, at: 'dusk' },
       { x: -64, y: 104, agl: 2.5, minZ: 2.5, v: 32, at: 'dusk>bluehour@0.06' },
     ],
   },
