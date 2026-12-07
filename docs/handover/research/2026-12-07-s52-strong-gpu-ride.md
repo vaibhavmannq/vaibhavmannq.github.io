@@ -77,17 +77,27 @@ Times are video time. He flew without resting long, so the 95 s cover the whole 
   by fading both to the sky's horizon colour before their edge, at every height (M1 did this for the stops' eye
   heights only, I think: verify).
 
-**B. The beach water's flicker in move 4 (his report).** I could not see it in the video: WhatsApp's compression
-  and the recorder's dropped frames hide per-frame changes; the bay's brightness series over 3 s is smooth. So it is
-  **reported, not reproduced.** The likely cause, from the code: the camera's depth range is `near 0.1`, `far 14000`
-  (`src/app/boot.ts:904`), a ratio of 140 000. From 30–60 m up, the sea surface and the sand or the bed a few
-  centimetres under it (`terrain.ts:427-430`, the Sunrise bed; the wet-sand film) fall into the same depth step and
-  fight; close to the ground the precision returns, which matches "fine after landing". To reproduce here:
-  `?tier=ultra`, hold move 4 at 3–4 points (`__flightHold`), take 10 screenshots 16 ms apart, diff the bay. Fixes to
-  try, cheapest first: raise `near` with height above ground (0.1 m at rest → 1–2 m above 10 m; nothing is that close
-  to the lens in the air); or a reversed depth buffer if r186's WebGPURenderer offers it (check the constructor
-  options in `node_modules/three/src/renderers/webgpu/`); or lift the water's depth by a polygon offset. Note the
-  pipeline reads `cam.near/far` (`pipeline.ts:385-387`) for the near-field blur: keep it in step.
+**B. The bay water's flicker in move 4: found. It is the sun glitter strobing.** He added: "flicker was there in
+  the last seconds" of the video. Frame by frame over the last move (video 1:28–1:31; cuts kept in the session
+  scratchpad, not in git): as the bay comes into view the sun's glints on its ripples appear in one frame (bright
+  pixels in the lower right quarter go from ~150 to ~6 300 between two consecutive frames, then ~10 000–12 000) and
+  **every frame shows a different set of streaks**: positions and shapes do not carry from one frame to the next.
+  As the camera slows and lands the count falls to ~0 within half a second and the water is steady. That is exactly
+  "flickering in the air, fine after landing". Cause in the code: `src/world/sea.ts:366-405`, the glitter road: each
+  wave facet "glints only when it mirrors the sun or moon exactly" (`facetGlint(4.0, 0)`, `facetGlint(0.5, 11)`, a
+  narrow lobe from `glitterPow`). With a still eye the same facets stay lit; with an eye moving at tens of m/s, low
+  over the water toward the sun, the set of facets that mirror the sun changes completely every frame: a strobe.
+  It will be on every machine and tier; it is strongest here because Sunrise's sun is low and ahead, and the
+  camera descends onto the water. (The same term at Golden and Sunset is seen from a rest or a slow start, so it
+  reads as twinkle there.) Fixes to try, in order: (1) scale the fine facets' glint (the 4.0 term) down by the
+  eye's speed, leaving the coarse 0.5 and 0.08 terms, which change slowly (boot already passes the flight's `v`:
+  see `mixer.ts:93` `speed`); (2) widen the lobe while moving (lower `glitterPow` by speed), trading sparkle for a
+  soft sheen; (3) evaluate the glint against a smoothed eye position (a ~0.3 s low-pass) so the lit set drifts
+  instead of jumping. Test: hold nothing, fly move 4 at ultra, capture 30 consecutive frames over the bay, count
+  bright pixels that are lit in frame n and dark in n+1; it must fall by an order of magnitude; and the rests'
+  glitter (R0, R1, R4) must be unchanged in D47. My earlier guess (depth precision, camera `near 0.1` /
+  `far 14000`, `boot.ts:904`) is **not** what the video shows; keep it only as a thing to check if a flicker
+  remains after this fix.
 
 **C. A 21:9 screen crops the compositions.** At Golden the hero lantern is cut in half by the bottom edge; at
   Sunrise the sun sits outside the right edge (a white bloom at the border); at the falls the top of the aurora and

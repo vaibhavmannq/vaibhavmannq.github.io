@@ -316,7 +316,7 @@ silently: a session that decides not to do an item writes why in its log.
 | Idea: a loader that is the flight | §8 | Plan H6: only if Stage 1 ends above 10 s | 1, conditional |
 | Not checked in s52: a ride, sound, the loader, the end card, the phone, Firefox, Safari, scores beside the reference photos | intro | s53 step a (ride); phone at every gate; Firefox and Safari in Stage 4's gate; scores beside `.superpowers/refs/` whenever a look is judged | 0–4 |
 | A hard dark blade at the world's edge in moves 1 and 4 (seen in motion on the RTX) | ride §3A | Plan P1 | 1 |
-| The bay's water flickers in move 4 (friend's report; near 0.1 / far 14000 suspected) | ride §3B | Plan P2 | 1 |
+| The bay's water flickers in move 4: the sun glitter strobes while the eye moves (seen frame by frame; `sea.ts:366-405`) | ride §3B | Plan P2 | 1 |
 | RTX 5060 held on mid for 115 s; the scans never loaded (empty GPU vendor) | ride §2 | Plan P3 (replaces B7's open question) | 1 |
 | 21:9 screens crop the lantern, the sun, the fall's lip | ride §3C | Plan P4 | 1 |
 | Shore foam is a fish-scale tiling | ride §3D | Plan P5 | 3 |

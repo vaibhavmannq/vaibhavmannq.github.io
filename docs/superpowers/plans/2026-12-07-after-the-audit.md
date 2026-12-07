@@ -404,10 +404,13 @@ Each needs a reproduction here first (`?tier=ultra` holds, 2560×1080 viewport f
 - **P1. The dark blade at the world's edge** (moves 1 and 4; ride §3A). Find which geometry ends there (base outer
   ring, sea disc) and where the fog's far value sits; fade both to the sky's horizon colour before their edge at
   every camera height. Check at 8 points of each move, banked. The worst look bug in the moves: do it in Stage 1.
-- **P2. The bay water's flicker in move 4** (ride §3B; reported, not reproduced). Likely depth precision: camera
-  `near 0.1`, `far 14000` (`boot.ts:904`). Reproduce (10 screenshots 16 ms apart at 3 held points, diff the bay);
-  then: `near` rising with height above ground (keep `pipeline.ts:385-387` in step), or a reversed depth buffer if
-  r186 offers one, or a depth offset on the water. Test: the diff of consecutive frames over the bay ≤ noise.
+- **P2. The bay water's flicker in move 4 = the sun glitter strobing** (ride §3B; seen frame by frame in the
+  friend's video). `src/world/sea.ts:366-405`: fine facet glints (`facetGlint(4.0, 0)`) light a different set of
+  facets every frame when the eye moves fast and low toward the sun. Fix, in order: fade the fine facets by the
+  eye's speed; widen the lobe (`glitterPow`) while moving; glint against a low-passed eye position. Test: 30
+  consecutive frames over the bay in move 4 at ultra, count pixels bright in frame n and dark in n+1 (old vs new,
+  an order of magnitude less); rests R0, R1, R4 unchanged in D47. Check moves 1 and 2 for the same strobe on the
+  sun's road. The depth-range guess (`boot.ts:904`) is demoted: check only if a flicker remains.
 - **P3. Strength by measurement, and a climb at rest** (ride §2). An RTX 5060 stayed on mid for 115 s and never
   got the scans (`strongGpu()` saw an empty vendor). (a) the governor may step up at a rest when p95 < 50 % of the
   target for 2 s (unit test in `governor.test.ts`; today it climbs only in flight); (b) the scans load after the
