@@ -1,5 +1,13 @@
 import { lerp, smoothstep } from '../shared/math';
 import { SHOTS } from './shots';
+
+/** s50 tuning: where Blue hour's cloud look has gone, leaving it (`?bcn=0` the even fade before). */
+const BCN = (() => {
+  const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('bcn');
+  const v = Number(q);
+  return q !== null && q !== '' && Number.isFinite(v) ? v : 0.3;
+})();
+
 import {
   type HourPreset,
   type KeyLight,
@@ -447,7 +455,12 @@ export function blendHours(a: HourPreset, b: HourPreset, w: number): HourPreset 
     highSky: lerp(a.highSky, b.highSky, w),
     silhouette: lerp(a.silhouette, b.silhouette, w),
     archGlow: lerp(a.archGlow, b.archGlow, w),
-    blueClouds: lerp(a.blueClouds, b.blueClouds, w),
+    // s50 (move 3: Blue hour's violet cards on a night-dark sky, flat purple stickers through frames 3-7): leaving Blue
+    // hour, its cloud look goes with the blue (the sky is night-dark by w ~0.08), not evenly over the ride
+    blueClouds:
+      b.blueClouds < a.blueClouds && BCN > 0
+        ? b.blueClouds + (a.blueClouds - b.blueClouds) * (1 - smoothstep(0.02, BCN, w))
+        : lerp(a.blueClouds, b.blueClouds, w),
     dawnBank: lerp(a.dawnBank, b.dawnBank, w),
     dawnRose: lerp(a.dawnRose, b.dawnRose, w),
     sunrise: lerp(a.sunrise, b.sunrise, w),

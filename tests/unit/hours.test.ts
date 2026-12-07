@@ -134,10 +134,14 @@ describe("Blue hour's glow in the arch (s37, Task 19b)", () => {
     expect(blendHours(HOURS.bluehour, HOURS.night, 0.25).archGlow).toBeCloseTo(0.75, 9);
   });
 
-  it('gives only Blue hour its clouds by the hour, fading through its rides (Task 19c)', () => {
+  it('gives only Blue hour its clouds by the hour, fading in through its ride and out with the blue (Task 19c, s50)', () => {
     for (const id of STOP_IDS) expect(HOURS[id].blueClouds).toBe(id === 'bluehour' ? 1 : 0);
     expect(blendHours(HOURS.dusk, HOURS.bluehour, 0.5).blueClouds).toBeCloseTo(0.5, 9);
-    expect(blendHours(HOURS.bluehour, HOURS.night, 0.25).blueClouds).toBeCloseTo(0.75, 9);
+    // s50: leaving Blue hour its clouds go with the blue (the sky is night-dark early in move 3), gone by w 0.3
+    expect(blendHours(HOURS.bluehour, HOURS.night, 0.01).blueClouds).toBe(1);
+    expect(blendHours(HOURS.bluehour, HOURS.night, 0.15).blueClouds).toBeGreaterThan(0.3);
+    expect(blendHours(HOURS.bluehour, HOURS.night, 0.15).blueClouds).toBeLessThan(0.7);
+    expect(blendHours(HOURS.bluehour, HOURS.night, 0.3).blueClouds).toBe(0);
   });
 
   it('looks toward the set sun: the key at Blue hour is the sun under the horizon, not a moon', () => {
