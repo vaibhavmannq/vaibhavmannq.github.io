@@ -33,11 +33,19 @@ export interface Segment {
   crossing?: boolean;
 }
 
-/** A stop's own view as a rest (its render camera's look and lens); `blend`: metres the gaze takes to turn to it. */
+/**
+ * s49 (scene 2, "composition and scale"): Blue hour's rest no longer uses its render camera's 20 mm, 9° up (the arch
+ * small in a big sky): 24 mm, 3.5° up, turned 2° toward the stacks, so the arch dominates and closes into a full ring
+ * with its reflection on the mirror-flat sea, the stacks stepping down to the right (picked from five framings).
+ */
+const REST_VIEW: Partial<Record<StopId, { yaw: number; pitch: number; lens: number }>> = {
+  bluehour: { yaw: -67, pitch: 3.5, lens: 24 },
+};
+/** A stop's own view as a rest (its render camera's look and lens, or REST_VIEW's); `blend`: metres the gaze takes to turn to it. */
 const view = (id: StopId, blend?: number): RestView => ({
-  yaw: SHOTS[id].look[0],
-  pitch: SHOTS[id].look[1],
-  lens: SHOTS[id].lens,
+  yaw: REST_VIEW[id]?.yaw ?? SHOTS[id].look[0],
+  pitch: REST_VIEW[id]?.pitch ?? SHOTS[id].look[1],
+  lens: REST_VIEW[id]?.lens ?? SHOTS[id].lens,
   ...(blend ? { blend } : {}),
 });
 /** a rest key on a stop's camera */
@@ -50,13 +58,15 @@ const restOn = (id: StopId, at: string, rest: RestView, v = 4): Key => ({
   rest,
 });
 
+// s49: Golden's gaze turns over 90 m (was 20) so move 1's climb keeps the sun and water, not the inlet's cliff.
+const GOLDEN_BLEND = 90;
 export const FLIGHT_PATH: readonly Segment[] = [
   {
     // move 1, the cove: from Golden's view low up the inlet along its east side, over the cliff's edge onto the meadow,
     // across it with the sun behind, a sweeping left turn, and into Sunset's own view (into the sun)
     name: 'cove',
     keys: [
-      restOn('golden', 'golden', view('golden', 20), 10),
+      restOn('golden', 'golden', view('golden', GOLDEN_BLEND), 10),
       { x: 10, y: 14, agl: 1.2, v: 12, at: 'golden>sunset@0.08' },
       { x: 6, y: 32, agl: 2, minZ: 5, v: 15, at: 'golden>sunset@0.2' },
       { x: 8, y: 46, agl: 3, minZ: 15, v: 16, at: 'golden>sunset@0.27' },
