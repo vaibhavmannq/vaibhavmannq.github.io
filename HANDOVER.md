@@ -8,7 +8,8 @@ Last updated: 2026-12-07, **s52: the audit (D88) and a new direction to the end 
 **After the ritual read `docs/superpowers/specs/2026-12-07-coast-north-star.md`: it is the guide for every session
 from here to the finish** (the idea "you are the wind", four pillars, six stages with gates, eight finish checks).
 D89: the owner lifted his earlier decisions as limits and asked for something amazing, impactful, with class; the
-north star is a proposal until he has flown Stage 0's prototype and said yes. Then the audit and the repair plan:
+north star is a proposal until he has flown Stage 0's prototype and said yes. Also read `docs/handover/research/2026-12-07-s52-strong-gpu-ride.md` (a friend's RTX 5060: timelines, screenshots, a
+full ride; it corrects the audit and adds Phase P to the plan). Then the audit and the repair plan:
 The owner asked whether
 the work is really done and to tear it apart: it is not done. Read, in this order, after the ritual:
 `docs/handover/research/2026-12-07-s52-audit.md` (every finding with its evidence) and

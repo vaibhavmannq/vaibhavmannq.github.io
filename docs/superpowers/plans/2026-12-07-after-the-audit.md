@@ -397,6 +397,35 @@ Do Phase D before judging any of these: half of them may be the resolution.
 
 ---
 
+## Phase P. Found on the strong GPU (evidence: `docs/handover/research/2026-12-07-s52-strong-gpu-ride.md`)
+
+Each needs a reproduction here first (`?tier=ultra` holds, 2560×1080 viewport for the ultrawide items).
+
+- **P1. The dark blade at the world's edge** (moves 1 and 4; ride §3A). Find which geometry ends there (base outer
+  ring, sea disc) and where the fog's far value sits; fade both to the sky's horizon colour before their edge at
+  every camera height. Check at 8 points of each move, banked. The worst look bug in the moves: do it in Stage 1.
+- **P2. The bay water's flicker in move 4** (ride §3B; reported, not reproduced). Likely depth precision: camera
+  `near 0.1`, `far 14000` (`boot.ts:904`). Reproduce (10 screenshots 16 ms apart at 3 held points, diff the bay);
+  then: `near` rising with height above ground (keep `pipeline.ts:385-387` in step), or a reversed depth buffer if
+  r186 offers one, or a depth offset on the water. Test: the diff of consecutive frames over the bay ≤ noise.
+- **P3. Strength by measurement, and a climb at rest** (ride §2). An RTX 5060 stayed on mid for 115 s and never
+  got the scans (`strongGpu()` saw an empty vendor). (a) the governor may step up at a rest when p95 < 50 % of the
+  target for 2 s (unit test in `governor.test.ts`; today it climbs only in flight); (b) the scans load after the
+  first view when the device has reached high or ultra, not by vendor string (this replaces B7's question);
+  first ask the friend for his adapter info from a normal window.
+- **P4. Ultrawide framing** (ride §3C): above ~2:1 keep the 16:9 horizontal field of view (or blend toward it) so
+  the lantern, the sun and the fall's lip stay in frame; check every rest at 21:9 and 32:9; e2e screenshot test.
+- **P5. The shore foam's fish-scale tiling** (ride §3D): an irregular, broken lace; judge at ultra and at low.
+- **P6. Move 4's start** (ride §3G): the night-to-dawn light must not jump in under a second; the aurora fades
+  out over the climb; the curtains get soft ends and thickness when seen side-on; raise the path over the fall's lip.
+- **P7. Look-around limits per rest** (ride §3I): clamp yaw and pitch to what is built (the arch's left, the
+  falls' zenith), with a soft stop.
+- **P8.** No draw when a plant mesh has zero cells in view (the console warning); move 3's path must not pass
+  through the tree at the crater (ride §3F); the ground's softness at ultra (ride §3E) is re-judged once P3 loads
+  the scans.
+
+---
+
 ## Phase G. Resilience (half a session; G1 is above)
 
 - **G2 Device lost:** `boot.ts:930` adds `is-stills`, but `stillsWalk` is decided once (`boot.ts:1394`). Make the

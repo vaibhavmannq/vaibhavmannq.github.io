@@ -22,6 +22,13 @@ drawn at 960×540 on the machines most visitors have, after a 44 s wait, by a ca
 visitor spends most of the 81 s between them, and does nothing. Polishing the frames further cannot fix that. The
 piece needs a reason for the visitor to be there.
 
+**Amended the same day** (`docs/handover/research/2026-12-07-s52-strong-gpu-ride.md`): on a friend's RTX 5060 the
+film does play: ~12 s to the control, smooth, and three of the five scenes are beautiful at that tier. So the
+diagnosis holds for weak machines and is too harsh for strong ones; the gap between the two is the gap between a
+good piece and a poor one, which makes the floor (§3, pillar 4) more urgent, not less. And one piece of evidence for
+the idea below: a stranger, told nothing, found the plankton trail under his pointer and used look-around at two
+rests. Given something that answers, a visitor plays.
+
 ## 2. The idea: you are the wind
 
 **Coast becomes: one night on one coast, and you are the wind that crosses it.**
@@ -308,3 +315,13 @@ silently: a session that decides not to do an item writes why in its log.
 | Idea: visitor lanterns (first placed at the falls) | §8 | North star §4.6: moved to the inlet, where the ending is; optional, last | 5, optional |
 | Idea: a loader that is the flight | §8 | Plan H6: only if Stage 1 ends above 10 s | 1, conditional |
 | Not checked in s52: a ride, sound, the loader, the end card, the phone, Firefox, Safari, scores beside the reference photos | intro | s53 step a (ride); phone at every gate; Firefox and Safari in Stage 4's gate; scores beside `.superpowers/refs/` whenever a look is judged | 0–4 |
+| A hard dark blade at the world's edge in moves 1 and 4 (seen in motion on the RTX) | ride §3A | Plan P1 | 1 |
+| The bay's water flickers in move 4 (friend's report; near 0.1 / far 14000 suspected) | ride §3B | Plan P2 | 1 |
+| RTX 5060 held on mid for 115 s; the scans never loaded (empty GPU vendor) | ride §2 | Plan P3 (replaces B7's open question) | 1 |
+| 21:9 screens crop the lantern, the sun, the fall's lip | ride §3C | Plan P4 | 1 |
+| Shore foam is a fish-scale tiling | ride §3D | Plan P5 | 3 |
+| Night-to-dawn light jumps in under a second; aurora as paper sheets side-on; rough pass over the fall's lip | ride §3G | Plan P6; north star §4.1 re-keys the move | 2 |
+| Look-around shows unbuilt sides (arch's left, falls' zenith) | ride §3I | Plan P7 | 2 |
+| Zero-count draw warning; camera through a tree in move 3; soft ground even at ultra | ride §2, §3E, §3F | Plan P8 | 1, 2 |
+| Long banked stretches (about half the flying time) | ride §3H | North star §4.1 (the visitor steers; bank follows input); judge on the owner's screen in Stage 0 | 0, 2 |
+| Audit corrections: captions and the end credit show; scores were the low tier only; move 2 is good in motion | ride §1 | Recorded; no task | — |
