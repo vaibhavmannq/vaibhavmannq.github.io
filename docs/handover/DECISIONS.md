@@ -644,3 +644,12 @@ rests, the sound toggle a matching icon (`?ui=capsule` keeps Go on in words); in
 fade after 2.5 s with no pointer, touch or key ("as video players do"); a tap while loading must not skip a scene; no
 flash of the bare page on load. The sound at Sunset and Blue hour: fine as is. Push `world`; "wait until session 5 to
 push for coast".
+
+**D86 · 2026-12-07 · (owner, s50 restart) The falls as before, the air rush kept, the cursor trail at Blue hour only.**
+Shown s50's first run (`.superpowers/s50/show2/`, old top, new bottom): "Better - `?rest=3&s50=0`": R3's waterfall spray
+and project lanterns stay as they were before s50 (the framed lanterns and softer spray removed with `?s50`). The air
+rush by speed: "both sounded good so keep the air rush" (on every move, as built; `?rush` removed). Unasked, from his
+ride: "in blue hour you can interact with water and create blue dots ... but the effect on mouse don't stop at blue
+hour and continue to waterfall and sunrise": the night cursor (M8 Task 8, a glow and a dot trail at Blue hour to Before
+dawn) now shows at Blue hour only, where the pointer stirs the sea. Push `world` on his word; /coast/ waits for
+session 5 (D85).

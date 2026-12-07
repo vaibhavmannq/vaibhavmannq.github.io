@@ -4,7 +4,14 @@ Read this file first, then `docs/handover/DECISIONS.md`, then the newest file in
 That is the whole ritual: three files, ten minutes, and you know exactly what to do. Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-12-07, s49 closed (see `docs/handover/sessions/2026-12-06-s49-clouds-sun-road.md`,
+Last updated: 2026-12-07, s50 restart closed (see `docs/handover/sessions/2026-12-06-s50-falls-and-inlet.md`, its
+"Restart" section and "Next (exact)"). **2026-12-07 (s50 restart, alone, D86):** the owner kept the falls and lanterns as
+before (`?s50` removed) and the air rush (`?rush` removed); the cursor trail now Blue hour only. Sunrise's sun reads as a
+sunrise (the dome darker at Sunrise, a gold lobe, cards toward the sun cream-gold; `?srsun`, `?srcg`); R3's rim trees lit
+by the aurora (`?rimt`); moves 3 and 4 without dark stretches (the aurora comes in as the sky darkens and stays through
+Midnight's light); Night's clouds lose Blue hour's violet with the blue (`?bcn`). D47 checked, unit 658/658. The plain's
+smear at speed = the low tier: session 5. Push `world` on the owner's word; /coast/ waits for session 5.
+Before that: s49 closed (see `docs/handover/sessions/2026-12-06-s49-clouds-sun-road.md`,
 `docs/handover/sessions/2026-12-06-s50-falls-and-inlet.md` and their "Next (exact)"). **2026-12-07 (s49, alone,
 D85):** the owner rode it: scenes 1–2 kept; the controls icons only with a 2.5 s fade in moves, `?` removed; Dusk's
 lanterns lit before the water shows; no tap through the loader, no bare-page flash; speed measured (session log
