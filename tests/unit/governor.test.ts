@@ -87,6 +87,36 @@ describe('Governor', () => {
     expect(governor.current).toBe(0);
   });
 
+  it('takes back a step up that proves slow within about a second and a half (s51: a failed climb cost 3 s of a ride)', () => {
+    const governor = new Governor(0);
+    let t = 0;
+    let upAt = -1;
+    for (let i = 0; i < 4 && upAt < 0; i++) {
+      const r = runWindow(governor, 16, t);
+      if (r.change === 1) upAt = r.endMs;
+      t = r.endMs;
+    }
+    expect(governor.current).toBe(1);
+    // the higher tier is too slow: 30 ms frames, a hitch of 120 ms at the change
+    let downAt = -1;
+    governor.sample(120, t);
+    for (let k = 0; k < 120 && downAt < 0; k++) {
+      t += 30;
+      if (governor.sample(30, t) === 0) downAt = t;
+    }
+    expect(downAt - upAt).toBeGreaterThan(0);
+    expect(downAt - upAt).toBeLessThan(1600);
+    // and a step up that holds is kept, its own hitch not counted
+    const g2 = new Governor(0);
+    t = 0;
+    for (let i = 0; i < 4 && g2.current === 0; i++) t = runWindow(g2, 16, t).endMs;
+    expect(g2.current).toBe(1);
+    g2.sample(120, t);
+    g2.sample(90, t + 120);
+    for (let i = 0; i < 4; i++) t = runWindow(g2, 16, t + 200).endMs;
+    expect(g2.current).toBeGreaterThanOrEqual(1);
+  });
+
   it('gives no second chance to a tier that never held (a device that cannot)', () => {
     const governor = new Governor(2, ONE_SLOW);
     let t = runWindow(governor, 40, 0).endMs;

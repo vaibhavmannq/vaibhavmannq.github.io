@@ -34,6 +34,8 @@ export interface GovernorOptions {
 export const REOPEN_MS = 8000;
 /** Fast windows (about seconds) a tier must have held before a drop to earn its second chance. */
 export const REOPEN_EARNED = 8;
+/** After a step up, the frames this long (ms) are the change's own hitch and are not judged. */
+export const PROBE_SETTLE_MS = 300;
 
 export const DEFAULT_GOVERNOR: GovernorOptions = {
   windowMs: 1000,
@@ -88,6 +90,12 @@ export class Governor {
   private readonly droppedFrom = new Set<Tier>();
   /** Fast windows closed at the current tier: a tier earns its second chance only after proving itself (REOPEN_EARNED). */
   private fastHere = 0;
+  /**
+   * s51: a step up is on probation until the cooldown ends: one slow window takes it back. With the cooldown and two
+   * slow windows a failed climb ran ~3 s of slow frames (move 2 on the laptop, every visit, after the world's last
+   * part joined and the governor was reset).
+   */
+  private probing = false;
   /** When the journey started, for the settle window. Set from the first sample. */
   private startedAt: number | null = null;
   /** The interval between rendered frames on a healthy device (app/refresh.ts). */
@@ -117,6 +125,7 @@ export class Governor {
     this.reopenAt = Number.POSITIVE_INFINITY;
     this.droppedFrom.clear();
     this.fastHere = 0;
+    this.probing = false;
     this.samples = [];
     this.windowStart = null;
     this.fastWindows = 0;
@@ -171,7 +180,7 @@ export class Governor {
       if (this.mayStepUp(nowMs)) {
         this.samples = [];
         this.moving = 0;
-        this.windowStart = nowMs;
+        this.windowStart = nowMs + PROBE_SETTLE_MS;
         return this.changeTo(this.tier + 1, nowMs);
       }
     }
@@ -183,6 +192,7 @@ export class Governor {
       return this.changeTo(this.tier - 1, nowMs);
     }
     if (this.windowStart === null) this.windowStart = nowMs;
+    if (nowMs < this.windowStart) return null;
     this.samples.push(frameMs);
     if (moving) this.moving += 1;
     if (nowMs - this.windowStart < this.options.windowMs) return null;
@@ -195,8 +205,15 @@ export class Governor {
 
     if (nowMs - this.lastChange < this.options.cooldownMs) {
       this.fastWindows = 0;
+      if (this.probing && slowFrames > this.options.downRatio * this.targetMs) {
+        this.probing = false;
+        this.pendingUp = false;
+        if (canChange) return this.changeTo(this.tier - 1, nowMs);
+        this.pendingDown = true;
+      }
       return null;
     }
+    this.probing = false;
     if (slowFrames > this.options.downRatio * this.targetMs) {
       this.fastWindows = 0;
       this.pendingUp = false;
@@ -218,6 +235,7 @@ export class Governor {
       if (this.fastWindows >= this.options.upWindowsRequired) {
         if (moving && !this.pendingDown && this.mayStepUp(nowMs)) {
           this.fastWindows = 0;
+          this.windowStart = nowMs + PROBE_SETTLE_MS;
           return this.changeTo(this.tier + 1, nowMs);
         }
         if (!moving && !this.pendingDown) this.pendingUp = true;
@@ -261,6 +279,7 @@ export class Governor {
       this.ceiling = Math.max(this.ceiling, next) as Tier;
       this.reopenTier = null;
     }
+    this.probing = next > this.tier;
     this.tier = next;
     this.fastHere = 0;
     this.lastChange = nowMs;

@@ -1834,7 +1834,10 @@ export async function boot(): Promise<App> {
       STOP_IDS[last ? (last.kind === 'stop' || last.t < 0.5 ? last.a : last.b) : 0] ?? 'golden';
     performance.mark('boot:stageB');
     app.stageB = loadBase(app, sky, light, params.auroraActive, opening, caps.reducedMotion)
-      .then(() => governor.reset(app.tier, performance.now()))
+      .then(() => {
+        performance.mark('gov:reset:base');
+        governor.reset(app.tier, performance.now());
+      })
       .catch((error: unknown) => console.warn('world base failed to load', error))
       .finally(() => app.setsRegistered());
     let lastWatch = performance.now();
@@ -1866,6 +1869,7 @@ export async function boot(): Promise<App> {
             // the load's stalls say nothing about the device: start judging it now, from the tier the visit began at
             if (params.tier === undefined) {
               if (app.tier < startTier) applyTier(startTier);
+              performance.mark('gov:reset:whole');
               governor.reset(app.tier, performance.now());
             }
           });
