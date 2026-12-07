@@ -53,14 +53,15 @@ export const projects: readonly Project[] = [
     kind: 'WebGPU world',
     role: 'Design, code and art direction',
     tools: ['TypeScript', 'Three.js', 'WebGPU and TSL shaders', 'Blender', 'Python', 'Vite'],
-    summary: 'A coast you travel through from golden hour to sunrise: nine places, drawn live in the browser.',
+    summary: 'A coast you fly through from golden hour to sunrise: four scenes, drawn live in the browser, at your pace.',
     details: [
-      'A real-time world on WebGPU: a beach, a clifftop meadow, a headland, an arch in the flats, a lagoon under the aurora, a ridge, a cave, and the rides between them. The land was built and its light baked in Blender and Python; the sky, sea, grass and light are drawn live each frame by shaders written in three.js’s TSL.',
+      'A real-time world on WebGPU in four scenes, each showing one craft: the cove (light on water), the arch in the flats (composition), the falls under the aurora (effects) and the inlet at sunrise (time of day). Each flight ends at rest; you choose Go on, Back or Pause. The land was built and its light baked in Blender and Python; the sky, sea, grass and light are drawn live each frame by shaders written in three.js’s TSL.',
     ],
     hardPart:
       'Making it run on the laptop it was built on. Its Intel graphics took 1 to 7 seconds to compile each shader, and the page froze whenever one was needed mid-frame. Now every shader is built off the frame while the loading screen is up, and the sea and the waterfall only work out the noise a pixel can actually show.',
-    // Measured 2026-12-05 (s45): the slowest of the nine stops, low tier, before S2 (72d2436) and after (8294b95).
-    metric: { value: '28 → 39 fps', label: 'the slowest of nine places, on an Intel UHD laptop' },
+    // Measured 2026-12-07 (world s51, production builds, two rides each): move 1, the slowest flight, before (280cb80)
+    // 31.6 / 31.5 fps and after (5e49754) 41.3 / 42.5 fps; the plants drawn only where the camera can see them.
+    metric: { value: '32 → 42 fps', label: 'the slowest flight, on an Intel UHD laptop' },
     cover: {
       src: '/projects/coast-cover.jpg',
       alt: 'Night at the lagoon: a waterfall under a green aurora, two paper lanterns glowing on the dark water',
