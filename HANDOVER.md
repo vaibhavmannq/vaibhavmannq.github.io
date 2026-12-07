@@ -4,7 +4,16 @@ Read this file first, then `docs/handover/DECISIONS.md`, then the newest file in
 That is the whole ritual: three files, ten minutes, and you know exactly what to do. Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-12-07, **s51 closed: Coast shipped, the D79/D80 plan is finished (D87).** Log:
+Last updated: 2026-12-07, **s52: the audit after the ship (D88). Docs only, no code changed.** The owner asked whether
+the work is really done and to tear it apart: it is not done. Read, in this order, after the ritual:
+`docs/handover/research/2026-12-07-s52-audit.md` (every finding with its evidence) and
+`docs/superpowers/plans/2026-12-07-after-the-audit.md` (phases A–H, sessions s53–s57; **nothing in it is approved:**
+its §0 has eight owner questions with a default each). Log: `docs/handover/sessions/2026-12-07-s52-the-audit.md`.
+In short: first visit ~44 s to a control (world whole at 29.5 s, then 16 s of waiting for "calm"); this laptop shows
+960×540 stretched; the land between the rests is the weakest part; "in progress" wording, no README, no name on
+Coast; Enter on the end card's link restarts the flight; the nine-stop world's dead code still ships. Branch `s52`
+(docs) is not merged or pushed: the owner's word first.
+Before that: **s51 closed: Coast shipped, the D79/D80 plan is finished (D87).** Log:
 `docs/handover/sessions/2026-12-07-s51-speed-and-switches.md` (parts 1 and 2). s51 (session 5 of 5): plants drawn by
 index and only the cells in view, ~130 tuning switches removed (defaults in source; kept `tier p stop rest hud stills
 webgl nogl aurora gpu up sharp aa ld`), sound context made at load, far parts join after the camera stops, the

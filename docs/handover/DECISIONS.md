@@ -661,3 +661,12 @@ switches removed) against s50 and having ridden on the phone: "yes looks the sam
 `world` fast-forwarded to s51 and pushed; /coast/ redeployed. The first-visit wait (~44 s on this laptop) did not
 block shipping. The D79/D80 plan (five sessions, s47–s51) is finished.
 After the deploy the owner rode the live s51 build on his phone (his first check had been the old s48 one): "smooth".
+
+**D88 · 2026-12-07 · (owner, s52) Is it really done? An audit, then preparation; nothing approved yet.** After the
+ship: "Model says our work is done but is it really ... tear it apart as hard as you can ... use whatever resources
+you need - internet, subagents, papers" (subagents allowed for this audit only; the rule against them for building and
+judging stands). He then raised the land between the scenes himself ("the area that lives outside the scene but is
+visible when the camera goes through it") and asked what else was left out. Last: prepare everything for the next
+session "so it won't have to think itself". Result: `docs/handover/research/2026-12-07-s52-audit.md` and
+`docs/superpowers/plans/2026-12-07-after-the-audit.md`. D79's "then ship and stop" is reopened by the owner's question;
+what gets built is his to pick (the plan's Q1–Q8).
