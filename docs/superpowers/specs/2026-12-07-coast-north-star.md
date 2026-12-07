@@ -251,3 +251,60 @@ When these eight are true the work is done, whatever else could still be better.
 4. Write a short plan for the session's tasks (files, tests, measures) from §4; this file gives the design, not the
    line-by-line steps for stages 2–5, because Stage 0's result will change them.
 5. Close with what the gate said, in his words, in DECISIONS.
+
+## 9. Coverage: every finding of s52 and where it is handled
+
+Checked at the end of s52 against the first verdict, the follow-ups on the moves and on what was left out, and both
+helpers' reports. "Plan" = `docs/superpowers/plans/2026-12-07-after-the-audit.md`. Nothing here may be dropped
+silently: a session that decides not to do an item writes why in its log.
+
+| Finding | Evidence (audit) | Handled by | Stage |
+|---|---|---|---|
+| 44 s before a control works | §1, §4 | Plan B0–B6 | 1 |
+| Loader waits for a "calm" the far compiles prevent (helper's estimate: 10–17 s saved by this fix alone; unmeasured) | §4 | Plan B0, B2 | 1 |
+| Unused near parts compile before the opening terrain | §4 | Plan B1 | 1 |
+| Base requested only after stage A; far geometry built first; full warm-up | §4 | Plan B3, B4, B5 | 1 |
+| Strong GPUs fetch ~37 MB of scans before the first view (not measured) | §4 | Plan B7: needs a timeline from the friend's RTX 5060 | 1, or 4 if no machine |
+| ~4 s at ~20 fps at rest 0 after loading | §4 | Plan B6 | 1 |
+| 960×540 stretched on this laptop; blocky foam | §1, §2 | Plan D (FSR1 at 0.6–0.67, measured) | 1 |
+| Nothing the visitor does changes anything | §1, §6 | North star §4.1, §4.2, §4.4 | 0, 2, 3 |
+| Two unlabelled icons as the whole interface | §1 | North star §4.1: the first 5 s teach by response, not text; plus a one-time hint line at rest 0 ("move to steer · hold to gust · drag to turn the night") that fades on first input; tooltips stay | 2 |
+| Sound off until the first Go on | §1 | North star §4.5: starts on the first deliberate input (steer counts) | 4 |
+| Captions never seen in the stills | §1 | s53 step a: ride and look; fix if they do not show | 0 |
+| Golden: violet blobs, sky speckle, flat cliff, lantern as paper bag | §2 | Plan D first, then Plan F (R0, All) | 1, 3 |
+| Sunset: high sheet as dither, motes as dead pixels | §2 | Plan D, then F (R1) | 1, 3 |
+| Blue hour: mirror with no swell, flat black arch, noisy scrub cap | §2 | Plan F (R2); the wake field gives the water life (§4.2) | 2, 3 |
+| Night: falls as a blurred strip, cotton spray, lagoon aurora mismatch | §2 | Plan D, then F (R3) | 1, 3 |
+| Sunrise: blown sun, dark land, blurriest | §2 | Plan D, then F (R4) | 1, 3 |
+| One heavy hue at Golden and Sunset | §2 | Plan F: judge after D; with the hour drag (§4.4) each grade is seen beside its neighbours | 3 |
+| Move 1: half the frame an empty dark hill | §3 | North star §4.1, §4.3 (flower hill as the instrument) | 0, 2 |
+| Move 2: 25 s over an empty mirror | §3 | §4.1 (low, shorter), §4.2 (wake, plankton), §4.3 (a stack passed close, birds) | 2 |
+| Move 3: black plain, outcrops as green cubes, hard aurora ends, cloud through the curtain, moon in front of it | §3 | §4.3 (moor, stream, regrouped outcrops), Plan E5 (aurora, moon, night light) | 2 |
+| Move 4: grey smear, the world's edge as a compass arc, bare cliff tops | §3 | §4.1 (low flight keeps the edge out of frame), §4.3, Plan E4 (fog bank) | 2 |
+| Content placed per camera; 8 m ground; flat night light | §3 | §4.3 (corridor content, 4 m patches), Plan E2, E5 | 2 |
+| Enter on the end card's link restarts the flight | §5 | Plan G1 | 0 |
+| Lost GPU or failed boot shows a dead picture | §5 | Plan G2, G3 | 4 |
+| Background tab, tilt taking over, DPR read once, a part that never joins | §5 | Plan G4–G7 (tilt becomes a steering input in §4.1: G5 moves to Stage 2) | 2, 4 |
+| `__flight` name clash, `?rest=` two meanings | §5 | Plan C6, C7 | 1 |
+| three.js private internals patched | §5 | North star §4.8 item 1 (repro and upstream issue); pin `three` exactly (it is: 0.186.0) | 5 |
+| Scroll journey running hidden; cave code; unimported modules; `gsap`, `lenis` | §5 | Plan C1–C3 (keep `clearance.ts`, `look.ts`, pointer and tilt input) | 1 |
+| ~11 MB of unused files deployed | §5 | Plan C4 | 1 |
+| Nine-stop buttons and old tagline in the HTML | §5, §6 | Plan C3, A3 | 0, 1 |
+| `bench.ts` in production; constants posing as switches | §5 | Plan C5, C6 | 1 |
+| `boot.ts` is one 1 900-line file | §5 | Plan C8; the wind's input and the reveal watch are written as new modules from the start (`app/input.ts`, `app/reveal.ts`, `world/windField.ts`), never added to `boot.ts` | 1, 2 |
+| Comments are a session diary (256 "owner" mentions, quotes); 127 `as unknown as` casts | §5 | New task C9: after C1–C8, per file touched in Stages 1–2, rewrite comments to say what and why for a reader of the code, move history to the logs; no mass rewrite in one commit | 1–4, as files are touched |
+| Tests cover dead features; 5 e2e skipped; CI does not gate `world` | §5 | Plan C1–C3 (tests go with their code), C7 | 1 |
+| Loader silent to screen readers; focus lost in moves | §5 | Plan B8; north star §6 check 5 | 1, 4 |
+| "portfolio in progress"; no share card; project list empty without JS | §6 | Plan A1, A2 | 0 |
+| Coast repo "Work in progress"; no README, licence, source link | §6 | Plan A1, A4 | 0 |
+| Name hidden on Coast; nothing links to how it was made | §6 | Plan A3, A4; north star §4.7 | 0, 4 |
+| The engineering story (governor, fps per tier, 32 → 42 fps) visible nowhere | §6 | Plan A4 case study; north star §4.7, §4.8 item 2 | 0, 4, 5 |
+| GitHub profile: 12 of 13 repos with no description; `.claude/` tracked in the source repo | §6, helper | New task A6: descriptions for the repos he wants seen, archive or make private the rest (his choice, ask); keep `.claude/settings.json` only if it holds no machine paths | 5 |
+| "Four scenes" in the description vs five rests | §6 | Plan A1 (keep unless the owner rewords; with the wind the line changes anyway: rewrite all meta text in Stage 4) | 4 |
+| Idea: "how it's made" (press X) | §8 | North star §4.7 | 4 |
+| Idea: postcard mode | §8 | North star §4.4 | 3 |
+| Idea: stay here; open at the rest matching the local clock | §8 | North star §4.4 (stay); local clock: with the hour drag it becomes "open at the visitor's local hour" behind `?now`, default off, owner decides | 3 |
+| Idea: shared sky from the real Kp index | §8 | Plan H4; fits the wind (the aurora answers gusts, §4.2): optional in Stage 4 after the ending | 4, optional |
+| Idea: visitor lanterns (first placed at the falls) | §8 | North star §4.6: moved to the inlet, where the ending is; optional, last | 5, optional |
+| Idea: a loader that is the flight | §8 | Plan H6: only if Stage 1 ends above 10 s | 1, conditional |
+| Not checked in s52: a ride, sound, the loader, the end card, the phone, Firefox, Safari, scores beside the reference photos | intro | s53 step a (ride); phone at every gate; Firefox and Safari in Stage 4's gate; scores beside `.superpowers/refs/` whenever a look is judged | 0–4 |

@@ -103,6 +103,10 @@ Why: the cheapest fixes with the largest effect on a reviewer (audit §6).
   made" → the GitHub file URL) and from the portfolio's Coast card.
 - Do not move or delete the handover files in this task (HANDOVER.md stays the start file for sessions).
 
+### A6. The GitHub profile (Stage 5; ask first, it is his account)
+- 12 of 13 repos have no description. For each: a one-line description, or archive, or private: his choice per repo.
+- The source repo tracks `.claude/settings.json`: keep only if it holds no machine paths or private names.
+
 ### A5. Done when
 Gate green; D47 (only the credit differs); owner sees old/new of R0 and the end card; push `world` and `main` and
 redeploy on his word.
@@ -262,6 +266,9 @@ Tag first: `git tag nine-stops ee0584b` (Q8). Each task is its own commit; after
 - **C8. `boot.ts` split (only if time remains; it is the riskiest):** extract, without changing behaviour,
   `app/input.ts` (keys, pointer, tilt), `app/reveal.ts` (the loader watch), `world/build.ts` (`loadBase`). No
   rewrite of comments in the same commit.
+- **C9. Comments for a reader, not a diary** (ongoing, Stages 1–4): in each file a task touches, rewrite its comments
+  to say what the code does and why; session numbers, owner quotes and history go to the logs. No mass rewrite in one
+  commit (the look proof must stay readable). Replace `as unknown as` casts with typed helpers where a file is open.
 - Done when: gate green; the look proof identical; `ride.mjs` not slower; JS chunk size reported (was 1.30 MB);
   `dist-coast` size reported (was 62 MB).
 
