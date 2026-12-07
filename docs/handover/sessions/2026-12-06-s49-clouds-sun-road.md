@@ -19,6 +19,35 @@ this session (no new D-number). **Looks only: no speed was measured (board rule 
 | 1a19d02 | **Owner: liked the new controls; "? doesn't work, remove it"; "minimalist, only icons, or show full only at stops".** The keys card, its button, `?` and the hint's "? keys" removed (the hint: → go on · ← back · drag to look around). In a move the capsule is two round icons (Back, Pause / Resume, tooltips with the key); at a rest in full (Go on with its word). `?ui=icons`: icons at the rests too. |
 | (next) | **Owner: the sound toggle the same; the bar fading in a move.** The sound is a round icon with a tooltip (Mute / Unmute). In a move, after `IDLE_MS` 2.5 s without a pointer, touch or key, the controls, the dots and the sound fade over 0.8 s (`html.is-ui-idle`); any movement brings them back in 0.3 s; never at a rest or paused. On touch the first tap only wakes them. |
 | (next) | **Owner picked: the icons-only controls ("good", `?ui=icons`) and the 2.5 s fade.** Now the default (no `?ui`); `?ui=capsule` keeps Go on in words at the rests. |
+| 6e9602d | **`tools/world/manifest.ts` runs again.** The files fetched by their own address stay out of the list (the clouds' noise, the loading and no-GPU stills, the scanned surfaces: each failed the run with "no stop rule"). Rebuilt: 63 files; the only change `light/light.json`'s stale entry (1486 → 1391 bytes since 37b750f; the hashes are never checked at runtime, bytes feed the budget and the progress). |
+| 0957a97 | **Move 3's salmon glow fixed** (owner: "do these"). Blue hour's sheet is gone by 0.08 of the hour turn into Night (was 0.22: orange-lit cells on the night sky ~24 % into the move; the sky darkens faster than the hour weight turns). Old / 0.08 / `?hs=0` compared over the first 40 % of move 3 (`.superpowers/s49/m3s/sheet.jpg`). |
+| (next) | Speed tools for session 5: `ride-flight.mjs` logs each rest's fps; `?ldcap=ms` (temporary) for the loading hand-off. |
+
+**Speed, measured (production build on :4181, 1920×1080, `ride-flight.mjs`, back to back new / old / new / old, old =
+`?hs=0&ssr=1,1,0,0`; the owner's apps open per D76; `.superpowers/s49/speed/`):**
+
+| | new (two runs) | old (two runs) | |
+|---|---|---|---|
+| move 1 | 29.1 / 27.0 fps | 28.5 / 28.9 | ~ −0.6 (noise) |
+| move 2 | 35.9 / 36.7, 81 / 86 frames > 50 ms | 36.7 / 38.8, 65 / 56 | ~ −1.5 fps, ~23 more slow frames |
+| move 3 | 48.1 / 48.0, 30 / 22 | 51.5 / 50.0, 16 / 18 | ~ −2.7 fps |
+| move 4 | 41.6 / 43.8 | 43.9 / 43.7 | ~ −1 |
+| rests 1–4 | 54–60 | 44–60 | at the 60 fps cap: no difference visible |
+| ready | 32.8 / 36.5 s | 28.1 / 27.8 s | longer, but mostly the calm wait (below) |
+
+The high sheet and the road cost ~1–3 fps in moves and some slow frames; kept (the owner: "Better"); session 5 decides
+with the phone.
+
+**The loading hand-off (`.superpowers/s49/handoff.mjs`):** after the opening stop is whole the screen waits for calm,
+which counts **every** pipeline build in the world (other stops streaming), so it often hits the 8 s cap (8.3 s
+measured); then a **1–2.5 s single-frame freeze during the dissolve**, with the old sky too (2466 ms default, 2549 ms
+`?hs=0`; one run 1016 ms ~1 s before gone). This is what the owner saw as a delay after 100. Not changed (a shorter cap
+only moves the freeze into the world); session 5: find what compiles at the hand-off, wait only for the opening view's
+builds.
+
+**Sunset's meadow and cards: tried, no clear gain.** The existing levers (`?ssg=1,1.8`, `?ssg=1,1.6&gm=0.85`, `+ccv=0.5`)
+barely move it at full size (`.superpowers/s49/ss2/sheet.jpg`, the render top left): the gap is structure (the render's
+grass tufts, deep shade, pink thrift vs our dense poppy carpet, owner-asked), not a setting.
 
 Shared files touched (announced on the board first): `src/app/boot.ts` (the volNoise block, the fog `far` line),
 `public/world/sky/beforedawn-clear.jpg`, `public/world/manifest.json` (one entry). s50 merged s49 up to 5f6a20c into
@@ -73,9 +102,8 @@ s50's lock line, takes ours, runs, stops Chrome, releases), `shaderr.mjs` (print
    at Sunset and Blue hour on the ride and say what is missing or too loud**; s50 picks it up. s50's air rush
    (`?rush=0`) also plays in moves 1–2.
 3. Sunset: the remaining cards' painted look; the meadow's murk (not worked; the road width tried and dropped above).
-4. Move 3's first fifth: Blue hour's sheet still glows salmon over the darkening sea (since 32763fa; reads as an
-   afterglow; the owner decides).
-5. `tools/world/manifest.ts` fails on HEAD (no stop rule for `clouds/*.bin`).
+4. ~~Move 3's salmon glow~~ fixed (0957a97). ~~`tools/world/manifest.ts`~~ fixed (6e9602d).
+5. The loading hand-off: the calm wait (often the 8 s cap) and a 1–2.5 s freeze in the dissolve (session 5, above).
 6. Remove `?ccv=` once the owner has picked.
 
 ## Next (exact)
