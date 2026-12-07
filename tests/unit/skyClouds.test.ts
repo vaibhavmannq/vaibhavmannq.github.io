@@ -1,14 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { skyFileFor } from '../../src/assets/skies';
-import { blendWeather, CLOUD_WEATHER, leanShare, SHARE_CAP, skyMode, towardGlow } from '../../src/world/skyClouds';
+import { blendWeather, CLOUD_WEATHER, leanShare, SHARE_CAP, towardGlow } from '../../src/world/skyClouds';
 
 describe('the sky of our own clouds (Task 12, s32, D58)', () => {
-  it('cards by default; photo only when named; the dropped modes fall back to cards', () => {
-    expect(skyMode('')).toBe('cards');
-    expect(skyMode('?sky=photo')).toBe('photo');
-    for (const old of ['drift', 'band', 'deck', 'layers', 'volume', 'clear', 'nonsense'])
-      expect(skyMode(`?sky=${old}`)).toBe('cards');
-  });
   it('the cards draw over the clear copy; photo reads the photo; an old manifest falls back to the photo', () => {
     const entry = { file: 'sky/golden.jpg', clear: 'sky/golden-clear.jpg' };
     expect(skyFileFor(entry, 'cards')).toBe('sky/golden-clear.jpg');

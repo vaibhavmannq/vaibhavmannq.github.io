@@ -61,6 +61,10 @@ no borrowed set pieces (no towers, piano, etc.).
 
 ## 2. Where we are (2026-11-19, after s20)
 
+> **s51 removed every `?` URL switch named in this file and in the session logs, except `tier p stop rest hud stills
+> webgl nogl aurora gpu up sharp aa ld`** (the approved defaults are written into the source). The other names below
+> (`?sky=photo`, `?stacks=old`, `?srsun`, `?hs`, `?s50`, …) are history: they no longer do anything.
+
 - **Look: approved.** All nine hours exist as full-quality Blender renders (1920×1080, hybrid style), judged hour by hour
   and called "amazing". They are the **art direction** for each stop, not site pixels.
   Files: `.superpowers/brainstorm/lookdev/real/out3/out3/<hour>_hybrid_vivid.jpg`. Canvas: https://claude.ai/artifact/MDWVPSyo5eQF3p7rzMBsdY

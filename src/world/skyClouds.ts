@@ -5,16 +5,12 @@ import type { StopId } from '../journey/types';
  * clouds out, tools/world/clear_sky.py) under clouds of our own: real cumulus cut from daylight photos, standing in the
  * world, lit by our sun or moon through a normal map, drifting with the wind aloft and slowly changing shape
  * (cloudCards.ts). Owner, s32: "cards it is, I don't want no images anymore".
- * `?sky=photo` is the sky before (the photos with their painted clouds), kept as the one A/B.
+ * `photo` (the photos with their painted clouds) was the one A/B, `?sky=photo`; s51 removed the switch.
  * Tried and dropped in s31-s32: the photo's clouds drifting on a ceiling (`drift`, no felt difference), a noise layer
  * on curved shells flat or marched (`deck`, `layers`, `volume`: grey streaks toward the horizon), and the photo's own
  * clouds kept below 10° under the cards (`band`: it felt like the photo).
  */
 export type SkyMode = 'cards' | 'photo';
-
-export function skyMode(search: string): SkyMode {
-  return new URLSearchParams(search).get('sky') === 'photo' ? 'photo' : 'cards';
-}
 
 /**
  * One hour's clouds: `cover` 0..1, the share of the sky's cards out; `opacity` of a full cloud (night clouds thin);
@@ -30,7 +26,7 @@ export interface CloudWeather {
 /**
  * D73 (owner, s44 review): Sunrise's clouds also at Sunset: Sunrise's cover and shading (cloudCards.ts `SR_STYLE`).
  * Tried at every sunlit hour first; only Sunset was better for it (Golden, Blue hour, the cave, First light went flat).
- * `?cst=0` is Sunset's own clouds as before.
+ * (`?cst=0`, Sunset's own clouds as before, removed in s51.)
  */
 export const SR_STYLE = true;
 const SR_COVER = 0.4;

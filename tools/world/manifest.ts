@@ -15,9 +15,11 @@ const world = fileURLToPath(new URL('../../public/world/', import.meta.url));
 const INLINED = new Set(['manifest.json', 'base/base.json', 'sky/sky.json']);
 /** What the first view needs (spec §12): the Golden sky and still, and the poster behind the name. */
 const STAGE_A = new Set(['sky/golden.jpg', 'stills/golden.webp', 'stills/poster.webp']);
-/** export_parts.py `_keep_old_stacks` (STACKS_KEEP_OLD=1): the A/B copy, described by base.json's `stacksOld`. */
+/** export_parts.py `_keep_old_stacks` (STACKS_KEEP_OLD=1): the A/B copy, described by base.json's `stacksOld`. Its
+ * switch `?stacks=old` was removed in s51: the site no longer loads it. */
 const STACKS_OLD = `${HEADLAND_PACK}stacks-old.bin`;
-/** s42: the arch before its rounded opening (`?arch=old`), described by base.json's `archOld`; outside the files list. */
+/** s42: the arch before its rounded opening (`?arch=old`, removed in s51: no longer loaded), described by base.json's
+ * `archOld`; outside the files list. */
 const ARCH_OLD = `${HEADLAND_PACK}arch-old.bin`;
 
 function walk(dir: string): string[] {
@@ -60,7 +62,7 @@ const files: FileEntry[] = walk(world)
   // also fetched by their own address, never through this list (s49: each broke the run with "no stop rule"): the
   // loading screen's stills (world.css), the flight's no-GPU stills (flightUi.ts), the scanned surfaces (surface.ts)
   .filter((path) => !/^stills\/(golden-ld|rest-)/.test(path) && !path.startsWith('surfaces/'))
-  // the stacks before Task 19e's reshape load only on the owner's `?stacks=old` A/B: outside the place budget
+  // the stacks and arch before their reshapes (the `?stacks=old`/`?arch=old` A/B, removed in s51): outside the budget
   .filter((path) => path !== STACKS_OLD && path !== ARCH_OLD)
   .sort()
   .map((path) => {

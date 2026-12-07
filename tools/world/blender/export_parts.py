@@ -260,7 +260,7 @@ def export_arch(g, folder):
 
 
 def _keep_old_stacks(folder):
-    """Task 19e's A/B (`?stacks=old`, src/world/stacks.ts stacksMetaFor): with STACKS_KEEP_OLD=1 in the environment,
+    """Task 19e's A/B (`?stacks=old`, removed from the site in s51; src/world/stacks.ts): with STACKS_KEEP_OLD=1 in the environment,
     the stacks.bin there now is kept as stacks-old.bin beside it and its meta as base.json's `stacksOld`, before the new
     one is written. Without it nothing is kept (an old copy already kept stays as it is). manifest.ts leaves
     stacks-old.bin out of the files and the place budget: it loads only on the switch."""
