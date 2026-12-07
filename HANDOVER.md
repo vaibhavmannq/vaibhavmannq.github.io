@@ -4,9 +4,12 @@ Read this file first, then `docs/handover/DECISIONS.md`, then the newest file in
 That is the whole ritual: three files, ten minutes, and you know exactly what to do. Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-12-06, sessions s49 + s50 run side by side (see `docs/handover/sessions/2026-12-06-s49-clouds-sun-road.md`,
-`docs/handover/sessions/2026-12-06-s50-falls-and-inlet.md` and their "Next (exact)"; the shared board was
-`.superpowers/coord/BOARD.md`). **s49 (session 3 of 5):** clouds at every rest (a thin volumetric high sheet over the
+Last updated: 2026-12-07, s49 closed (see `docs/handover/sessions/2026-12-06-s49-clouds-sun-road.md`,
+`docs/handover/sessions/2026-12-06-s50-falls-and-inlet.md` and their "Next (exact)"). **2026-12-07 (s49, alone,
+D85):** the owner rode it: scenes 1–2 kept; the controls icons only with a 2.5 s fade in moves, `?` removed; Dusk's
+lanterns lit before the water shows; no tap through the loader, no bare-page flash; speed measured (session log
+table: ~1–3 fps in moves for the new sky); move 3's salmon glow and the manifest tool fixed. `world` pushed;
+**/coast/ waits for session 5.** Next: s50 restarts (session 4 of 5) from `world`. **s49 (session 3 of 5):** clouds at every rest (a thin volumetric high sheet over the
 cards, `?hs=0` before), Sunset's sun road in dashes (`?ssr=1,1,0,0` before), Night's moon a crescent with a small halo,
 move 4's sky seam gone, Sunrise's far land hazed. **s50 (session 4 of 5):** aurora curtains ahead of move 3 and softer
 curtain ends, basalt outcrops on move 3's plain, the falls' spray and framed lanterns (`?s50=0` before), the sunrise

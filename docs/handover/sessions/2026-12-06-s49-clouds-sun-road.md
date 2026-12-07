@@ -1,8 +1,8 @@
 # s49 — 2026-12-06: Coast vision session 3 of 5 (clouds at every rest, Sunset's sun road, s50's sky asks)
 
 Run beside s50 (vision session 4) on this laptop: worktree `.claude/worktrees/s49`, branch `s49`, dev server :5191,
-shared board `.superpowers/coord/BOARD.md`, one test Chrome by `browser.lock`. Inline, no subagents. No owner decisions
-this session (no new D-number). **Looks only: no speed was measured (board rule while two sessions run).**
+shared board `.superpowers/coord/BOARD.md`, one test Chrome by `browser.lock`. Inline, no subagents. Owner decisions: D85
+(after his rides on 2026-12-07). **Looks only: no speed was measured (board rule while two sessions run).**
 
 ## Done (commits on s49)
 
@@ -17,11 +17,12 @@ this session (no new D-number). **Looks only: no speed was measured (board rule 
 | 7aab821 | **Owner (after riding): Sunset and Blue hour "Better"** (`?hs`, `?ssr` defaults stay). **Dusk's lanterns popped up on move 2** (the new gaze sees the inlet before 0.3 of the ride, where they were first drawn): drawn from the Sunset rest on (unlit, out of its view; checked at full size) and lit one by one from 0.05 to 0.55 of the ride in (was 0.35–0.9): lit on the water as it comes into view. |
 | c489e46 | **Owner: "`?` does nothing", the controls "as Apple does", a tap while loading skipped a scene, a wait after 100.** `?` did open the keys (checked); the hint's "? keys" was text that looked tappable. `?ui=capsule` (new default): one frosted capsule, the system font, the main action a filled pill in one fixed place (Go on / Pause / Resume / Fly again; Pause a quiet glass while moving), Back / Share / Keys round icons with tooltips naming the key, Back slides in, page dots for the five rests, a spring as the bar appears, a soft press; `?ui=float` the same pieces each in its own glass; the old `lantern|glass|line` kept. Keys is a real button (hint's "? keys" too), the card has a close button. Go on / Back / Pause do nothing while the loading screen is up (25 taps + → during a load: still at rest 0). The number holds at 97 until the screen leaves (it showed 100 when the parts were in, then waited for calm). **The wait itself is not shorter**: measured whole → leave 1.2 s and 6.4 s on two loads (shaders building / stalls), then ~2.5 s of dissolve; `performance.mark('ld:whole')` added for session 5's speed work. |
 | 1a19d02 | **Owner: liked the new controls; "? doesn't work, remove it"; "minimalist, only icons, or show full only at stops".** The keys card, its button, `?` and the hint's "? keys" removed (the hint: → go on · ← back · drag to look around). In a move the capsule is two round icons (Back, Pause / Resume, tooltips with the key); at a rest in full (Go on with its word). `?ui=icons`: icons at the rests too. |
-| (next) | **Owner: the sound toggle the same; the bar fading in a move.** The sound is a round icon with a tooltip (Mute / Unmute). In a move, after `IDLE_MS` 2.5 s without a pointer, touch or key, the controls, the dots and the sound fade over 0.8 s (`html.is-ui-idle`); any movement brings them back in 0.3 s; never at a rest or paused. On touch the first tap only wakes them. |
-| (next) | **Owner picked: the icons-only controls ("good", `?ui=icons`) and the 2.5 s fade.** Now the default (no `?ui`); `?ui=capsule` keeps Go on in words at the rests. |
+| 483bf4c | **Owner: the sound toggle the same; the bar fading in a move.** The sound is a round icon with a tooltip (Mute / Unmute). In a move, after `IDLE_MS` 2.5 s without a pointer, touch or key, the controls, the dots and the sound fade over 0.8 s (`html.is-ui-idle`); any movement brings them back in 0.3 s; never at a rest or paused. On touch the first tap only wakes them. |
+| e3dbf21 | **Owner picked: the icons-only controls ("good", `?ui=icons`) and the 2.5 s fade.** Now the default (no `?ui`); `?ui=capsule` keeps Go on in words at the rests. |
 | 6e9602d | **`tools/world/manifest.ts` runs again.** The files fetched by their own address stay out of the list (the clouds' noise, the loading and no-GPU stills, the scanned surfaces: each failed the run with "no stop rule"). Rebuilt: 63 files; the only change `light/light.json`'s stale entry (1486 → 1391 bytes since 37b750f; the hashes are never checked at runtime, bytes feed the budget and the progress). |
 | 0957a97 | **Move 3's salmon glow fixed** (owner: "do these"). Blue hour's sheet is gone by 0.08 of the hour turn into Night (was 0.22: orange-lit cells on the night sky ~24 % into the move; the sky darkens faster than the hour weight turns). Old / 0.08 / `?hs=0` compared over the first 40 % of move 3 (`.superpowers/s49/m3s/sheet.jpg`). |
-| (next) | Speed tools for session 5: `ride-flight.mjs` logs each rest's fps; `?ldcap=ms` (temporary) for the loading hand-off. |
+| 4f9a2e1 | Speed tools for session 5: `ride-flight.mjs` logs each rest's fps; `?ldcap=ms` (temporary) for the loading hand-off. |
+| 611dc3e | **Owner: the bare page flashed for a split second on load** (the name, the line, "lighting the coast 0" in black serif on white). The dev server injects the CSS from the script after the first paint (the built page links it in `<head>`, render-blocking). `index.html` now holds `body` at opacity 0 on the night colour until `world.css` sets it back to 1: with the script held 3 s, the page stays night, then the loader (`.superpowers/s49/fouc.mjs`). |
 
 **Speed, measured (production build on :4181, 1920×1080, `ride-flight.mjs`, back to back new / old / new / old, old =
 `?hs=0&ssr=1,1,0,0`; the owner's apps open per D76; `.superpowers/s49/speed/`):**
@@ -96,7 +97,7 @@ s50's lock line, takes ours, runs, stops Chrome, releases), `shaderr.mjs` (print
 
 1. **Speed (session 5, first thing): the high sheet (per sky pixel and again in the mirror) and Sunset's road are
    unmeasured.** A/B `?hs=0`, `?ssr=1,1,0,0`. Move 1 is already ~30 fps here.
-2. **Sound for scenes 1–2: reviewed, not changed; needs the owner's ear.** The beds are the owner's own calls (Sunset
+2. ~~Sound for scenes 1–2~~ **the owner listened (2026-12-07): fine as is ("anything works").** Was: reviewed, not changed. The beds are the owner's own calls (Sunset
    s34: lap, breeze, first crickets, a gust swell; Blue hour s43b: a soft lap, a trace of swell, the night air). No
    later session owns this (s4 = scenes 3–4, s5 = speed and ship), so unless the owner listens it ships as is: **listen
    at Sunset and Blue hour on the ride and say what is missing or too loud**; s50 picks it up. s50's air rush
@@ -108,6 +109,8 @@ s50's lock line, takes ours, runs, stops Chrome, releases), `shaderr.mjs` (print
 
 ## Next (exact)
 
-Owner: ride the build: Sunset and Blue hour with `?hs=0` vs default and `?ssr=1,1,0,0` vs default (keep or drop
-each); moves 1 and 2 (the gaze on the sun through the climb and the drop); **listen** at Sunset and Blue hour. Hold the
-push and the /coast/ redeploy until then. `world` fast-forwards to `s49` (s49 contains s50's merge 80ea63a).
+**Closed 2026-12-07.** Owner (D85): Sunset and Blue hour "Better", the icons-only controls with the 2.5 s fade, the
+sound at Sunset and Blue hour fine. `world` fast-forwarded to `s49` and **pushed** (`origin/world`); **/coast/ not
+redeployed: it waits for session 5** (owner). Session 4 (s50) restarts from `world`: scenes 3 and 4, moves 3 and 4,
+their sound, and s50's own open owner calls (`?s50`, `?rush`). Session 5: speed (the table above, the loading hand-off),
+remove the tuning params, ship.

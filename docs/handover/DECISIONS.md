@@ -634,3 +634,13 @@ call. The laptop fps measure moves to session 2.
 **D84 · 2026-12-06 · (owner, s48) Move 3 stays 25.5 s.** On s47's open question (move 3 smooth at 25.5 s, or a tighter
 arch loop for < 25 s with a little whip back): "Move 3: keep it at 25.5 s." The wider, smooth loop stays; the route's
 timing is settled (moves ~14.6 / 25.2 / 25.5 / 16.0 s).
+
+**D85 · 2026-12-07 · (owner, s49) Scenes 1–2 kept, the controls icons only, /coast/ waits for session 5.** After riding:
+Sunset and Blue hour with the high sheet and the sun road "Better" (`?hs`, `?ssr` defaults stay); Dusk's lanterns must
+be lit before the water comes into view, not pop up on the way to the arch; "`?` doesn't work, remove it" (the keys
+card, its button and `?` gone); the controls "as Apple does", then "minimalist, only icons": a frosted capsule of round
+icons (Back, Go on / Fly again, Pause / Resume, Share at the end) with tooltips naming the key, page dots for the five
+rests, the sound toggle a matching icon (`?ui=capsule` keeps Go on in words); in a move the bar, the dots and the sound
+fade after 2.5 s with no pointer, touch or key ("as video players do"); a tap while loading must not skip a scene; no
+flash of the bare page on load. The sound at Sunset and Blue hour: fine as is. Push `world`; "wait until session 5 to
+push for coast".
