@@ -40,6 +40,12 @@ import { FILL_SHARE, HEMI_INTENSITY, type LightUniforms } from './light';
 import { EYE_ONLY_LAYER } from './meadow';
 import type { WorldPart } from './part';
 
+/** s50: the aurora's top light on the crowns at Night (`?rimt=` while tuning; 0 the look before). */
+const RIM_T = (() => {
+  const v = Number(typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('rimt') ?? ''));
+  const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('rimt');
+  return q !== null && q !== '' && Number.isFinite(v) ? v : 1.5;
+})();
 /** One model's simplified wood and leaf cards, in its own frame (coast axes: x east, y north, z up; metres). */
 export interface GroveProto {
   woodPos: Float32Array;
@@ -431,10 +437,20 @@ export function createGrove(grove: Grove, groundAt: HeightAt, light: LightUnifor
     .mul(horizonSun)
     .mul(float(1).sub(moonlit))
     .mul(LEAF_EDGE[0]);
+  // s50 (R3, the Night render: the rim's crowns dim olive with their form, lit from above by the aurora and the moon;
+  // ours were flat black cut-outs): the aurora's light on the crowns' upper leaves, the outer most; Night's aurora weight
+  // only, so no other hour changes. `?rimt=strength` while tuning.
+  const auroraTop = vec3(0.3, 0.55, 0.42)
+    .mul(light.aurora)
+    .mul(RIM_T)
+    .mul(saturate(N.y.mul(0.6).add(0.4)))
+    .mul(mix(float(0.35), float(1), depth))
+    .mul(leaf);
   const seen = byKey
     .mul(atLeaf.x)
     .add(albedo.mul(hemi).mul(shade).mul(atLeaf.y))
     .add(albedo.mul(fillIrr).mul(shade))
+    .add(albedo.mul(auroraTop))
     .add(rim)
     .add(edge);
   const lit = varying(
