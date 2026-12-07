@@ -63,6 +63,9 @@ export const volCloudsOn = (search = typeof location === 'undefined' ? '' : loca
   new URLSearchParams(search).get('sky') === 'vol';
 
 const QS = typeof location === 'undefined' ? new URLSearchParams('') : new URLSearchParams(location.search);
+/** where, into a sheetless hour, the sheet is gone (hour weight): s49, 0.22 left orange-lit cells on the night sky a
+ * quarter into move 3 (the sky darkens faster than the hour weight turns) */
+const SFO = 0.08;
 const nums = (key: string, n: number): number[] => {
   const v = (QS.get(key) ?? '').split(',').map((x) => (x === '' ? Number.NaN : Number(x)));
   return Array.from({ length: n }, (_, i) => v[i] ?? Number.NaN);
@@ -660,9 +663,9 @@ export function createVolClouds(noise: VolNoise, _light: VolLight, highScale = 0
         const SA = SHEET[STOP_IDS[state.a] ?? 'golden'];
         const SB = SHEET[STOP_IDS[state.b] ?? 'golden'];
         const ls = (k: 'cover' | 'streak' | 'light' | 'amb' | 'dens') => SA[k] + (SB[k] - SA[k]) * w;
-        // into an hour with no sheet (Night, the dawn hours) it is gone by a third of the way; out of one it comes in
+        // into an hour with no sheet (Night, the dawn hours) it is gone by SFO of the way; out of one it comes in
         // over the last third (s49: halfway to Night the sheet lit gold-white against the dark sky)
-        const wc = SB.cover === 0 ? smooth(0, 0.22, w) : SA.cover === 0 ? smooth(0.67, 1, w) : w;
+        const wc = SB.cover === 0 ? smooth(0, SFO, w) : SA.cover === 0 ? smooth(0.67, 1, w) : w;
         highCover.value =
           pick(VCX[2] as number, A.high * SA.cover + (B.high * SB.cover - A.high * SA.cover) * wc) * highScale;
         streak.value = pick(VCX[3] as number, ls('streak'));
