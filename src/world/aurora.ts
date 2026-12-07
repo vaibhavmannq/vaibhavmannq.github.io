@@ -45,6 +45,9 @@ const BURST_S = 5;
 
 const NIGHT = STOP_IDS.indexOf('night');
 const MIDNIGHT = STOP_IDS.indexOf('midnight');
+const BLUEHOUR = STOP_IDS.indexOf('bluehour');
+/** s50: how much of Night's corona stays lit under Midnight's light (move 4's sky ahead). */
+const CORONA_LATE = 0.85;
 /** Deep midnight's softer foot: the share of the curtain over which its light rises (Night's is the shot's 0.07). */
 export const LATE_FOOT = 0.34;
 /** Deep midnight's aurora is weaker than Night's (late, and a crescent dims it): its shot strength × this. */
@@ -138,12 +141,15 @@ function merged(parts: BufferGeometry[]): BufferGeometry {
 /**
  * How much of Night's and of Midnight's aurora shows: each hour's own curtains come and go with its light. Between the
  * two they cross-fade; from or to an hour without one they wait for the dark (M8.5 #3b), as the moon does (hours.ts).
+ * s50 (move 3: frames 3-6 of 11 a dark empty sea, the curtains at 0 until w 0.3): from Blue hour into Night the sky is
+ * night-dark by w ~0.08 (held frames), so Night's curtains come in over w 0.05-0.35, still after the blue has gone.
  */
 export function auroraWeights(state: FrameState): [number, number] {
   const w = state.hourWeight;
   const both = (state.a === NIGHT || state.a === MIDNIGHT) && (state.b === NIGHT || state.b === MIDNIGHT);
   const out = both ? 1 - w : 1 - smoothstep(0.2, 0.7, w);
-  const into = both ? w : smoothstep(0.3, 0.8, w);
+  const fromBlue = state.a === BLUEHOUR && state.b === NIGHT;
+  const into = both ? w : fromBlue ? smoothstep(0.05, 0.35, w) : smoothstep(0.3, 0.8, w);
   const of = (stop: number) => (state.a === stop ? out : 0) + (state.b === stop ? into : 0);
   return state.a === state.b ? [state.a === NIGHT ? 1 : 0, state.a === MIDNIGHT ? 1 : 0] : [of(NIGHT), of(MIDNIGHT)];
 }
@@ -284,7 +290,10 @@ export function createAurora(data: AuroraData, night: AuroraShot, midnight: Auro
     object: mesh,
     update(f) {
       const [n, m] = auroraWeights(f.state);
-      weights.value.set(n, m);
+      // s50 (move 4: an empty navy sky between the aurora and the dawn): Midnight's own curtains all hang in the west,
+      // behind move 4's crossing (it looks north-east), and Night's corona faded as Midnight's light came in. The display
+      // goes on: Night's curtains stay lit through Midnight's light and go with it as Before dawn comes.
+      weights.value.set(Math.min(1, n + m * CORONA_LATE), m);
       dim.value = auroraDim(f.hour.world.moonPhase);
       mesh.visible = n > 0.001 || m > 0.001;
       if (active) {
