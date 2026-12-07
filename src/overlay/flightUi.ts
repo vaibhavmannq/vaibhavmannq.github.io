@@ -35,6 +35,10 @@ export interface FlightUi {
   still(i: number): void;
 }
 
+/** s49 (owner: "fade away during a move when the mouse is still, as video players do"): ms without a pointer, touch or
+ * key in a move before the controls fade (world.css `is-ui-idle`) */
+export const IDLE_MS = 2500;
+
 /** ms at rest before the line fades in (the camera has settled), and before the last rest's line gives way */
 export const CAPTION_DELAY = 500;
 export const END_DELAY = 4200;
@@ -103,6 +107,20 @@ export function mountFlightUi(): FlightUi {
   let restAt = 0;
   let gone = false;
   let shareLabel: number | undefined;
+  let activeAt = performance.now();
+  let idle = false;
+  const html = document.documentElement;
+  const setIdle = (on: boolean) => {
+    if (on === idle) return;
+    idle = on;
+    html.classList.toggle('is-ui-idle', on);
+  };
+  const wake = () => {
+    activeAt = performance.now();
+    setIdle(false);
+  };
+  for (const type of ['pointermove', 'pointerdown', 'keydown', 'wheel'] as const)
+    window.addEventListener(type, wake, { passive: true });
 
   share.addEventListener('click', () => {
     const url = shareUrl(location);
@@ -141,6 +159,7 @@ export function mountFlightUi(): FlightUi {
     show({ phase, rest, veil, last: lastRest }) {
       veilEl.style.opacity = veil.toFixed(3);
       const now = performance.now();
+      setIdle(phase === 'moving' && now - activeAt > IDLE_MS);
       const still = (phase === 'resting' || phase === 'done') && veil === 0;
       if (!still) shownRest = -1;
       else if (shownRest !== rest) {

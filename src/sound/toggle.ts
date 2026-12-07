@@ -34,6 +34,8 @@ export function mountSoundToggle(parent: HTMLElement, sound: Sound): HTMLButtonE
   const show = (on: boolean) => {
     button.setAttribute('aria-pressed', String(on));
     button.innerHTML = `${on ? ICON_ON : ICON_OFF}<span>Sound ${on ? 'on' : 'off'}</span>`;
+    // s49: the flight's controls show it as an icon with this tooltip (world.css)
+    button.dataset.tip = on ? 'Mute' : 'Unmute';
   };
   show(false);
   button.addEventListener('click', async () => {

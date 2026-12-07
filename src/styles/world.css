@@ -1118,7 +1118,7 @@ html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar {
   gap: 0.5rem;
   font-family:
     -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  animation: bar-in 0.6s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+  animation: bar-in 0.6s cubic-bezier(0.2, 0.9, 0.25, 1.15) backwards;
 }
 
 @keyframes bar-in {
@@ -1208,7 +1208,7 @@ html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar :is(.flight-go, .fli
   min-width: 8.75rem;
   padding: 0 1.3rem;
   font-weight: 600;
-  animation: main-in 0.35s ease-out both;
+  animation: main-in 0.35s ease-out backwards;
 }
 
 @keyframes main-in {
@@ -1349,4 +1349,86 @@ html.ui-icons .flight-bar .flight-go svg {
   width: 1.25rem;
   height: 1.25rem;
   stroke-width: 2;
+}
+
+/* s49: the sound toggle as an icon in the flight, its tooltip below it ("Mute", "Unmute") */
+html:is([data-ui="capsule"], [data-ui="float"]).is-flight .sound {
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--ink);
+}
+
+html:is([data-ui="capsule"], [data-ui="float"]).is-flight .sound span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+html:is([data-ui="capsule"], [data-ui="float"]).is-flight .sound svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+html:is([data-ui="capsule"], [data-ui="float"]).is-flight .sound:active {
+  transform: scale(0.92);
+}
+
+html:is([data-ui="capsule"], [data-ui="float"]).is-flight .sound[data-tip]::before {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  padding: 0.3rem 0.55rem;
+  border-radius: 0.5rem;
+  background: rgb(18 14 24 / 0.8);
+  color: rgb(255 255 255);
+  font-size: 0.72rem;
+  font-weight: 500;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-4px);
+  transition:
+    opacity 0.18s,
+    transform 0.18s;
+}
+
+html:is([data-ui="capsule"], [data-ui="float"]).is-flight .sound[data-tip]:hover::before {
+  opacity: 1;
+  transform: none;
+  transition-delay: 0.4s;
+}
+
+html:is([data-ui="capsule"], [data-ui="float"]).is-flight .sound[data-tip]:focus-visible::before {
+  opacity: 1;
+  transform: none;
+}
+
+/* s49: in a move with the pointer still (IDLE_MS), the controls, the dots and the sound fade; any movement brings them
+ * back at once */
+html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar,
+html:is([data-ui="capsule"], [data-ui="float"]) .flight-dots,
+html:is([data-ui="capsule"], [data-ui="float"]).is-flight .sound {
+  transition-property: opacity, background-color, box-shadow, color, transform;
+  transition-duration: 0.3s;
+}
+
+html.is-ui-idle:is([data-ui="capsule"], [data-ui="float"]) .flight-bar,
+html.is-ui-idle:is([data-ui="capsule"], [data-ui="float"]) .flight-dots,
+html.is-ui-idle:is([data-ui="capsule"], [data-ui="float"]).is-flight .sound {
+  opacity: 0;
+  pointer-events: none;
+  transition-duration: 0.8s;
+}
+
+html.is-ui-idle:is([data-ui="capsule"], [data-ui="float"]) .flight-bar button {
+  pointer-events: none;
 }
