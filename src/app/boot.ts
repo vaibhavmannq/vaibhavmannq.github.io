@@ -1456,12 +1456,12 @@ export async function boot(): Promise<App> {
     window.addEventListener('scroll', () => {
       if (window.scrollY !== 0) window.scrollTo(0, 0);
     });
-    // the controls' style (owner, s47: matched with the world; s49: "as apple does"): `?ui=capsule` (default), `icons`
-    // or `float`, the old `lantern|glass|line`
+    // the controls' style (owner, s47: matched with the world; s49: "as apple does", then picked icons only): the
+    // capsule with icons only (default, `?ui=icons`); `?ui=capsule` the same with Go on in words at the rests; `float`
+    // each piece its own glass; the old `lantern|glass|line`
     const ui = new URLSearchParams(location.search).get('ui') ?? '';
     html.dataset.ui = ['float', 'lantern', 'glass', 'line'].includes(ui) ? ui : 'capsule';
-    // `?ui=icons`: the capsule, icons only at the rests too (owner, s49)
-    html.classList.toggle('ui-icons', ui === 'icons');
+    html.classList.toggle('ui-icons', ui === '' || ui === 'icons');
     scroll.setLocked(true);
     flightUi.on({
       goOn,
