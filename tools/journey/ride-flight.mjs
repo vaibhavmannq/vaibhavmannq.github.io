@@ -49,9 +49,20 @@ const moves = [];
 let i = 0;
 for (let rest = 0; ; rest++) {
   await page.waitForTimeout(+LOOK);
+  const restNow = await page.evaluate(() => performance.now());
   await shot(`rest${rest}`);
   const st = await state();
   logs.push(`rest ${rest}: ${st?.at}`);
+  // s49: the rest's own fps over the wait before Go on (its first 0.5 s and the shot left out)
+  const restFps = await page.evaluate(
+    ([to, look]) => {
+      const dts = window.__frames.filter((x) => x[0] > to - look + 500 && x[0] <= to && x[2] === 'resting').map((x) => x[1]);
+      const sum = dts.reduce((a, b) => a + b, 0);
+      return dts.length / Math.max(1e-3, sum / 1000);
+    },
+    [restNow, +LOOK],
+  );
+  logs.push(`rest ${rest} fps: ${restFps.toFixed(1)}`);
   // the last rest: its button flies again (s47), so the ride ends here
   if (await page.locator('.flight-go.is-again').isVisible()) break;
   const startMs = await page.evaluate(() => performance.now());
