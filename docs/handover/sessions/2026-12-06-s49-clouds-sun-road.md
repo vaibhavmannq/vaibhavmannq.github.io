@@ -11,14 +11,19 @@ this session (no new D-number). **Looks only: no speed was measured (board rule 
 | 32763fa | **The sky's clouds at every rest (D80, "cloud need improvement").** The volumetric clouds' thin high sheet alone over the cloud cards (`volClouds.ts` high-only mode: no low ray march, `weather.bin` only, 1 MB), on by default, `?hs=0` the old sky. Per-hour sheet settings (`SHEET`: cover, cells or streaks, light, sky light, density) and the cards thinned where the sheet carries the sky (`skyClouds.ts HS_CARDS`: Sunset 0.6, Dusk 0.8, Blue hour 0.4, Sunrise 0.6). Night, Midnight, Before dawn, First light: no sheet; it fades out over the first ~fifth of move 3 and dims as it thins (it had lit gold-white on the dark sky halfway to Night), and comes in over move 4's last third. Sunrise (s50's ask): a warm bloom drawn after the sheet, a peach lobe toward the sun, the cards opened round the sun (`?srsun=core,bloom,lobe`). `?ccv=` scales every hour's card cover (tuning). |
 | 68e87e0 | **s50's asks 3–5.** The moon's halo 4 → 1.8 radii, weaker for a thin crescent (read as a full moon in move 3). Move 4's sky seam: baked into `public/world/sky/beforedawn-clear.jpg` (a hard edge on its glow, a clear_sky.py artifact), blurred along the horizon with wrap; the original is in git history and `.superpowers/s49/beforedawn-clear.orig.jpg`; its manifest entry updated by hand (**`tools/world/manifest.ts` fails on HEAD: "no stop rule for clouds/detail.bin"**, pre-existing). Sunrise's haze also beyond ~2.5 km in every direction (boot.ts fog `far`; the far plain read as a dark band in move 4's descent). |
 | 5f6a20c | **Scene 1, light on water: Sunset's sun road.** `sea.ts`, Sunset's weight only (`sunsetLook`): far road ×6.5, lobe narrowed (power ÷ 0.45), a 12 m facet, and a noise long across the sun's bearing / short along it that breaks the far road into dashes, as the render's road. `?ssr=gain,width,far,dashes` (`?ssr=1,1,0,0` before). Sunrise's sheet as cells, not streaks (s50: "ripples in the sky"). |
+| 26dd86b | **Scene 2's composition and move 1's climb** (`flightPath.ts`, after the s50 merge, alone). Blue hour's rest view `REST_VIEW`: 24 mm, 3.5° up, yaw −67, the whole arch and its reflection ring (picked from five framings). Golden's gaze turns over 90 m leaving it (was 20): move 1's climb keeps the low sun, the water and the stacks, not the inlet's dark cliff wall (tried 60 and 90). |
+| f63e947 | **Move 2's dark drop.** Found with dense held frames: 4–7 % into the move the flight fell 22 → 4.6 m off the inlet's east cliff over ~30 m and the gaze pitched ~26° down at the shaded far shore. `RestView.blendOut` (new, `flight.ts`, optional; default = `blend`): leaving Sunset the gaze keeps the sun and the inlet's mouth over 320 m (tried 220, 320): the drop now shows the gold road, the stacks and their reflections. The descent graded over ~80 m (floors 22/16/10/4 m; 4 m over the ribbon at Dusk, 2.5 by the next key; look-ahead pitch peak −29° → −22°). |
+| bcc3c03 | The no-GPU stills (`public/world/stills/rest-0..4.webp`, 53–134 KB) and the share card (`public/og.jpg`, 1200×630, the arch at Blue hour; the old one in `.superpowers/s49/og.orig.jpg`) reshot from this build (22 s waits, the mirror built). Not in the manifest. |
 
 Shared files touched (announced on the board first): `src/app/boot.ts` (the volNoise block, the fog `far` line),
 `public/world/sky/beforedawn-clear.jpg`, `public/world/manifest.json` (one entry). s50 merged s49 up to 5f6a20c into
 s50 (clean).
 
-Checks: unit 656/656, typecheck clean, Biome format on the changed files (old lint warnings in cloudCards.ts untouched).
-Whole-world (D47): all five rests at 1920×1080 and five held frames per move, old vs new
-(`.superpowers/s49/cmp-new1.jpg`, `mv/sheet12.jpg`, `mv/sheet34.jpg`, `mv5/sheet.jpg`). Night's rest unchanged.
+Checks: unit 658/658 (after the s50 merge; three slow bake tests time out under load, pass alone), typecheck clean,
+Biome format on the changed files (old lint warnings in cloudCards.ts untouched). Whole-world (D47) on the final build:
+all five rests at 1920×1080 (`.superpowers/s49/stills/sheet.jpg`) and five held frames per move against the session's
+start (`.superpowers/s49/mvf/m1..m4.jpg`); move 1 and 2's drop in detail (`m1b/sheet.jpg`, `m2c/cmp.jpg`).
+`flight.ts` and `flightPath.ts` are shared files (alone by then; noted on the board).
 
 Tools (all take RIDE_URL, default :5191): `.superpowers/s49/rests.mjs` (full-size rests with extra params),
 `moves.mjs` (held frames along moves, old/new queries), `frame.mjs` (one held frame per query), `lock.sh` (waits for
@@ -31,7 +36,12 @@ s50's lock line, takes ours, runs, stops Chrome, releases), `shaderr.mjs` (print
   the render's column; the remaining cards still look painted (puddle-like lit patches); the meadow reads murky brown.
 - **Blue hour ~66 % (was ~62).** The render's mackerel sky (violet cores, pink lit edges). The glow in the arch was
   tried brighter (`?bglow=12,5,0.16,1,0,1`, `10,6,0.2,0.9,0,1`): small gain, risks s36's "white sheet"; left as is.
-  The camera is unchanged (composition carry below).
+  The framing now 24 mm, 3.5° up (26dd86b): the full arch and reflection ring; ~68 % with it.
+- **Move 1 and move 2: their carries fixed** (held frames; the owner's ride confirms how it feels in motion: the gaze
+  now lags the path for longer, a sweeping look at the sun while the flight crosses the inlet).
+- **Sunset's road width: tried and dropped.** Narrower (`?ssr=8,0.3`, `10,0.22`, `12,0.15`) smears the road and loses
+  the dashes; its width is the mirror's bright sky near the sun, not the glitter lobe. Fewer cards (`?ccv=0.6–0.7`):
+  no clear gain. Kept as 5f6a20c.
 - **Golden: unchanged on purpose** (owner: "beautiful and amazing"); a light cell sheet only.
 - **Sunrise (s50's scene): a modest step.** Cells instead of a flat lilac lid, a soft sun bloom; the grade washes
   colour out, so the sun is not a gold disc (s50 agreed `?srsun` is not the lever).
@@ -44,20 +54,27 @@ s50's lock line, takes ours, runs, stops Chrome, releases), `shaderr.mjs` (print
 - The sea's mirror sometimes is not built 10–14 s after a test load (flat brown sea); present at 30 s with and without
   the sheet. Test waits ≥ 18 s; the owner's ride should confirm the first view waits for it (D42).
 
+- A dark stretch in a move is often the gaze, not the light: the chase camera looks along the path, so a drop or a
+  turn faces whatever the path faces. A rest view's blend (and now `blendOut`) keeps the eye on the scene; five held
+  frames per move missed move 2's drop (it lasts ~3 s): sample a move densely (`F0`/`F1` env on `moves.mjs`).
+
 ## Carry (not done this session)
 
 1. **Speed (session 5, first thing): the high sheet (per sky pixel and again in the mirror) and Sunset's road are
    unmeasured.** A/B `?hs=0`, `?ssr=1,1,0,0`. Move 1 is already ~30 fps here.
-2. Scene 2's composition (the camera framing at the arch) not touched; the shared `scenes.ts`/`flightPath.ts`.
-3. Move 1's climb past the inlet's cliff and move 2's dark drop: not worked (the held frames show no fault at five
-   samples per move; needs a ride).
-4. Sound for scenes 1–2: not touched. s50 added an air rush on the wind loop by camera speed (moves 1–2 hear it; the
-   owner is deciding, `?rush=0` on s50).
-5. Sunset: the remaining cards' painted look; the road's width toward a column; the meadow's murk.
-6. `tools/world/manifest.ts` fails on HEAD (no stop rule for `clouds/*.bin`).
-7. Remove `?ccv=` once the owner has picked.
+2. **Sound for scenes 1–2: reviewed, not changed; needs the owner's ear.** The beds are the owner's own calls (Sunset
+   s34: lap, breeze, first crickets, a gust swell; Blue hour s43b: a soft lap, a trace of swell, the night air). No
+   later session owns this (s4 = scenes 3–4, s5 = speed and ship), so unless the owner listens it ships as is: **listen
+   at Sunset and Blue hour on the ride and say what is missing or too loud**; s50 picks it up. s50's air rush
+   (`?rush=0`) also plays in moves 1–2.
+3. Sunset: the remaining cards' painted look; the meadow's murk (not worked; the road width tried and dropped above).
+4. Move 3's first fifth: Blue hour's sheet still glows salmon over the darkening sea (since 32763fa; reads as an
+   afterglow; the owner decides).
+5. `tools/world/manifest.ts` fails on HEAD (no stop rule for `clouds/*.bin`).
+6. Remove `?ccv=` once the owner has picked.
 
 ## Next (exact)
 
-Owner: ride :5191 (or the merged build): Sunset and Blue hour with `?hs=0` vs default and `?ssr=1,1,0,0` vs default;
-keep or drop each. Then the merge per the board (the second session to finish merges s49 then s50).
+Owner: ride the build: Sunset and Blue hour with `?hs=0` vs default and `?ssr=1,1,0,0` vs default (keep or drop
+each); moves 1 and 2 (the gaze on the sun through the climb and the drop); **listen** at Sunset and Blue hour. Hold the
+push and the /coast/ redeploy until then. `world` fast-forwards to `s49` (s49 contains s50's merge 80ea63a).
