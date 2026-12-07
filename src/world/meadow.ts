@@ -27,6 +27,7 @@ import {
   DoubleSide,
   Group,
   InstancedBufferAttribute,
+  type Camera,
   InstancedBufferGeometry,
   Mesh,
   MeshBasicNodeMaterial,
@@ -42,6 +43,7 @@ import { GUST_TIMES, gustAt } from './gust';
 import { FILL_SHARE, HEMI_INTENSITY, type LightUniforms } from './light';
 import type { WorldPart } from './part';
 import { moorOn } from './ridge';
+import { CellCuller, groupByCell, PlantView } from './plantCells';
 import { COVE_STOPS, PLANT, PLANT_STRIDE, type Plants, swayAmplitude } from './scatter';
 import { TUSSOCK_KIND } from './tussocks';
 
@@ -78,6 +80,41 @@ interface Shape {
   part: number[];
   /** flower heads' centres and radii (x, y, z, r), for the far version (farOf) */
   heads?: number[];
+}
+
+/**
+ * s51 (speed): a shape is built as a triangle soup, three vertices per triangle, so neighbouring triangles repeat the
+ * same vertex (a ribbed blade ~3 times). The plants are lit per vertex, so the GPU paid for every repeat (move 1 spent
+ * ~11 ms of ~23 at low on them). Identical vertices (position, bend, part) become one, drawn by index: the same
+ * triangles, the same values at every corner, the same picture. Pure.
+ */
+export function indexShape(shape: Shape): { pos: Float32Array; bend: Float32Array; part: Float32Array; index: Uint32Array } {
+  const seen = new Map<string, number>();
+  const pos: number[] = [];
+  const bend: number[] = [];
+  const part: number[] = [];
+  const n = shape.pos.length / 3;
+  const index = new Uint32Array(n);
+  // the key in float32, as the GPU stores them: two corners equal there are one vertex
+  const f = new Float32Array(5);
+  for (let i = 0; i < n; i++) {
+    f[0] = shape.pos[i * 3] as number;
+    f[1] = shape.pos[i * 3 + 1] as number;
+    f[2] = shape.pos[i * 3 + 2] as number;
+    f[3] = shape.bend[i] as number;
+    f[4] = shape.part[i] as number;
+    const key = `${f[0]},${f[1]},${f[2]},${f[3]},${f[4]}`;
+    let k = seen.get(key);
+    if (k === undefined) {
+      k = bend.length;
+      seen.set(key, k);
+      pos.push(f[0], f[1], f[2]);
+      bend.push(f[3]);
+      part.push(f[4]);
+    }
+    index[i] = k;
+  }
+  return { pos: new Float32Array(pos), bend: new Float32Array(bend), part: new Float32Array(part), index };
 }
 
 /** s44 L2 (looks plan, owner kept it): on by default (`?gf=0` the blades before); tall grass blades with a midrib (the edges marked through `part`, below a head's 0.3, so
@@ -629,7 +666,9 @@ const GM = (() => {
   const f = (i: number, d: number) => (Number.isFinite(v[i]) ? (v[i] as number) : d);
   return [f(0, 0.6), f(1, GRASS_GLOW), f(2, 0.3), f(3, 2.5), f(4, 0.7)] as const;
 })();
-export function createMeadow(plants: Plants, light: LightUniforms): Meadow {
+export function createMeadow(plants: Plants, light: LightUniforms, camera?: Camera): Meadow {
+  /** s51: the plants in view only (plantCells.ts); without a camera (tests) every plant is drawn */
+  const view = camera ? new PlantView(camera) : null;
   const amp = uniform(swayAmplitude(0));
   /** Sunset's gust (Task 16e): its strength 0..1 and its front, metres along the wind (three.js x, z) */
   const gustAmp = uniform(0);
@@ -879,21 +918,31 @@ export function createMeadow(plants: Plants, light: LightUniforms): Meadow {
       return variants.flatMap(([shape, where]) => {
         const { a0, a1, n } = instances(plants, owner, pick, where);
         if (n === 0) return [];
+        const cells = groupByCell(a0, a1, n);
         const g = new InstancedBufferGeometry();
-        g.setAttribute('position', new BufferAttribute(new Float32Array(shape.pos), 3));
-        g.setAttribute('bend', new BufferAttribute(new Float32Array(shape.bend), 1));
-        g.setAttribute('part', new BufferAttribute(new Float32Array(shape.part), 1));
-        g.setAttribute('inst0', new InstancedBufferAttribute(a0, 4));
-        g.setAttribute('inst1', new InstancedBufferAttribute(a1, 4));
+        const ix = indexShape(shape);
+        g.setAttribute('position', new BufferAttribute(ix.pos, 3));
+        g.setAttribute('bend', new BufferAttribute(ix.bend, 1));
+        g.setAttribute('part', new BufferAttribute(ix.part, 1));
+        g.setIndex(new BufferAttribute(ix.index, 1));
+        const live0 = new InstancedBufferAttribute(cells.a0.slice(), 4);
+        const live1 = new InstancedBufferAttribute(cells.a1.slice(), 4);
+        g.setAttribute('inst0', live0);
+        g.setAttribute('inst1', live1);
         g.instanceCount = n;
+        const culler = new CellCuller(cells, live0, live1, MEADOW_REACH);
         const mesh = new Mesh(g, material);
-        mesh.frustumCulled = false; // instances cover the whole cove; the shader shrinks the far ones
+        // s51: no three culling: the instances cover the whole cove; CellCuller draws the cells in view
+        mesh.frustumCulled = false;
+        if (import.meta.env?.DEV) mesh.userData.culler = culler;
         mesh.layers.set(EYE_ONLY_LAYER);
         mesh.userData.weight = 1;
         group.add(mesh);
         const slot = SLOT[shapeIndex] as number;
         const floor = FLOOR[shapeIndex] as number;
-        return [{ mesh, g, n, shapeIndex: slot, floor, stopIndex: id === 'route' ? -1 : STOP_IDS.indexOf(id) }];
+        return [
+          { mesh, g, n, culler, shapeIndex: slot, floor, stopIndex: id === 'route' ? -1 : STOP_IDS.indexOf(id) },
+        ];
       });
     });
   });
@@ -902,8 +951,10 @@ export function createMeadow(plants: Plants, light: LightUniforms): Meadow {
   const count = (share: number) => {
     drawn.fill(0);
     for (const m of meshes) {
-      m.g.instanceCount = Math.floor(m.n * Math.max(share, m.floor));
-      drawn[m.shapeIndex] = (drawn[m.shapeIndex] as number) + m.g.instanceCount;
+      const keep = Math.floor(m.n * Math.max(share, m.floor));
+      m.culler.setKeep(keep);
+      m.g.instanceCount = keep;
+      drawn[m.shapeIndex] = (drawn[m.shapeIndex] as number) + keep;
     }
   };
   count(1);
@@ -913,9 +964,17 @@ export function createMeadow(plants: Plants, light: LightUniforms): Meadow {
     drawn,
     update(f) {
       let any = false;
+      let viewed = false;
       for (const m of meshes) {
         const w = m.stopIndex < 0 ? routeWeight(f.state) : plantWeight(f.state, m.stopIndex);
         m.mesh.userData.weight = w;
+        if (w > 0.001) {
+          if (view && !viewed) {
+            view.update();
+            viewed = true;
+          }
+          m.g.instanceCount = m.culler.update(view);
+        }
         m.mesh.visible = w > 0.001 && m.g.instanceCount > 0;
         any ||= m.mesh.visible;
       }

@@ -514,7 +514,7 @@ async function loadBase(
   plants.set(ridgePlants, cove.data.length);
   plants.set(tussocks, cove.data.length + ridgePlants.length);
   await yieldTask(); // the lantern room may draw between build steps (R216)
-  parts.push(['meadow', createMeadow({ data: plants, count: plants.length / PLANT_STRIDE }, light)]);
+  parts.push(['meadow', createMeadow({ data: plants, count: plants.length / PLANT_STRIDE }, light, app.camera)]);
   await yieldTask(); // the lantern room may draw between build steps (R216)
   // Crags on the bare faces a look-around reveals (M8.5 #2): basalt columns on the ground as drawn (D32), made here.
   const cragSites = STOPS.filter((s) => COVE_SEEN_FROM.has(s.id)).map((s) => ({
