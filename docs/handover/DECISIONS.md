@@ -660,3 +660,4 @@ clouds): "better". The defaults stay (`?srsun`, `?srcg`, `?rimt`, `?bcn` only fo
 switches removed) against s50 and having ridden on the phone: "yes looks the same, feels smooth on phone - ship it".
 `world` fast-forwarded to s51 and pushed; /coast/ redeployed. The first-visit wait (~44 s on this laptop) did not
 block shipping. The D79/D80 plan (five sessions, s47–s51) is finished.
+After the deploy the owner rode the live s51 build on his phone (his first check had been the old s48 one): "smooth".

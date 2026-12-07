@@ -100,3 +100,6 @@ nothing without the owner):
 - Move 3's smear on the low tier (high keeps the plain sharp); the upscaler costs 4–9 fps (a cheaper form untried).
 - ~4 s at ~20 fps at rest 0 after loading while the cloud sea and falls compile.
 - Biome's 2 old errors (light.test.ts, trimCrown.test.ts forEach returns); `horizon.spec.ts` (pre-existing).
+
+**After the deploy:** the owner's first phone check had run on the old live build (s48). Once f744f59 was live he rode
+the new /coast/ on his phone: "smooth". Push of the close commits on his word.
