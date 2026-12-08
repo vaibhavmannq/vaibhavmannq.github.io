@@ -54,7 +54,7 @@ test.describe('the four scenes', () => {
     await expect(page.locator('.fc-link:not(.fc-made)')).toHaveAttribute('href', 'https://vaibhavmannq.github.io/');
     await expect(page.locator('.fc-made')).toHaveAttribute(
       'href',
-      'https://github.com/vaibhavmannq/coast/blob/world/docs/case-study.md',
+      'https://github.com/vaibhavmannq/vaibhavmannq.github.io/blob/world/docs/case-study.md',
     );
     await page.locator('.flight-go').click();
     await expect.poll(shown).toBe(0);
