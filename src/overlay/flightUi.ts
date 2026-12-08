@@ -72,7 +72,8 @@ export function mountFlightUi(): FlightUi {
     '<section class="flight-caption" aria-live="polite">' +
     '<div class="fc-scene"><h2 class="fc-name"></h2><p class="fc-line"></p><p class="fc-hint"></p></div>' +
     `<div class="fc-end"><h2 class="fc-name">${END_CARD.name}</h2><p class="fc-line">${END_CARD.line}</p>` +
-    `<a class="fc-link" href="${END_CARD.href}">${END_CARD.link} <span aria-hidden="true">→</span></a></div>` +
+    `<a class="fc-link" href="${END_CARD.href}">${END_CARD.link} <span aria-hidden="true">→</span></a>` +
+    `<a class="fc-link fc-made" href="${END_CARD.madeHref}">${END_CARD.made}</a></div>` +
     '</section>' +
     // s49 (owner: "the UI UX part as apple does"): page dots for the five rests over the controls; Back, Pause and Share
     // carry a tooltip with their key (`data-tip`); in a move the bar is icons only, in full at a rest (owner)

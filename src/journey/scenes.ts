@@ -26,6 +26,9 @@ export const END_CARD = {
   line: 'Built by Vaibhav Mann with three.js and WebGPU.',
   link: 'See more of my work',
   href: 'https://vaibhavmannq.github.io/',
+  /** s53 (repair plan A4): the case study, on the source's own branch */
+  made: 'How it was made',
+  madeHref: 'https://github.com/vaibhavmannq/coast/blob/world/docs/case-study.md',
 } as const;
 
 /** the places each rest shows: R4 is First light's place in Sunrise's light */

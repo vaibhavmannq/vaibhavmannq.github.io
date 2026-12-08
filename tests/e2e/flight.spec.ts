@@ -51,7 +51,11 @@ test.describe('the four scenes', () => {
     await expect(page.locator('.flight-go')).toHaveText('Fly again');
     await expect(page.locator('.flight-share')).toBeVisible();
     await expect(page.locator('.flight-caption')).toHaveClass(/is-end/, { timeout: 8000 });
-    await expect(page.locator('.fc-link')).toHaveAttribute('href', 'https://vaibhavmannq.github.io/');
+    await expect(page.locator('.fc-link:not(.fc-made)')).toHaveAttribute('href', 'https://vaibhavmannq.github.io/');
+    await expect(page.locator('.fc-made')).toHaveAttribute(
+      'href',
+      'https://github.com/vaibhavmannq/coast/blob/world/docs/case-study.md',
+    );
     await page.locator('.flight-go').click();
     await expect.poll(shown).toBe(0);
   });
@@ -71,7 +75,7 @@ test.describe('the four scenes', () => {
       followed = true;
       return route.fulfill({ status: 200, contentType: 'text/html', body: '<title>portfolio</title>' });
     });
-    await page.locator('.fc-link').focus();
+    await page.locator('.fc-link:not(.fc-made)').focus();
     await page.keyboard.press('Enter');
     await expect.poll(() => followed, { timeout: 8000 }).toBe(true);
     await expect(page).toHaveURL('https://vaibhavmannq.github.io/');

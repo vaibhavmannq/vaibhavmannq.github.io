@@ -1018,6 +1018,14 @@ html.is-flight .sound {
   border-bottom: 1px solid rgb(var(--hour) / 0.8);
 }
 
+/* s53 (repair plan A4): the case study, beside the portfolio link, quieter */
+.fc-made {
+  margin-left: 1.25rem;
+  color: rgb(255 252 246 / 0.8);
+  font-size: 0.8rem;
+  border-bottom-color: rgb(255 252 246 / 0.35);
+}
+
 /* s53 (repair plan A3): the credit, top left opposite the sound toggle; shown at rests, faded 2 s into a move and while
  * the controls sleep, back at once when the move ends */
 .fc-credit {
