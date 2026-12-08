@@ -3,7 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="description" content="Vaibhav Mann. A moonlit journey across the sea; portfolio in progress." />
+    <meta name="description" content="Vaibhav Mann. Real-time graphics for the web: Coast, a live 3D coastline in the browser, and more." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Vaibhav Mann" />
+    <meta property="og:description" content="Real-time graphics for the web: Coast, a live 3D coastline in the browser, and more." />
+    <meta property="og:url" content="https://vaibhavmannq.github.io/" />
+    <meta property="og:image" content="https://vaibhavmannq.github.io/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Coast at night: a waterfall under a green aurora, two paper lanterns glowing on the dark water." />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#020406" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preload" href="/fonts/satoshi-400.woff2" as="font" type="font/woff2" crossorigin />
@@ -88,7 +97,22 @@
             <span aria-hidden="true" data-kicker="III · What washed ashore">III · What washed ashore</span>
           </p>
           <h2 id="projects-title" tabindex="-1" data-reveal="lines">Projects</h2>
-          <ul class="project-list" id="project-list" data-reveal="block"></ul>
+          <!-- Written here for crawlers and readers without JavaScript; projectList.ts replaces it from content/projects.ts -->
+          <ul class="project-list" id="project-list" data-reveal="block">
+            <li><article class="project-card"><div class="project__body">
+              <h3 class="project__title">Coast</h3>
+              <p class="project__summary">A coast you fly through from golden hour to sunrise: four scenes, drawn live in the browser, at your pace.</p>
+              <a href="https://vaibhavmannq.github.io/coast/">Fly it</a>
+            </div></article></li>
+            <li><article class="project-card"><div class="project__body">
+              <h3 class="project__title">Moonlit</h3>
+              <p class="project__summary">The journey you are on: a moonlit sea whose moon fills as you travel.</p>
+            </div></article></li>
+            <li><article class="project-card"><div class="project__body">
+              <h3 class="project__title">Eventide</h3>
+              <p class="project__summary">Split costs with a flat, a trip or a dinner, and settle up in as few payments as possible.</p>
+            </div></article></li>
+          </ul>
         </div>
       </section>
 

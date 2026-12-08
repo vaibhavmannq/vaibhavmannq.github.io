@@ -1,8 +1,21 @@
 import { describe, expect, it } from 'vitest';
+import indexHtml from '../../index.html?raw';
 import { projects } from '../../src/content/projects';
 import { parseRoute, projectHash } from '../../src/overlay/router';
 
 describe('projects content (spec §5.7)', () => {
+  it('index.html carries every project for crawlers, in order, with the same title and summary', () => {
+    const html = indexHtml;
+    const list = html.slice(
+      html.indexOf('id="project-list"'),
+      html.indexOf('</ul>', html.indexOf('id="project-list"')),
+    );
+    const titles = [...list.matchAll(/class="project__title">([^<]+)</g)].map((m) => m[1]);
+    const summaries = [...list.matchAll(/class="project__summary">([^<]+)</g)].map((m) => m[1]);
+    expect(titles).toEqual(projects.map((p) => p.title));
+    expect(summaries).toEqual(projects.map((p) => p.summary));
+  });
+
   it('has unique slugs that make valid deep links', () => {
     const slugs = projects.map((project) => project.slug);
     expect(new Set(slugs).size).toBe(slugs.length);
