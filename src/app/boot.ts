@@ -132,7 +132,7 @@ import { createVines, vineLeaves } from '../world/vines';
 import { highSheetScale, loadVolHigh, loadVolNoise, volCloudsOn } from '../world/volClouds';
 import { shellGeometrySteps, shellLedgePlants, shellTop, wallKind } from '../world/wallShell';
 import { createWaterfall } from '../world/waterfall';
-import { updateField, WIND_ON } from '../world/windField';
+import { updateField, WIND_ON, wakeWater } from '../world/windField';
 import { installBench } from './bench';
 import { detectCapabilities } from './capabilities';
 import { createLoop } from './loop';
@@ -1359,10 +1359,19 @@ export async function boot(): Promise<App> {
   let flightFrame: FlightFrame | null = null;
   let fadeSeen = 0;
   let holding = false;
-  // the wind (`?wind`, Stage 0): arrow keys steer in its moves; each held key drifts its axis, released it stays
+  // the wind (`?wind`): arrow keys steer in its moves; each held key drifts its axis, released it stays
   const windKeys = { left: false, right: false, up: false, down: false };
   const windAxis: [number, number] = [0, 0];
-  /** TEMP `?wk=width,hMin,hMax,vMin,vMax,settle,ease` */
+  // the wind's steer as last set: kept when its source goes away (the pointer leaves, a finger lifts) and eased home
+  // over WIND_HOME_S, so the camera never jumps back to the path (owner, D90: "jerks back to the original path")
+  const windHeld: [number, number] = [0, 0];
+  const WIND_HOME_S = 5;
+  // a tilted phone steers by how far it turns from where it was when the move began (or the finger last lifted)
+  let gamma: number | null = null;
+  let gammaBase: number | null = null;
+  // fingers down now: in the wind's moves one finger steers, two gust
+  const touches = new Set<number>();
+  /** TEMP `?wk=width,hMin,hMax,vMin,vMax,settle,ease,gain,vOpen,kRail,latMax` (0 or empty: the default) */
   const windOpts = (): WindOpts => {
     const v = (new URLSearchParams(location.search).get('wk') ?? '').split(',').map(Number);
     const d = WIND_DEFAULTS;
@@ -1376,8 +1385,17 @@ export async function boot(): Promise<App> {
       vMax: at(4, d.vMax),
       settle: at(5, d.settle),
       ease: at(6, d.ease),
+      gain: at(7, d.gain),
+      vOpen: at(8, d.vOpen),
+      kRail: at(9, d.kRail),
+      latMax: at(10, d.latMax),
     };
   };
+  /** TEMP `?wm=1,2`: which moves the wind steers (1 = Golden → the cove, 2 = across the water to the arch) */
+  const windMoves = (new URLSearchParams(location.search).get('wm') ?? '1')
+    .split(',')
+    .map((m) => Number(m) - 1)
+    .filter((m) => m >= 0);
   let finger: [number, number] | null = null;
   let tilt: number | null = null;
   let soundStarted = false;
@@ -1459,18 +1477,26 @@ export async function boot(): Promise<App> {
       e.target instanceof Element &&
       e.target.closest('button, a[href], input, select, textarea, [role="button"]') !== null;
     window.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') touches.add(e.pointerId);
       if (isControl(e) || flight?.phase !== 'moving') return;
-      holding = true;
-      if (e.pointerType === 'touch') finger = [(e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2];
+      holding = !WIND_ON || e.pointerType !== 'touch' || touches.size >= 2;
+      if (e.pointerType === 'touch' && (!WIND_ON || !finger))
+        finger = [(e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2];
     });
     window.addEventListener('pointermove', (e) => {
       if (finger && e.pointerType === 'touch')
         finger = [(e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2];
     });
     for (const type of ['pointerup', 'pointercancel'] as const)
-      window.addEventListener(type, () => {
+      window.addEventListener(type, (e) => {
+        touches.delete(e.pointerId);
+        if (WIND_ON && e.pointerType === 'touch' && touches.size > 0) {
+          holding = false;
+          return;
+        }
         holding = false;
         finger = null;
+        gammaBase = gamma;
       });
     window.addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -1513,6 +1539,7 @@ export async function boot(): Promise<App> {
     });
     window.addEventListener('deviceorientation', (e) => {
       if (e.gamma !== null) tilt = Math.max(-1, Math.min(1, e.gamma / 30));
+      gamma = e.gamma;
     });
   }
   // the controls' tint follows the light of the hour (owner, s47): the key colour of each hour, blended through rides
@@ -1538,12 +1565,28 @@ export async function boot(): Promise<App> {
     if (WIND_ON) {
       const kx = (windKeys.right ? 1 : 0) - (windKeys.left ? 1 : 0);
       const ky = (windKeys.up ? 1 : 0) - (windKeys.down ? 1 : 0);
-      windAxis[0] = Math.max(-1, Math.min(1, windAxis[0] + kx * 1.6 * dtS));
-      windAxis[1] = Math.max(-1, Math.min(1, windAxis[1] + ky * 1.6 * dtS));
-      if (kx || ky) return [windAxis[0], windAxis[1]];
-      if (finger) return [finger[0], finger[1]];
-      if (tilt !== null) return [tilt, 0];
-      return pointerSeen ? [pointer[0], pointer[1]] : [windAxis[0], windAxis[1]];
+      let src: [number, number] | null = null;
+      if (kx || ky) {
+        windAxis[0] = Math.max(-1, Math.min(1, windHeld[0] + kx * 0.8 * dtS));
+        windAxis[1] = Math.max(-1, Math.min(1, windHeld[1] + ky * 0.8 * dtS));
+        src = [windAxis[0], windAxis[1]];
+      } else if (finger) src = [finger[0], finger[1]];
+      else if (pointerSeen) src = [pointer[0], pointer[1]];
+      else if (gamma !== null) {
+        if (gammaBase === null) gammaBase = gamma;
+        const dg = gamma - gammaBase;
+        // a hand's tremble (~5°) steers nothing
+        if (Math.abs(dg) > 5) src = [Math.sign(dg) * Math.min(1, (Math.abs(dg) - 5) / 25), windHeld[1]];
+      }
+      if (src) {
+        windHeld[0] = src[0];
+        windHeld[1] = src[1];
+      } else {
+        const k = Math.exp(-dtS / WIND_HOME_S);
+        windHeld[0] *= k;
+        windHeld[1] *= k;
+      }
+      return [windHeld[0], windHeld[1]];
     }
     if (finger) return [finger[0], finger[1] * 0.6];
     if (tilt !== null) return [tilt, 0];
@@ -1558,11 +1601,7 @@ export async function boot(): Promise<App> {
           ? {
               wind: {
                 opts: windOpts(),
-                // TEMP `?wm=1,2`: which moves the wind steers (1 = Golden → the cove, 2 = across the water to the arch)
-                moves: (new URLSearchParams(location.search).get('wm') ?? '1')
-                  .split(',')
-                  .map((m) => Number(m) - 1)
-                  .filter((m) => m >= 0),
+                moves: windMoves,
                 ground: app.heightAt,
                 // the cove's first ~70 m run between the cliff and the headland's rock: ±6 m there, opening after;
                 // move 2 keeps clear of the arch and stacks it ends at (no rock clearance yet): ±12 m over its last 250 m
@@ -1609,7 +1648,11 @@ export async function boot(): Promise<App> {
       }
       flightFrame = flight.step(dtS, flightSteer(dtS), holding, camera.aspect, (nowMs - startedAt) / 1000);
       if (WIND_ON) {
-        if (flightFrame.phase === 'resting') windAxis.splice(0, 2, 0, 0);
+        if (flightFrame.phase === 'resting') {
+          windAxis.splice(0, 2, 0, 0);
+          windHeld.splice(0, 2, 0, 0);
+          gammaBase = null;
+        }
         const [px, py, pz] = flightFrame.pose.position;
         const agl = py - Math.max(0, app.heightAt?.(px, -pz) ?? 0);
         const ms = updateField(px, pz, agl, flightFrame.v, dtS, (flightFrame.pose.yaw * Math.PI) / 180);
@@ -1715,8 +1758,13 @@ export async function boot(): Promise<App> {
     const ambB = ambients[state.b] ?? ambients[0];
     if (ambA && ambB) light.apply(lightValues(hour, ambA, ambB, state.skyWeight, blacks), camera.position);
     light.baked.uniforms.nearTaps.value = nearTapsFor(app.tier);
+    // the wind's wake on night water (`?wind`): the plankton lights in the wake field instead (plankton.ts), the
+    // wake's foam gives way to it, and the pointer (which steers) does not stir as well
+    const windHere =
+      WIND_ON && flightFrame !== null && flightFrame.phase === 'moving' && windMoves.includes(flightFrame.rest);
+    if (WIND_ON) wakeWater.value = 1 - Math.min(1, hour.plankton / 0.25);
     // Sea sparkle answers the pointer and a wading visitor's feet (plan M4 Task 1): stir where they meet the water.
-    if (hour.plankton > 0.01) {
+    if (hour.plankton > 0.01 && !windHere) {
       // one stroke at a time: the feet while wading, else the pointer (both share the ring's last point)
       const at = touchAt ?? (pointerSeen ? pointer : null);
       if (walk && pose.position[1] < 1.6) {

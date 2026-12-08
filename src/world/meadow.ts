@@ -705,8 +705,10 @@ export function createMeadow(plants: Plants, light: LightUniforms, camera?: Came
     .add(turned.mul(h))
     .add(wind3.mul(lean.mul(h)))
     .sub(vec3(0, lean.mul(lean).mul(h).mul(0.5), 0));
+  // the wind's wake (windField.ts, `?wind`): blades push away from the wake's middle and lie down in it. (s54: a paler
+  // streak on flattened blades was tried for the owner's "not sure" and did not read at 3-9 m on the low tier, even at
+  // 5x; the corridor's taller grass and petals are Stage 2's answer)
   if (WIND_ON) {
-    // the wind's wake (windField.ts, `?wind`): blades push away from the wake's middle and lie down in it
     const at = vec2(root.x, root.z);
     const wf = fieldAt(at);
     const wg = fieldGrad(at);

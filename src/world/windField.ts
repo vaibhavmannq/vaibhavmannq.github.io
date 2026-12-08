@@ -53,6 +53,8 @@ tex.needsUpdate = true;
 const camXZ = uniform(new Vector2(0, 0));
 /** the wind's strength now, 0..1 (speed and nearness to the ground), for parts that answer as a whole */
 export const windGust = uniform(0);
+/** how much of the wake the water shows, 0..1: none where the plankton answers the wind instead (Blue hour) */
+export const wakeWater = uniform(1);
 
 /** The field at world x, z (three.js), 0..1; zero past the window. Usable in a vertex or a fragment stage. */
 export function fieldAt(xz: Node<'vec2'>): Node<'float'> {

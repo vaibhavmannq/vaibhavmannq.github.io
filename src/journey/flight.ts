@@ -556,7 +556,7 @@ export function createFlight(table: Table, fopts: FlightOpts = {}) {
           dt,
           steer,
           holding,
-          { pos: now.pos, dir: [hx / hl, hy / hl] },
+          { pos: now.pos, dir: [hx / hl, hy / hl], v: now.v },
           s - (rests[at] as number),
           next - s,
           v,

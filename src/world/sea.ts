@@ -47,7 +47,7 @@ import { GOLDEN_WATER, glitterCarry, glitterPower, type LightUniforms } from './
 import { EYE_ONLY_LAYER } from './meadow';
 import { mirrorCubic } from './mirrorSample';
 import type { WorldPart } from './part';
-import { fieldAt, fieldGrad, WIND_ON } from './windField';
+import { fieldAt, fieldGrad, WIND_ON, wakeWater } from './windField';
 
 /** Six analytic ripples: direction x, direction z, amplitude, frequency (the slice's). */
 const WAVES: [number, number, number, number][] = [
@@ -368,16 +368,17 @@ export function createSea(
   })();
   const rx = ripple.x;
   const rz = ripple.y;
-  // the wind's wake (windField.ts, `?wind`): rings of small ripples running out across the wake as it fades, and foam
+  // the wind's wake (windField.ts, `?wind`): faint rings of small ripples running out across the wake as it fades, and
+  // a little foam (owner, D90: the first wake "was too much"); none where the plankton answers instead (`wakeWater`)
   let wakeX: Node<'float'> = float(0);
   let wakeZ: Node<'float'> = float(0);
   let wakeFoam: Node<'float'> = float(0);
   if (WIND_ON) {
-    const wf = fieldAt(p);
-    const wg = fieldGrad(p);
+    const wf = fieldAt(p).mul(wakeWater);
+    const wg = fieldGrad(p).mul(wakeWater);
     const rings = cos(wf.mul(34).sub(time.mul(7)));
-    wakeX = wg.x.mul(rings).mul(2.2);
-    wakeZ = wg.y.mul(rings).mul(2.2);
+    wakeX = wg.x.mul(rings).mul(0.7);
+    wakeZ = wg.y.mul(rings).mul(0.7);
     wakeFoam = wf
       .mul(
         smoothstep(
@@ -388,7 +389,7 @@ export function createSea(
             .add(0.5),
         ),
       )
-      .mul(0.55);
+      .mul(0.14);
   }
   const nx0 = gx.negate().mul(flatten).sub(sx).sub(rx);
   const nz0 = gz.negate().mul(flatten).sub(sz).sub(rz);

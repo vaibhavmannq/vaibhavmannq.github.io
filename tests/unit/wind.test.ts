@@ -1,7 +1,39 @@
 import { describe, expect, it } from 'vitest';
-import { springStep, WIND_DEFAULTS, windState, windStep, windWeight } from '../../src/journey/wind';
+import { cruiseAt, springStep, WIND_DEFAULTS, windState, windStep, windWeight } from '../../src/journey/wind';
 
 describe('the wind (Stage 0 prototype)', () => {
+  it('drifts, never darts: a full swing of the pointer never slides the camera faster than latMax', () => {
+    const o = WIND_DEFAULTS;
+    const st = windState(o);
+    const ground = () => -5;
+    let maxLat = 0;
+    let lastX = 0;
+    const dt = 1 / 60;
+    for (let k = 0; k < 600; k++) {
+      // the pointer flicks from one edge to the other every 1.5 s
+      const ix = Math.floor(k / 90) % 2 ? 1 : -1;
+      const step = windStep(st, o, dt, [ix, 0], false, { pos: [k, 0, 8], dir: [1, 0] }, 500, 500, 15, ground);
+      if (k > 0) maxLat = Math.max(maxLat, Math.abs(step.pos[1] - lastX) / dt);
+      lastX = step.pos[1];
+    }
+    expect(maxLat).toBeLessThanOrEqual(o.latMax + 1e-6);
+    expect(maxLat).toBeGreaterThan(o.latMax * 0.5);
+  });
+
+  it("cruises at the route's pace, slow near a place and fast over open water, within vMin..vOpen", () => {
+    const o = WIND_DEFAULTS;
+    expect(cruiseAt(o, 0)).toBe(o.vMin);
+    expect(cruiseAt(o, 20)).toBe(o.vMin);
+    expect(cruiseAt(o, 100)).toBeCloseTo(100 * o.kRail);
+    expect(cruiseAt(o, 215)).toBe(o.vOpen);
+  });
+
+  it('a short move keeps some steering: the ease is at most easeShare of its length at each end', () => {
+    // move 1 is 178 m: with a 180 m ease and no share the wind would never hold it whole
+    expect(windWeight(89, 89, 180, 0.4)).toBeGreaterThan(0.99);
+    expect(windWeight(89, 89, 180)).toBeLessThan(0.5);
+  });
+
   it('the spring settles to within 2 % in about 0.6 s and does not overshoot', () => {
     let x = 0;
     let v = 0;
