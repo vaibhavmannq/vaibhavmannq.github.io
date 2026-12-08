@@ -1433,9 +1433,12 @@ export async function boot(): Promise<App> {
       pause: togglePause,
       again: () => (stillsWalk ? stillsWalk.goOn() : flight?.restart()),
     });
-    const isButton = (e: Event) => e.target instanceof Element && e.target.closest('button') !== null;
+    // a control of its own (the buttons, the end card's link): its press and its Enter are its own
+    const isControl = (e: Event) =>
+      e.target instanceof Element &&
+      e.target.closest('button, a[href], input, select, textarea, [role="button"]') !== null;
     window.addEventListener('pointerdown', (e) => {
-      if (isButton(e) || flight?.phase !== 'moving') return;
+      if (isControl(e) || flight?.phase !== 'moving') return;
       holding = true;
       if (e.pointerType === 'touch') finger = [(e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2];
     });
@@ -1451,8 +1454,8 @@ export async function boot(): Promise<App> {
     window.addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (!flight && !stillsWalk) return;
-      // a focused button takes its own Enter and Space
-      if ((e.code === 'Enter' || e.code === 'Space') && isButton(e)) return;
+      // a focused control takes its own Enter and Space (Enter on the end card's link restarted the flight)
+      if ((e.code === 'Enter' || e.code === 'Space') && isControl(e)) return;
       if (e.code === 'Space' && flight?.phase === 'moving') {
         e.preventDefault();
         if (!e.repeat) holding = true;

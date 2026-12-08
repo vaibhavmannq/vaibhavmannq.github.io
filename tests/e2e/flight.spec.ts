@@ -55,5 +55,26 @@ test.describe('the four scenes', () => {
     await page.locator('.flight-go').click();
     await expect.poll(shown).toBe(0);
   });
+  test('Enter on the end card link follows the link and does not fly again', async ({ page }) => {
+    await page.goto('/?nogl');
+    const shown = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('.rest-still')].findIndex((i) => i.classList.contains('is-shown')),
+      );
+    await expect(page.locator('.flight-go')).toBeVisible();
+    for (let i = 0; i < 4; i++) await page.locator('.flight-go').click();
+    await expect.poll(shown).toBe(4);
+    await expect(page.locator('.flight-caption')).toHaveClass(/is-end/, { timeout: 8000 });
+    // the portfolio itself is not loaded: the request is answered here
+    let followed = false;
+    await page.route('https://vaibhavmannq.github.io/', (route) => {
+      followed = true;
+      return route.fulfill({ status: 200, contentType: 'text/html', body: '<title>portfolio</title>' });
+    });
+    await page.locator('.fc-link').focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => followed, { timeout: 8000 }).toBe(true);
+    await expect(page).toHaveURL('https://vaibhavmannq.github.io/');
+  });
   // rests, Back, Pause and holding are checked in tests/unit/flight.test.ts and on the laptop ride (ride-flight.mjs)
 });
