@@ -78,8 +78,6 @@ const RP: number[] = [0.6, 0.5, 0.012];
  * gain, width, far, dashes (1, 1, 0, 0 before).
  */
 const SSR: number[] = [6.5, 0.45, 1, 1];
-/** TEMP s53 (`?gl=0` the glints before; remove once judged) */
-const GLINT_STEADY = typeof location === 'undefined' || new URLSearchParams(location.search).get('gl') !== '0';
 /**
  * The eye's speed, m/s, over which the glints fade to the road's mean: 25 cm facets from 0.5 to 4, 2 m facets from 2 to
  * 12 (s53: move 4's approach to the inlet, 2560×1080 at ultra, frames ~0.12 s apart: pixels lit then dark in the next
@@ -635,10 +633,8 @@ export function createSea(
       lastX = px;
       lastY = py;
       lastZ = pz;
-      if (GLINT_STEADY) {
-        steadyFine.value = 1 - smoothstepJs(GL[0], GL[1], eyeSpeed);
-        steadyMid.value = 1 - smoothstepJs(GL[2], GL[3], eyeSpeed);
-      }
+      steadyFine.value = 1 - smoothstepJs(GL[0], GL[1], eyeSpeed);
+      steadyMid.value = 1 - smoothstepJs(GL[2], GL[3], eyeSpeed);
       // The plane follows the camera so it always reaches the horizon.
       sea.position.x = f.pose.position[0];
       sea.position.z = f.pose.position[2];
