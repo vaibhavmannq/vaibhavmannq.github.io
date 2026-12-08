@@ -77,6 +77,18 @@ const RP: number[] = [0.6, 0.5, 0.012];
  * gain, width, far, dashes (1, 1, 0, 0 before).
  */
 const SSR: number[] = [6.5, 0.45, 1, 1];
+/** TEMP s53 (`?gl=0` the glints before; remove once judged) */
+const GLINT_STEADY = typeof location === 'undefined' || new URLSearchParams(location.search).get('gl') !== '0';
+/**
+ * The eye's speed, m/s, over which the glints fade to the road's mean: 25 cm facets from 0.5 to 4, 2 m facets from 2 to
+ * 12 (s53: move 4's approach to the inlet, 2560×1080 at ultra, frames ~0.12 s apart: pixels lit then dark in the next
+ * frame 3.3 → 0.3 per pair, the water's brightness unchanged). At a rest the eye drifts ~0.04 m/s: all facets glint.
+ */
+const GL = [0.5, 4, 2, 12] as const;
+function smoothstepJs(a: number, b: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
 /** How much of the foam Dusk takes away (s35b, 18e). */
 const FOAM_DUSK = 0.6;
 /**
@@ -233,6 +245,14 @@ export function createSea(
   const glitterPow = uniform(glitterPower(0.55));
   /** how far the glitter's facets have drifted along the wind, metres (three.js x, z; light.ts glitterCarry) */
   const carried = uniform(new Vector2(0, 0));
+  /** 0..1 per facet size (25 cm, 2 m): how much each still glints; a fast eye sees them as a strobe, so they fade to the
+   * road's mean with the eye's speed (the RTX ride's flicker in move 4: a different set of facets lit every frame) */
+  const steadyFine = uniform(1);
+  const steadyMid = uniform(1);
+  let lastX = Number.NaN;
+  let lastZ = Number.NaN;
+  let lastY = 0;
+  let eyeSpeed = 0;
 
   const p = vec2(positionWorld.x, positionWorld.z);
   const pixel = fwidth(p).length();
@@ -387,7 +407,7 @@ export function createSea(
     .mul(0.35)
     .mul(float(1).add(ssk.mul(SSR[0] - 1)))
     .mul(roadDashes);
-  const facetGlint = (freq: number, seed: number) => {
+  const facetGlint = (freq: number, seed: number, steady: Node<'float'> = float(1)) => {
     const q = p.add(carried);
     const t = mx_noise_vec3(vec3(q.mul(freq), time.mul(0.6).add(seed)));
     const nf = normalize(n.add(vec3(t.x, 0, t.y).mul(sigma.mul(2.2))));
@@ -395,14 +415,17 @@ export function createSea(
       .pow(1800)
       .mul(5.0);
     const facetPx = float(1 / freq).div(pixel.max(1e-4));
-    return mix(mean, hit, smoothstep(2.0, 4.0, facetPx));
+    return mix(mean, hit, smoothstep(2.0, 4.0, facetPx).mul(steady));
   };
   // no road from a light that is out (s17: Blue hour's sun is 6° down with strength 0; a breath of wind let its facets
   // glint as a white blob on the flats)
   const glint = (
     SSR[2] > 0
-      ? max(max(facetGlint(4.0, 0), facetGlint(0.5, 11)), mix(mean, facetGlint(0.08, 23), ssk.mul(SSR[2]).min(1)))
-      : max(facetGlint(4.0, 0), facetGlint(0.5, 11))
+      ? max(
+          max(facetGlint(4.0, 0, steadyFine), facetGlint(0.5, 11, steadyMid)),
+          mix(mean, facetGlint(0.08, 23), ssk.mul(SSR[2]).min(1)),
+        )
+      : max(facetGlint(4.0, 0, steadyFine), facetGlint(0.5, 11, steadyMid))
   )
     .mul(u.keyColor)
     .mul(6.0)
@@ -576,6 +599,19 @@ export function createSea(
       foamSheet.value = fl.sheet * dusk;
       const [cx, cz] = glitterCarry([carried.value.x, carried.value.y], f.hour.world, f.dtS);
       carried.value.set(cx, cz);
+      // the eye's speed, m/s, smoothed over ~0.3 s (a rest's drift and a look-around stay near 0)
+      const [px, py, pz] = f.pose.position;
+      if (!Number.isNaN(lastX) && f.dtS > 0) {
+        const sp = Math.hypot(px - lastX, py - lastY, pz - lastZ) / f.dtS;
+        eyeSpeed += (Math.min(sp, 400) - eyeSpeed) * (1 - Math.exp(-f.dtS / 0.3));
+      }
+      lastX = px;
+      lastY = py;
+      lastZ = pz;
+      if (GLINT_STEADY) {
+        steadyFine.value = 1 - smoothstepJs(GL[0], GL[1], eyeSpeed);
+        steadyMid.value = 1 - smoothstepJs(GL[2], GL[3], eyeSpeed);
+      }
       // The plane follows the camera so it always reaches the horizon.
       sea.position.x = f.pose.position[0];
       sea.position.z = f.pose.position[2];
