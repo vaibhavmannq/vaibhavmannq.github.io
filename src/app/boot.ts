@@ -1551,10 +1551,22 @@ export async function boot(): Promise<App> {
           ? {
               wind: {
                 opts: windOpts(),
-                moves: [0],
+                // TEMP `?wm=1,2`: which moves the wind steers (1 = Golden → the cove, 2 = across the water to the arch)
+                moves: (new URLSearchParams(location.search).get('wm') ?? '1')
+                  .split(',')
+                  .map((m) => Number(m) - 1)
+                  .filter((m) => m >= 0),
                 ground: app.heightAt,
-                // the cove's first ~70 m run between the cliff and the headland's rock: ±6 m there, opening after
+                // the cove's first ~70 m run between the cliff and the headland's rock: ±6 m there, opening after;
+                // move 2 keeps clear of the arch and stacks it ends at (no rock clearance yet): ±12 m over its last 250 m
                 widthAt: (s: number) => {
+                  const r = (window as unknown as { __rests?: number[] }).__rests ?? [];
+                  const r2 = r[2] ?? Number.POSITIVE_INFINITY;
+                  if (s > (r[1] ?? Number.POSITIVE_INFINITY)) {
+                    const o2 = windOpts();
+                    const k = Math.min(1, Math.max(0, (r2 - 250 - s) / 150));
+                    return 12 + (o2.width - 12) * k;
+                  }
                   const o = windOpts();
                   const t = Math.min(1, Math.max(0, (s - 60) / 50));
                   return 6 + (o.width - 6) * t * t * (3 - 2 * t);
