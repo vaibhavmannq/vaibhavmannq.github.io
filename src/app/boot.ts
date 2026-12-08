@@ -1517,6 +1517,13 @@ export async function boot(): Promise<App> {
   }
   // the controls' tint follows the light of the hour (owner, s47): the key colour of each hour, blended through rides
   let lastTint = '';
+  // TEMP s53 (Stage 0 hour sheet): `?hour=0..8` lights the whole world at one stop's hour (STOP_IDS order), wherever
+  // the camera is; the pose still comes from the flight. Remove once the sheet is judged.
+  const HOUR_HOLD = Number(new URLSearchParams(location.search).get('hour') ?? Number.NaN);
+  const holdHour = (st: FrameState): FrameState =>
+    Number.isInteger(HOUR_HOLD) && HOUR_HOLD >= 0 && HOUR_HOLD < STOP_IDS.length
+      ? { ...st, a: HOUR_HOLD, b: HOUR_HOLD, t: 0.5, hourWeight: 0, skyWeight: 0 }
+      : st;
   const setHourTint = (st: FrameState) => {
     const a = HOUR_TINT[st.a] ?? HOUR_TINT[0];
     const b = HOUR_TINT[st.kind === 'flight' ? st.b : st.a] ?? a;
@@ -1615,7 +1622,7 @@ export async function boot(): Promise<App> {
       flightUi.show({ ...flightFrame, last: flightFrame.rest === flight.rests - 1 });
     }
     const u = app.override ?? cameraU(nowMs);
-    const state = frameAt(track, u, caps.reducedMotion);
+    const state = holdHour(frameAt(track, u, caps.reducedMotion));
     setHourTint(state);
     const timeS = (nowMs - startedAt) / 1000;
     const walkS = stopWalk.step(state, dtS, caps.reducedMotion);
