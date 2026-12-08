@@ -1018,6 +1018,48 @@ html.is-flight .sound {
   border-bottom: 1px solid rgb(var(--hour) / 0.8);
 }
 
+/* s53 (repair plan A3): the credit, top left opposite the sound toggle; shown at rests, faded 2 s into a move and while
+ * the controls sleep, back at once when the move ends */
+.fc-credit {
+  position: absolute;
+  top: max(1.5rem, env(safe-area-inset-top));
+  left: 1.5rem;
+  pointer-events: auto;
+  padding: 0.45rem 0.2rem;
+  color: rgb(255 252 246 / 0.9);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 0.55),
+    0 0 14px rgb(0 0 0 / 0.4);
+  border-bottom: 1px solid transparent;
+  transition:
+    opacity 0.35s,
+    border-color 0.35s;
+}
+
+.fc-credit:hover,
+.fc-credit:focus-visible {
+  border-bottom-color: rgb(255 252 246 / 0.8);
+  outline: none;
+}
+
+.flight-ui.is-moving .fc-credit,
+html.is-ui-idle .fc-credit {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s 1.9s;
+}
+
+/* reached by Tab in a move, it shows */
+.flight-ui.is-moving .fc-credit:focus-visible,
+html.is-ui-idle .fc-credit:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transition-delay: 0s;
+}
+
 .fc-link:hover,
 .fc-link:focus-visible {
   border-bottom-color: rgb(255 252 246);

@@ -76,5 +76,19 @@ test.describe('the four scenes', () => {
     await expect.poll(() => followed, { timeout: 8000 }).toBe(true);
     await expect(page).toHaveURL('https://vaibhavmannq.github.io/');
   });
+  test('the credit names the maker at a rest, links to the portfolio and is reached by Tab', async ({ page }) => {
+    await page.goto('/?nogl');
+    await expect(page.locator('.flight-go')).toBeVisible();
+    const credit = page.locator('.fc-credit');
+    await expect(credit).toBeVisible();
+    await expect(credit).toHaveText('Coast · by Vaibhav Mann');
+    await expect(credit).toHaveAttribute('href', 'https://vaibhavmannq.github.io/');
+    let reached = false;
+    for (let i = 0; i < 12 && !reached; i++) {
+      await page.keyboard.press('Tab');
+      reached = await credit.evaluate((el) => el === document.activeElement);
+    }
+    expect(reached).toBe(true);
+  });
   // rests, Back, Pause and holding are checked in tests/unit/flight.test.ts and on the laptop ride (ride-flight.mjs)
 });

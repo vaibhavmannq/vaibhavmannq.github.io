@@ -82,7 +82,9 @@ export function mountFlightUi(): FlightUi {
     `<button class="flight-go" type="button" aria-keyshortcuts="ArrowRight Enter Space">${ICON.go}<span>Go on</span></button>` +
     `<button class="flight-pause" type="button" aria-keyshortcuts="P Escape" data-tip="Pause  P">${ICON.pause}<span>Pause</span></button>` +
     `<button class="flight-share" type="button" data-tip="Share the link" hidden>${ICON.share}<span>Share</span></button>` +
-    '</nav>';
+    '</nav>' +
+    // s53 (repair plan A3): the maker's name and a way out, opposite the sound toggle; at rests, gone in moves
+    `<a class="fc-credit" href="${END_CARD.href}" hidden>Coast · by Vaibhav Mann</a>`;
   document.body.append(root);
   const $ = <T extends HTMLElement>(sel: string) => root.querySelector(sel) as T;
   const veilEl = $('.flight-veil');
@@ -97,6 +99,7 @@ export function mountFlightUi(): FlightUi {
   const share = $<HTMLButtonElement>('.flight-share');
   const dots = Array.from(root.querySelectorAll<HTMLLIElement>('.flight-dots li'));
   const dotsEl = $('.flight-dots');
+  const credit = $<HTMLAnchorElement>('.fc-credit');
   const stillImgs = Array.from(root.querySelectorAll<HTMLImageElement>('.rest-still'));
   if (coarse()) hint.textContent = 'Tap to go on · drag to look around';
   else hint.innerHTML = '<kbd>→</kbd> go on · <kbd>←</kbd> back · drag to look around';
@@ -195,6 +198,7 @@ export function mountFlightUi(): FlightUi {
       back.hidden = !(moving || (phase === 'resting' && rest > 0));
       // the dots: the rests passed, the one here, and (in a move) the one ahead breathing
       dotsEl.hidden = bar.hidden;
+      credit.hidden = bar.hidden;
       root.classList.toggle('is-moving', moving);
       dots.forEach((d, k) => {
         d.classList.toggle('is-past', k < rest);
