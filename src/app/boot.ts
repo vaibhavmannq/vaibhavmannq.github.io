@@ -23,6 +23,7 @@ import { loadThread, saveThread } from '../journey/thread';
 import { buildTrack, type FrameState, frameAt, nearestStop, type Track } from '../journey/timeline';
 import { STOP_IDS, type StopId, toThree, type Vec3 } from '../journey/types';
 import { createWalk } from '../journey/walk';
+import { WIND_DEFAULTS, type WindOpts } from '../journey/wind';
 import { installLoadingScreen, LD_STALL_MS, type LoadingScreen, loadingOn, mayLeave, settled } from '../loading/screen';
 import { mountFlightUi } from '../overlay/flightUi';
 import { installHud } from '../overlay/hud';
@@ -131,6 +132,7 @@ import { createVines, vineLeaves } from '../world/vines';
 import { highSheetScale, loadVolHigh, loadVolNoise, volCloudsOn } from '../world/volClouds';
 import { shellGeometrySteps, shellLedgePlants, shellTop, wallKind } from '../world/wallShell';
 import { createWaterfall } from '../world/waterfall';
+import { updateField, WIND_ON } from '../world/windField';
 import { installBench } from './bench';
 import { detectCapabilities } from './capabilities';
 import { createLoop } from './loop';
@@ -1357,6 +1359,25 @@ export async function boot(): Promise<App> {
   let flightFrame: FlightFrame | null = null;
   let fadeSeen = 0;
   let holding = false;
+  // the wind (`?wind`, Stage 0): arrow keys steer in its moves; each held key drifts its axis, released it stays
+  const windKeys = { left: false, right: false, up: false, down: false };
+  const windAxis: [number, number] = [0, 0];
+  /** TEMP `?wk=width,hMin,hMax,vMin,vMax,settle,ease` */
+  const windOpts = (): WindOpts => {
+    const v = (new URLSearchParams(location.search).get('wk') ?? '').split(',').map(Number);
+    const d = WIND_DEFAULTS;
+    const at = (i: number, x: number) => (Number.isFinite(v[i]) && v.length > i && v[i] !== 0 ? (v[i] as number) : x);
+    return {
+      ...d,
+      width: at(0, d.width),
+      hMin: at(1, d.hMin),
+      hMax: at(2, d.hMax),
+      vMin: at(3, d.vMin),
+      vMax: at(4, d.vMax),
+      settle: at(5, d.settle),
+      ease: at(6, d.ease),
+    };
+  };
   let finger: [number, number] | null = null;
   let tilt: number | null = null;
   let soundStarted = false;
@@ -1456,6 +1477,15 @@ export async function boot(): Promise<App> {
       if (!flight && !stillsWalk) return;
       // a focused control takes its own Enter and Space (Enter on the end card's link restarted the flight)
       if ((e.code === 'Enter' || e.code === 'Space') && isControl(e)) return;
+      // the wind's moves: the arrows steer
+      if (WIND_ON && flight?.phase === 'moving' && e.code.startsWith('Arrow')) {
+        e.preventDefault();
+        if (e.code === 'ArrowLeft') windKeys.left = true;
+        if (e.code === 'ArrowRight') windKeys.right = true;
+        if (e.code === 'ArrowUp') windKeys.up = true;
+        if (e.code === 'ArrowDown') windKeys.down = true;
+        return;
+      }
       if (e.code === 'Space' && flight?.phase === 'moving') {
         e.preventDefault();
         if (!e.repeat) holding = true;
@@ -1476,6 +1506,10 @@ export async function boot(): Promise<App> {
     });
     window.addEventListener('keyup', (e) => {
       if (e.code === 'Space') holding = false;
+      if (e.code === 'ArrowLeft') windKeys.left = false;
+      if (e.code === 'ArrowRight') windKeys.right = false;
+      if (e.code === 'ArrowUp') windKeys.up = false;
+      if (e.code === 'ArrowDown') windKeys.down = false;
     });
     window.addEventListener('deviceorientation', (e) => {
       if (e.gamma !== null) tilt = Math.max(-1, Math.min(1, e.gamma / 30));
@@ -1493,7 +1527,17 @@ export async function boot(): Promise<App> {
       html.style.setProperty('--hour', tint);
     }
   };
-  const flightSteer = (): [number, number] => {
+  const flightSteer = (dtS = 0): [number, number] => {
+    if (WIND_ON) {
+      const kx = (windKeys.right ? 1 : 0) - (windKeys.left ? 1 : 0);
+      const ky = (windKeys.up ? 1 : 0) - (windKeys.down ? 1 : 0);
+      windAxis[0] = Math.max(-1, Math.min(1, windAxis[0] + kx * 1.6 * dtS));
+      windAxis[1] = Math.max(-1, Math.min(1, windAxis[1] + ky * 1.6 * dtS));
+      if (kx || ky) return [windAxis[0], windAxis[1]];
+      if (finger) return [finger[0], finger[1]];
+      if (tilt !== null) return [tilt, 0];
+      return pointerSeen ? [pointer[0], pointer[1]] : [windAxis[0], windAxis[1]];
+    }
     if (finger) return [finger[0], finger[1] * 0.6];
     if (tilt !== null) return [tilt, 0];
     return pointerSeen ? [pointer[0], pointer[1] * 0.6] : [0, 0];
@@ -1501,7 +1545,24 @@ export async function boot(): Promise<App> {
   const frame = (nowMs: number, dtS: number): WorldFrame => {
     if (!flight && app.heightAt) {
       const table = buildTable(flightKeys(), app.heightAt, (at) => uOfAt(track, at), 0.5, lightFlow(track));
-      flight = createFlight(table);
+      flight = createFlight(
+        table,
+        WIND_ON && app.heightAt
+          ? {
+              wind: {
+                opts: windOpts(),
+                moves: [0],
+                ground: app.heightAt,
+                // the cove's first ~70 m run between the cliff and the headland's rock: ±6 m there, opening after
+                widthAt: (s: number) => {
+                  const o = windOpts();
+                  const t = Math.min(1, Math.max(0, (s - 60) / 50));
+                  return 6 + (o.width - 6) * t * t * (3 - 2 * t);
+                },
+              },
+            }
+          : {},
+      );
       // tools only (shots): hold the flight at s metres; where the rests are
       const w = window as unknown as { __flightHold?: (s: number) => void; __rests?: number[] };
       w.__flightHold = (to) => flight?.holdAt(to);
@@ -1527,7 +1588,15 @@ export async function boot(): Promise<App> {
           });
         }
       }
-      flightFrame = flight.step(dtS, flightSteer(), holding, camera.aspect, (nowMs - startedAt) / 1000);
+      flightFrame = flight.step(dtS, flightSteer(dtS), holding, camera.aspect, (nowMs - startedAt) / 1000);
+      if (WIND_ON) {
+        if (flightFrame.phase === 'resting') windAxis.splice(0, 2, 0, 0);
+        const [px, py, pz] = flightFrame.pose.position;
+        const agl = py - Math.max(0, app.heightAt?.(px, -pz) ?? 0);
+        const ms = updateField(px, pz, agl, flightFrame.v, dtS, (flightFrame.pose.yaw * Math.PI) / 180);
+        const w = window as unknown as { __wind?: { ms: number; agl: number } };
+        w.__wind = { ms: w.__wind ? w.__wind.ms * 0.95 + ms * 0.05 : ms, agl };
+      }
       app.override = flightFrame.u;
       (window as unknown as { __flight?: FlightFrame }).__flight = flightFrame;
       app.flying = flightFrame.phase === 'moving';

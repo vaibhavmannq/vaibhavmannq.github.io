@@ -47,6 +47,7 @@ import { GOLDEN_WATER, glitterCarry, glitterPower, type LightUniforms } from './
 import { EYE_ONLY_LAYER } from './meadow';
 import { mirrorCubic } from './mirrorSample';
 import type { WorldPart } from './part';
+import { fieldAt, fieldGrad, WIND_ON } from './windField';
 
 /** Six analytic ripples: direction x, direction z, amplitude, frequency (the slice's). */
 const WAVES: [number, number, number, number][] = [
@@ -367,7 +368,31 @@ export function createSea(
   })();
   const rx = ripple.x;
   const rz = ripple.y;
-  const n = normalize(vec3(gx.negate().mul(flatten).sub(sx).sub(rx), 1, gz.negate().mul(flatten).sub(sz).sub(rz)));
+  // the wind's wake (windField.ts, `?wind`): rings of small ripples running out across the wake as it fades, and foam
+  let wakeX: Node<'float'> = float(0);
+  let wakeZ: Node<'float'> = float(0);
+  let wakeFoam: Node<'float'> = float(0);
+  if (WIND_ON) {
+    const wf = fieldAt(p);
+    const wg = fieldGrad(p);
+    const rings = cos(wf.mul(34).sub(time.mul(7)));
+    wakeX = wg.x.mul(rings).mul(2.2);
+    wakeZ = wg.y.mul(rings).mul(2.2);
+    wakeFoam = wf
+      .mul(
+        smoothstep(
+          0.45,
+          0.85,
+          mx_noise_float(vec3(p.mul(0.9), time.mul(0.4)))
+            .mul(0.5)
+            .add(0.5),
+        ),
+      )
+      .mul(0.55);
+  }
+  const nx0 = gx.negate().mul(flatten).sub(sx).sub(rx);
+  const nz0 = gz.negate().mul(flatten).sub(sz).sub(rz);
+  const n = normalize(vec3(WIND_ON ? nx0.sub(wakeX) : nx0, 1, WIND_ON ? nz0.sub(wakeZ) : nz0));
   const v = normalize(toCam);
   const fresnel = float(0.02).add(
     float(0.98).mul(
@@ -564,7 +589,8 @@ export function createSea(
     });
     return f;
   })();
-  const foam = foam0.mul(smoothstep(160.0, 40.0, dist));
+  const foamShore = foam0.mul(smoothstep(160.0, 40.0, dist));
+  const foam = WIND_ON ? foamShore.max(wakeFoam) : foamShore;
   col = mix(col, u.ambSky.mul(1.8).add(u.keyColor.mul(0.45)), foam.clamp(0, 1));
 
   const material = new MeshBasicNodeMaterial({ transparent: true });

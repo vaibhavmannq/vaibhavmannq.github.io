@@ -46,6 +46,7 @@ import { CellCuller, groupByCell, PlantView } from './plantCells';
 import { moorOn } from './ridge';
 import { COVE_STOPS, PLANT, PLANT_STRIDE, type Plants, swayAmplitude } from './scatter';
 import { TUSSOCK_KIND } from './tussocks';
+import { fieldAt, fieldGrad, WIND_ON } from './windField';
 
 /** The share of a plant's surface that stands upright and takes a low sun from the side (s22). */
 export const BLADE_UP = 0.6;
@@ -700,10 +701,19 @@ export function createMeadow(plants: Plants, light: LightUniforms, camera?: Came
   const wind3 = vec3(windTo.x, 0, windTo.y);
   const material = new MeshBasicNodeMaterial({ side: DoubleSide });
   material.name = 'meadow.material';
-  material.positionNode = root
+  let positionNode = root
     .add(turned.mul(h))
     .add(wind3.mul(lean.mul(h)))
     .sub(vec3(0, lean.mul(lean).mul(h).mul(0.5), 0));
+  if (WIND_ON) {
+    // the wind's wake (windField.ts, `?wind`): blades push away from the wake's middle and lie down in it
+    const at = vec2(root.x, root.z);
+    const wf = fieldAt(at);
+    const wg = fieldGrad(at);
+    const tip = bend.mul(bend).mul(h);
+    positionNode = positionNode.add(vec3(wg.x, 0, wg.y).mul(-8).mul(tip)).sub(vec3(0, wf.mul(0.6).mul(tip), 0));
+  }
+  material.positionNode = positionNode;
   // Lit like the ground they stand on, with one up normal, so a blade's back face is not dark. With one normal the
   // light is the same for every plant: three's Lambert sum for an up normal (key, fill and sky, each × albedo / π;
   // light.ts) worked out once, instead of per pixel (s13: at mid the per-pixel Lambert cost 2.6–4 ms where the new

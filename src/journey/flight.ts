@@ -10,6 +10,7 @@ import { smootherstep } from '../shared/math';
 import type { Pose } from './camera';
 import { fovFor } from './camera';
 import { toThree, type Vec3 } from './types';
+import { type WindOpts, type WindState, windState, windStep } from './wind';
 
 export type HeightAt = (x: number, y: number) => number;
 
@@ -341,7 +342,12 @@ export function brakeCap(d: number): number {
  * and brakes onto it; `back` fades through the veil to the rest before (or the one a move left), `pause` stops a move
  * within ~0.3 s. `step` runs once per frame.
  */
-export function createFlight(table: Table) {
+export interface FlightOpts {
+  /** the wind (north star §4.1; Stage 0 prototype): steer across the path and over the ground in these moves */
+  wind?: { opts: WindOpts; moves: readonly number[]; ground: HeightAt; widthAt?: (s: number) => number };
+}
+
+export function createFlight(table: Table, fopts: FlightOpts = {}) {
   const rests = table.rests;
   const last = rests.length - 1;
   let phase: Phase = 'resting';
@@ -363,6 +369,14 @@ export function createFlight(table: Table) {
   let steerX = 0;
   let steerY = 0;
   let lastYaw = Number.NaN;
+  const wind = fopts.wind;
+  let ws: WindState | null = null;
+  let windV = 0;
+  let lastWd = 0;
+  let lastWz = Number.NaN;
+  let windLean = 0;
+  let windPitch = 0;
+  let windRoll = 0;
   let fade: { t: number; to: number; jumped: boolean; fin: number; fout: number } | null = null;
   /** counts the fades begun (the page asks for the place a new fade goes to, and may hold the veil until it is there) */
   let fadeId = 0;
@@ -499,9 +513,16 @@ export function createFlight(table: Table) {
         }
       }
       const here = sampleTable(table, s);
+      // the wind steers this move (holding gusts instead of slowing)
+      const windOn = !!wind && at < last && wind.moves.includes(at) && phase !== 'resting' && phase !== 'done';
+      if (windOn && !ws && wind) {
+        ws = windState(wind.opts);
+        lastWz = Number.NaN;
+      }
+      if (!windOn) ws = null;
       // speed: eased in at launch, a quarter while held, ~0.3 s to a stop when paused (or fading), braking onto the rest
       if (phase === 'moving') launched = Math.min(1, launched + dt / LAUNCH);
-      pace += ((holding ? 0.25 : 1) - pace) * (1 - Math.exp(-3 * dt));
+      pace += ((holding && !windOn ? 0.25 : 1) - pace) * (1 - Math.exp(-3 * dt));
       const going = phase === 'moving' || (phase === 'fading' && !fade?.jumped) || phase === 'paused';
       run = phase === 'moving' ? run + (1 - run) * (1 - Math.exp(-10 * dt)) : run * Math.exp(-10 * dt);
       if (run < 0.01 && phase !== 'moving') run = 0;
@@ -510,7 +531,7 @@ export function createFlight(table: Table) {
       if (going && at < last) {
         // leaving a rest mirrors arriving (s47: a time ramp ended with a jolt): as gentle off the rest as onto it
         const off = brakeCap(s - (rests[at] as number) + 0.5);
-        v = Math.min(here.v * pace, brakeCap(next - s), off) * smootherstep(launched) * run;
+        v = Math.min(ws ? windV : here.v * pace, brakeCap(next - s), off) * smootherstep(launched) * run;
         s = Math.min(next, s + v * dt);
         if (phase === 'moving' && next - s < 0.005) {
           s = next;
@@ -521,6 +542,48 @@ export function createFlight(table: Table) {
         }
       }
       const now = sampleTable(table, s);
+      let windPos: Vec3 | null = null;
+      let windW = 0;
+      if (ws && wind) {
+        const a = sampleTable(table, Math.max(0, s - 1));
+        const b = sampleTable(table, s + 1);
+        const hx = b.pos[0] - a.pos[0];
+        const hy = b.pos[1] - a.pos[1];
+        const hl = Math.hypot(hx, hy) || 1;
+        const st = windStep(
+          ws,
+          wind.opts,
+          dt,
+          steer,
+          holding,
+          { pos: now.pos, dir: [hx / hl, hy / hl] },
+          s - (rests[at] as number),
+          next - s,
+          v,
+          wind.ground,
+          wind.widthAt ? wind.widthAt(s) : wind.opts.width,
+        );
+        windV = st.v;
+        windPos = st.pos;
+        windW = st.w;
+        // lean the gaze into a sideways drift, pitch with the climb, bank with the sideways push (all eased by w)
+        const lat = ws.dv * st.w;
+        const vz = Number.isNaN(lastWz) || dt <= 0 ? 0 : (st.pos[2] - lastWz) / dt;
+        lastWz = st.pos[2];
+        const acc = dt > 0 ? (ws.dv - lastWd) / dt : 0;
+        lastWd = ws.dv;
+        const kk = 1 - Math.exp(-6 * dt);
+        windLean += (deg(Math.atan2(lat, Math.max(4, v))) * 0.7 - windLean) * kk;
+        // a climb leans the gaze up only a little: over a rising hill the eye stays on the ground ahead, not the sky
+        const climb = Math.max(-5, Math.min(4, deg(Math.atan2(vz, Math.max(4, v))) * 0.2));
+        windPitch += (climb * st.w - windPitch) * kk;
+        windRoll += (Math.max(-ROLL_CAP, Math.min(ROLL_CAP, -deg(Math.atan(acc / 9.8)) * 0.35)) * st.w - windRoll) * kk;
+      } else {
+        const kk = 1 - Math.exp(-6 * dt);
+        windLean -= windLean * kk;
+        windPitch -= windPitch * kk;
+        windRoll -= windRoll * kk;
+      }
       // gaze: toward the path a little ahead (farther the faster), smoothed: a chase camera's lag
       const ahead = sampleTable(table, s + 9 + v * 0.55);
       const dx = ahead.pos[0] - now.pos[0];
@@ -571,10 +634,11 @@ export function createFlight(table: Table) {
       lastYaw = yawS;
       const bankT = deg(Math.atan((v * (yawRate * Math.PI)) / 180 / 9.8)) * 0.5;
       // steering: a few metres to the side and up/down, never into the ground; at a rest only a quarter (parallax)
-      const reach = 1 - 0.75 * (rv ? w : atRest ? 1 : 0);
+      // (the wind replaces it in its moves)
+      const reach = (1 - 0.75 * (rv ? w : atRest ? 1 : 0)) * (1 - windW);
       steerX += (steer[0] * reach - steerX) * (1 - Math.exp(-2.2 * dt));
       steerY += (steer[1] * reach - steerY) * (1 - Math.exp(-2.2 * dt));
-      const rollT = Math.max(-ROLL_CAP, Math.min(ROLL_CAP, -bankT - steerX * 5));
+      const rollT = Math.max(-ROLL_CAP, Math.min(ROLL_CAP, -bankT - steerX * 5 + windRoll));
       // two stages, like the gaze (s47: one stage rolled 70°/s from a standing start when an S-bend flipped the bank)
       const kr = 1 - Math.exp(-4 * dt);
       rollM += (rollT - rollM) * kr;
@@ -582,13 +646,20 @@ export function createFlight(table: Table) {
       const yr = (yawS * Math.PI) / 180;
       const side = steerX * 3;
       const lift = steerY * 1.2;
-      const pos: Vec3 = [now.pos[0] + Math.cos(yr) * side, now.pos[1] - Math.sin(yr) * side, now.pos[2] + lift];
+      const base = windPos ?? now.pos;
+      const pos: Vec3 = [base[0] + Math.cos(yr) * side, base[1] - Math.sin(yr) * side, base[2] + lift];
       // a resting camera never looks frozen
       if (atRest) pos[2] += 0.06 * Math.sin(timeS * 0.7);
-      pos[2] = Math.max(pos[2], now.pos[2] - 0.4);
+      if (!windPos) pos[2] = Math.max(pos[2], now.pos[2] - 0.4);
       return {
         u: now.u,
-        pose: { position: toThree(pos), yaw: yawS, pitch: pitchS + steerY * 3, fov: fovFor(lensS, aspect), roll },
+        pose: {
+          position: toThree(pos),
+          yaw: yawS + windLean,
+          pitch: pitchS + steerY * 3 + windPitch,
+          fov: fovFor(lensS, aspect),
+          roll,
+        },
         veil,
         phase,
         s,

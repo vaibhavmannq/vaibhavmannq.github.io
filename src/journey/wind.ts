@@ -1,0 +1,134 @@
+/**
+ * The wind (north star §4.1, Stage 0 prototype behind `?wind`): in a move the visitor steers. The pointer (or arrow
+ * keys, or a finger) sets a target across the path and a height over the ground; the camera follows on a critically
+ * damped spring. Holding (Space, a press, a long touch) gusts: the speed rises toward `vMax`. Every offset eases to
+ * zero over the last `ease` metres into a rest (and the first ones out of it), so each rest's approved frame is exact.
+ * Pure: the ground comes in as a function; coast axes (x east, y north, z up).
+ */
+import { smootherstep } from '../shared/math';
+import type { HeightAt } from './flight';
+import type { Vec3 } from './types';
+
+export interface WindOpts {
+  /** metres either side of the path */
+  width: number;
+  /** metres over the ground, pointer at the bottom and at the top */
+  hMin: number;
+  hMax: number;
+  /** m/s: cruising, and gusting */
+  vMin: number;
+  vMax: number;
+  /** seconds for the spring to settle (to ~2 %) */
+  settle: number;
+  /** metres out of and into a rest over which the offsets ease in and out */
+  ease: number;
+  /** metres: never closer to the ground than this */
+  clear: number;
+  /** m/s²: how fast the speed may change */
+  accel: number;
+}
+
+export const WIND_DEFAULTS: WindOpts = {
+  width: 40,
+  hMin: 3,
+  hMax: 9,
+  vMin: 15,
+  vMax: 35,
+  settle: 0.6,
+  ease: 60,
+  clear: 2.5,
+  accel: 30,
+};
+
+export interface WindState {
+  /** across the path, metres (positive: to the right of the heading) */
+  d: number;
+  dv: number;
+  /** over the ground, metres */
+  h: number;
+  hv: number;
+  /** m/s */
+  v: number;
+  /** the camera's height after the climb filter, metres (NaN until the first step) */
+  z: number;
+}
+
+export function windState(o: WindOpts = WIND_DEFAULTS): WindState {
+  return { d: 0, dv: 0, h: (o.hMin + o.hMax) / 2, hv: 0, v: o.vMin, z: Number.NaN };
+}
+
+/** Pure: one critically damped spring step toward `to` (settling to ~2 % in `settle` s); exact for any dt. */
+export function springStep(x: number, xv: number, to: number, settle: number, dt: number): [number, number] {
+  const w = 5.8 / Math.max(0.05, settle);
+  const e = Math.exp(-w * dt);
+  const d0 = x - to;
+  const c = xv + w * d0;
+  return [to + (d0 + c * dt) * e, (xv - w * c * dt) * e];
+}
+
+/** Pure: how much of the wind's offset applies `fromRest` metres after the last rest and `toRest` metres before the next. */
+export function windWeight(fromRest: number, toRest: number, ease: number): number {
+  return (
+    smootherstep(Math.min(1, Math.max(0, fromRest) / ease)) * smootherstep(Math.min(1, Math.max(0, toRest) / ease))
+  );
+}
+
+export interface WindStep {
+  /** the camera's position, coast axes */
+  pos: Vec3;
+  /** the wind's own speed target for the flight this frame, m/s */
+  v: number;
+  /** how much the wind holds the camera now, 0..1 */
+  w: number;
+}
+
+/**
+ * Pure: one frame of the wind. `input` −1..1 each (x right, y up), `gust` while held, `path` the path's point and
+ * heading (unit, coast x y) here, `fromRest`/`toRest` metres to the rests either side, `v` the flight's speed now.
+ * Mutates `st`.
+ */
+export function windStep(
+  st: WindState,
+  o: WindOpts,
+  dt: number,
+  input: [number, number],
+  gust: boolean,
+  path: { pos: Vec3; dir: [number, number] },
+  fromRest: number,
+  toRest: number,
+  v: number,
+  ground: HeightAt,
+  /** the corridor's half width here, metres (default `o.width`): narrow where rock stands close (the cove) */
+  width = o.width,
+): WindStep {
+  const ix = Math.max(-1, Math.min(1, input[0]));
+  const iy = Math.max(-1, Math.min(1, input[1]));
+  const w = windWeight(fromRest, toRest, o.ease);
+  [st.d, st.dv] = springStep(st.d, st.dv, ix * width * w, o.settle, dt);
+  // a corridor that narrows pulls the camera in with it, never leaves it outside
+  if (Math.abs(st.d) > width) st.d = Math.sign(st.d) * width;
+  [st.h, st.hv] = springStep(st.h, st.hv, o.hMin + ((iy + 1) / 2) * (o.hMax - o.hMin), o.settle, dt);
+  const want = gust ? o.vMax : o.vMin;
+  const dv = Math.max(-o.accel * dt, Math.min(o.accel * dt, want - st.v));
+  st.v += dv;
+  // right of the heading: (dir.y, −dir.x)
+  const x = path.pos[0] + path.dir[1] * st.d;
+  const y = path.pos[1] - path.dir[0] * st.d;
+  // the ground here and a little ahead (the climb starts before a rise, not at it); never under the water's level
+  const ahead = Math.max(4, v * 0.6);
+  const g = Math.max(
+    0,
+    ground(x, y),
+    ground(x + path.dir[0] * ahead * 0.5, y + path.dir[1] * ahead * 0.5),
+    ground(x + path.dir[0] * ahead, y + path.dir[1] * ahead),
+  );
+  const zLow = g + Math.max(o.clear, st.h);
+  // up fast, down slowly: a glide that clears a crest before it and sinks after it
+  if (Number.isNaN(st.z)) st.z = zLow;
+  const k = zLow > st.z ? 1 - Math.exp(-dt / 0.12) : 1 - Math.exp(-dt / 0.6);
+  st.z += (zLow - st.z) * k;
+  // never under the clearance at this very point, whatever the filter says
+  const zHere = Math.max(st.z, Math.max(0, ground(x, y)) + o.clear);
+  const z = path.pos[2] + (zHere - path.pos[2]) * w;
+  return { pos: [path.pos[0] + (x - path.pos[0]) * w, path.pos[1] + (y - path.pos[1]) * w, z], v: st.v, w };
+}
