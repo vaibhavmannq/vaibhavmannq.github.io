@@ -4,7 +4,14 @@ Read this file first, then `docs/handover/DECISIONS.md`, then the newest file in
 That is the whole ritual: three files, ten minutes, and you know exactly what to do. Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-12-07, **s52: the audit (D88) and a new direction to the end (D89). Docs only.**
+Last updated: 2026-12-08, **s53: Stage 0 flown. The owner: "Yes, with changes" (D90). The wind goes ahead.**
+Log: `docs/handover/sessions/2026-12-08-s53-stage-0.md` (read its "Carried to s54" first). Built on `s53`, now
+`world` (pushed): the wind prototype behind `?wind` (`&wm=1,2` for move 2), the 5×9 hour sheet (`?hour=k`; 23 fine,
+15 fixable, 7 hide, one cause: parts belong to an hour, not a place), P2 (move 4's sun strobe gone), G1 (Enter on the
+end card's link), Phase A (credit link, noscript, README, case study, LICENSE, the portfolio's share card). /coast/
+redeployed (db5fbe8), portfolio `main` pushed (e412d4e). P1's blade is far flat land seen edge-on, not fixed
+(Stage 2). Next (s54): his changes to the wind first, then the phone ride; prompt `.superpowers/coord/PROMPT-s54.md`.
+Before that: 2026-12-07, **s52: the audit (D88) and a new direction to the end (D89). Docs only.**
 **After the ritual read `docs/superpowers/specs/2026-12-07-coast-north-star.md`: it is the guide for every session
 from here to the finish** (the idea "you are the wind", four pillars, six stages with gates, eight finish checks).
 D89: the owner lifted his earlier decisions as limits and asked for something amazing, impactful, with class; the

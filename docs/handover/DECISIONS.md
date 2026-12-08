@@ -681,3 +681,14 @@ baseline to beat (old-top/new-bottom), honest measuring and scoring, push and de
 Proposed direction: `docs/superpowers/specs/2026-12-07-coast-north-star.md` ("you are the wind": the visitor steers a
 low glide and the world answers; the night's hour in the visitor's hand at rests; the making shown; a floor of load,
 picture and honesty). **Not yet approved:** Stage 0 builds a rough prototype for him to fly; his answer there decides.
+
+**D90 · 2026-12-08 · (owner, s53) "Is this the piece?" Yes, with changes.** He flew Stage 0's wind prototype
+(`?wind&wm=1,2`, moves 1 and 2) on the laptop: "sunset to blue hour was so long, the water below was good idea but
+wasn't mending well with blue plankton - well planktons are the highlight, camera steering feels too fast/forced and
+jerks back to the original path instantly, not sure about grass but sea wake was too much as i mentioned before with
+blue hour". So the north star's "you are the wind" goes ahead (Stage 1 next), and its first work is his changes:
+gentler steering with no snap back to the path, a shorter move 2, a much lighter sea wake that leaves Blue hour's
+plankton the highlight, the grass answer made readable or dropped. Same day: the calm sun glints (P2) kept; licence
+MIT for code, art and data all rights reserved; `world` pushed, /coast/ redeployed (coast-deploy db5fbe8), the
+portfolio's `main` pushed (e412d4e), "Work in progress." removed from the coast repo's description. The phone ride
+was not done (no phone on USB). Log: `docs/handover/sessions/2026-12-08-s53-stage-0.md`.
