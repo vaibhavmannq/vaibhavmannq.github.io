@@ -22,19 +22,8 @@ import {
 const Q = typeof location === 'undefined' ? new URLSearchParams() : new URLSearchParams(location.search);
 /** `?wind` turns the wind on (Stage 0: move 1 only). Off, no part builds any node of it: the look is unchanged. */
 export const WIND_ON = Q.has('wind');
-const num = (k: string, d: number[]): number[] => {
-  const v = (Q.get(k) ?? '').split(',').map(Number);
-  return d.map((x, i) => (Number.isFinite(v[i]) && Q.get(k) ? (v[i] as number) : x));
-};
-/** TEMP `?wf=window m,decay s,radius m,strength,height fade m,lead max m` */
-const [SIZE, DECAY, RADIUS, STRENGTH, HFADE, LEAD_MAX] = num('wf', [120, 2, 7, 1, 16, 34]) as [
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-];
+/** the field: window (m), decay (s), the footprint's radius (m), strength, height fade (m), most lead (m) */
+const [SIZE, DECAY, RADIUS, STRENGTH, HFADE, LEAD_MAX] = [120, 2, 7, 1, 16, 34];
 
 export const FIELD_N = 256;
 const CELL = SIZE / FIELD_N;

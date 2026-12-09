@@ -23,7 +23,7 @@ import { loadThread, saveThread } from '../journey/thread';
 import { buildTrack, type FrameState, frameAt, nearestStop, type Track } from '../journey/timeline';
 import { STOP_IDS, type StopId, toThree, type Vec3 } from '../journey/types';
 import { createWalk } from '../journey/walk';
-import { WIND_DEFAULTS, type WindOpts } from '../journey/wind';
+import { WIND_DEFAULTS } from '../journey/wind';
 import { installLoadingScreen, LD_STALL_MS, type LoadingScreen, loadingOn, mayLeave, settled } from '../loading/screen';
 import { mountFlightUi } from '../overlay/flightUi';
 import { installHud } from '../overlay/hud';
@@ -1392,26 +1392,6 @@ export async function boot(): Promise<App> {
   let gammaBase: number | null = null;
   // fingers down now: in the wind's moves one finger steers, two gust
   const touches = new Set<number>();
-  /** TEMP `?wk=width,hMin,hMax,vMin,vMax,settle,ease,gain,vOpen,kRail,latMax` (0 or empty: the default) */
-  const windOpts = (): WindOpts => {
-    const v = (new URLSearchParams(location.search).get('wk') ?? '').split(',').map(Number);
-    const d = WIND_DEFAULTS;
-    const at = (i: number, x: number) => (Number.isFinite(v[i]) && v.length > i && v[i] !== 0 ? (v[i] as number) : x);
-    return {
-      ...d,
-      width: at(0, d.width),
-      hMin: at(1, d.hMin),
-      hMax: at(2, d.hMax),
-      vMin: at(3, d.vMin),
-      vMax: at(4, d.vMax),
-      settle: at(5, d.settle),
-      ease: at(6, d.ease),
-      gain: at(7, d.gain),
-      vOpen: at(8, d.vOpen),
-      kRail: at(9, d.kRail),
-      latMax: at(10, d.latMax),
-    };
-  };
   /** TEMP `?wm=1,2`: which moves the wind steers (1 = Golden → the cove, 2 = across the water to the arch) */
   const windMoves = (new URLSearchParams(location.search).get('wm') ?? '1')
     .split(',')
@@ -1649,7 +1629,7 @@ export async function boot(): Promise<App> {
         WIND_ON && app.heightAt
           ? {
               wind: {
-                opts: windOpts(),
+                opts: WIND_DEFAULTS,
                 moves: windMoves,
                 ground: app.heightAt,
                 // the cove's first ~70 m run between the cliff and the headland's rock: ±6 m there, opening after;
@@ -1658,13 +1638,11 @@ export async function boot(): Promise<App> {
                   const r = (window as unknown as { __rests?: number[] }).__rests ?? [];
                   const r2 = r[2] ?? Number.POSITIVE_INFINITY;
                   if (s > (r[1] ?? Number.POSITIVE_INFINITY)) {
-                    const o2 = windOpts();
                     const k = Math.min(1, Math.max(0, (r2 - 250 - s) / 150));
-                    return 12 + (o2.width - 12) * k;
+                    return 12 + (WIND_DEFAULTS.width - 12) * k;
                   }
-                  const o = windOpts();
                   const t = Math.min(1, Math.max(0, (s - 60) / 50));
-                  return 6 + (o.width - 6) * t * t * (3 - 2 * t);
+                  return 6 + (WIND_DEFAULTS.width - 6) * t * t * (3 - 2 * t);
                 },
               },
             }
