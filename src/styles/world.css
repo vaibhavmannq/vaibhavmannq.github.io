@@ -717,7 +717,7 @@ html.is-flight {
   overflow: hidden;
 }
 
-html[data-ld]:not(.is-ld-gone) .flight-ui {
+html[data-ld]:not(.is-ld-gone):not(.is-ld-open) .flight-ui {
   visibility: hidden;
 }
 

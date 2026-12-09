@@ -177,7 +177,13 @@ export function mountFlightUi(): FlightUi {
       const endOn = lastRest && since >= END_DELAY;
       const key = `${isReady}|${phase}|${rest}|${lastRest}|${captionOn}|${endOn}|${gone}`;
       // the load's last mark: Go on can be pressed (the bar shows once the loading screen has gone)
-      if (!uiMarked && !go.hidden && !bar.hidden && document.documentElement.classList.contains('is-ld-gone')) {
+      if (
+        !uiMarked &&
+        !go.hidden &&
+        !bar.hidden &&
+        (document.documentElement.classList.contains('is-ld-gone') ||
+          document.documentElement.classList.contains('is-ld-open'))
+      ) {
         uiMarked = true;
         performance.mark('ui:ready');
       }

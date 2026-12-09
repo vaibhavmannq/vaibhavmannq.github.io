@@ -18,6 +18,8 @@ export const LD_MIN_MS = 1800;
 export const LD_CAP_MS = 45000;
 /** The exit, in ms (matches world.css: the picture's 1.4 s dissolve after 0.5 s). */
 export const LD_EXIT_MS = 2000;
+/** Into the exit, the journey's controls show and answer this long after the words start to leave (ms). */
+export const LD_OPEN_MS = 900;
 /** At 100 the screen holds this long before it leaves (s45: a jump from the creep's 94 straight into the exit read as cheap). */
 export const LD_HOLD_MS = 650;
 
@@ -96,6 +98,8 @@ export function installLoadingScreen(): LoadingScreen | null {
         window.setTimeout(
           () => {
             html.classList.add('is-ld-out');
+            // Go on can be pressed while the picture still dissolves, the words gone (owner, s55: "better"; ~1.8 s)
+            window.setTimeout(() => html.classList.add('is-ld-open'), reduced ? 0 : LD_OPEN_MS);
             window.setTimeout(
               () => {
                 el.hidden = true;

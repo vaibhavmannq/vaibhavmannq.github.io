@@ -1435,7 +1435,10 @@ export async function boot(): Promise<App> {
   const openAt = Number(new URLSearchParams(location.search).get('rest') ?? '');
   // s49 (owner: "if you tap while it's loading it will automatically take you to the next scene"): nothing moves the
   // flight while the loading screen is up (a tap on it, or a key)
-  const loadingUp = () => html.classList.contains('is-ld-live') && !html.classList.contains('is-ld-gone');
+  const loadingUp = () =>
+    html.classList.contains('is-ld-live') &&
+    !html.classList.contains('is-ld-gone') &&
+    !html.classList.contains('is-ld-open');
   // B2 (s54): Go on waits (GO_WAIT_MS at most, the button busy) for the parts the next move and rest show that the far
   // wave has not compiled yet; a fade already waits for its place the same way
   let goWaiting = false;
