@@ -4,7 +4,7 @@ import { fetchBinary, fetchJson, loadManifest } from '../assets/loader';
 import type { Manifest } from '../assets/manifest';
 import { blankSky, createSkyStore, skyAmbients } from '../assets/skies';
 import { projects } from '../content/projects';
-import { fovFor, type Pose, poseAt, shortestYaw } from '../journey/camera';
+import { type Pose, poseAt } from '../journey/camera';
 import { buildTable, createFlight, type FlightFrame } from '../journey/flight';
 import { flightKeys, lightFlow, uOfAt } from '../journey/flightPath';
 import flightPaths from '../journey/flightPaths.json';
@@ -12,33 +12,25 @@ import flightPaths from '../journey/flightPaths.json';
 import type { FlightPath } from '../journey/flights';
 import { blendHours, HOURS } from '../journey/hours';
 import { createLook, dragEnded, touchIntent } from '../journey/look';
-import { follow, LEAD_SCREENS, rideMs } from '../journey/pace';
-import { nearDistance, PARALLAX_RATE, parallaxOffset, parallaxWeight } from '../journey/parallax';
 import { REST_STILLS, REST_STOPS } from '../journey/scenes';
 import { SHOTS } from '../journey/shots';
-import { SPOT_WALK_MS, SPOTS, type SpotPath, sampleSpot, spotsAt, spotsOpen } from '../journey/spots';
-import { STOPS, stopIndex } from '../journey/stops';
+import { STOPS, } from '../journey/stops';
 import { loadThread, saveThread } from '../journey/thread';
-import { buildTrack, type FrameState, frameAt, nearestStop, type Track } from '../journey/timeline';
+import { buildTrack, type FrameState, frameAt, stopCentre, type Track } from '../journey/timeline';
 import { STOP_IDS, type StopId, toThree, type Vec3 } from '../journey/types';
 import { WIND_DEFAULTS } from '../journey/wind';
 import { installLoadingScreen, LD_STALL_MS, type LoadingScreen, loadingOn, mayLeave, settled } from '../loading/screen';
 import { mountFlightUi } from '../overlay/flightUi';
 import { installHud } from '../overlay/hud';
-import { createJumps, snapStops, targetFromLocation } from '../overlay/links';
+import { targetFromLocation } from '../overlay/links';
 import { installNightCursor } from '../overlay/nightCursor';
 import { createProjectCard } from '../overlay/projectCard';
-import { createRail } from '../overlay/rail';
-import { createRide } from '../overlay/ride';
-import { createStage } from '../overlay/stage';
 import { DEFAULT_GOVERNOR, Governor } from '../quality/governor';
 import { gpuHints, strongGpu } from '../quality/gpu';
 import { ARRIVE_FROM, boostSettings, RestBoost } from '../quality/restBoost';
 import { bootTier, TIERS, type Tier, type TierSettings } from '../quality/tiers';
 import { aaFor, aaModesFor, cutBetween } from '../render/aa';
 import { createPipeline, type Pipeline } from '../render/pipeline';
-import { createScroll, type ScrollController } from '../scroll/scroll';
-import { createTouchSnap, easeInOutSine } from '../scroll/touchSnap';
 import { WORLD } from '../shared/base';
 import { runSliced } from '../shared/slice';
 import { createSound } from '../sound/engine';
@@ -77,7 +69,7 @@ import {
   patchCut,
   withPatch,
 } from '../world/heights';
-import { createLantern, LANTERN_AT } from '../world/lantern';
+import { createLantern, } from '../world/lantern';
 import { createDuskLanterns, SHALLOWS_AT } from '../world/lanterns';
 import { createLife, lifeWeight } from '../world/life';
 import {
@@ -101,7 +93,6 @@ import { createRidge, ridgeHeight, scatterRidge } from '../world/ridge';
 import { PLANT_STRIDE, scatterCoveSteps } from '../world/scatter';
 import { createSea, heightTexture, SEA_MODE } from '../world/sea';
 import { createSky, type Sky } from '../world/sky';
-import { createSpotGlints } from '../world/spotGlints';
 import { createStacks, decodeStacks, stacksMetaFor } from '../world/stacks';
 import { STIR_N, STIR_SPACING, stir, waterHit } from '../world/stir';
 import { loadSurfaces, scansFor } from '../world/surface';
@@ -136,15 +127,12 @@ export function nearBlurWeight(s: { kind: string; a: number; b: number; t: numbe
 /** What the overlay, the HUD and the benchmarks need from a running world (Tasks 12–14 add to it). */
 export interface App {
   readonly track: Track;
-  readonly scroll: ScrollController;
   readonly manifest: Manifest;
   readonly pipeline: Pipeline | null;
   readonly scene: Scene;
   readonly camera: PerspectiveCamera;
-  /** Journey position in screens; set by the benchmark to drive the camera without Lenis. */
+  /** Journey position in screens: the flight's, or the benchmark's; null before the flight exists. */
   override: number | null;
-  /** Where the camera is on the journey this frame, in screens (it follows the scroll with a top speed). */
-  cameraU(nowMs: number): number;
   tier: Tier;
   setTier(t: Tier): void;
   /** Temporary (M8.5 #17, s24): settings laid over the tier's, to find the GPU's limit. `{}` restores the tier. */
@@ -166,8 +154,6 @@ export interface App {
   stills: boolean;
   /** Resolves when stage B (the world base) is in the scene. */
   stageB: Promise<void>;
-  /** Per stop, the distance to the nearest thing in view (pointer parallax); 10 m until the ground has loaded. */
-  nearM: number[];
   /** The ground as placements read it, once the base has loaded (the test flight follows it; `?flight=1`). */
   /** the fog of a cloud pass (F2), set each frame from the flight */
   heightAt?: (x: number, y: number) => number;
@@ -176,7 +162,6 @@ export interface App {
 const html = document.documentElement;
 /** How long past stage A the first view may wait for the opening stop's parts (plan M8 Task 5), ms. */
 const REVEAL_WAIT_MS = 3000;
-/** The hairline under the name (owner-sites: Originkit "Hairline Loader"): 0..1 of the first view loaded. */
 /** The first view's load share, 0..1, as last shown. */
 let loadShare = 0;
 /**
@@ -219,11 +204,8 @@ const FAR_AFTER_GONE_MS = 1500;
 let loadingScreen: LoadingScreen | null = null;
 const showProgress = (share: number) => {
   loadShare = Math.max(loadShare, share);
-  showHairline(share);
   loadingScreen?.progress(loadShare);
 };
-const showHairline = (share: number) =>
-  document.getElementById('hairline')?.style.setProperty('--p', Math.min(1, Math.max(0, share)).toFixed(3));
 const rad = (d: number) => (d * Math.PI) / 180;
 const _look = new Vector3();
 
@@ -377,9 +359,6 @@ async function loadBase(
   // every placement reads the ground with the patches laid over it, sampled as the base is
   const heightAt = withPatch(createHeightSampler(heights, meta.heights), patches, createHeightSampler);
   const surfaceWith = () => withPatch(createSurfaceSampler(heights, meta.heights), patches, createSurfaceSampler);
-  app.nearM = STOPS.map((s) =>
-    nearDistance(s.cam, s.landscape.yaw, s.landscape.pitch, fovFor(s.landscape.lens, 16 / 9), heightAt),
-  );
   // Night's lagoon is fed by the falls, not the sea: no tide bands there (rock.ts). Its middle lies between the pool
   // and the camera; 120 m reaches the bowl's walls.
   // s18: the bowl's own middle (plan M5 Task 1); its walls stand 34-48 m out, the crater's 8 m slopes up to 70 m.
@@ -713,83 +692,15 @@ export async function boot(): Promise<App> {
   // is the rest a flight opens at)
   const restBoost = new RestBoost(new URLSearchParams(location.search).get('boost') !== 'off');
   const track = buildTrack(STOPS);
-  const trackEl = document.getElementById('track');
-  if (trackEl) trackEl.style.height = `${(track.total + 1) * 100}lvh`;
-  const scroll = createScroll();
-
-  // The camera's place on the journey follows the scroll with damping and a top speed (Amendment 1 §7). Worked out
-  // once per animation frame, so the overlay and the world, which run in two callbacks, agree.
-  let camU = Number.NaN;
-  let camAt = -1;
-  let lastTarget = Number.NaN;
-  const cameraU = (nowMs: number): number => {
-    const target = scroll.progress() * track.total;
-    // A jump of more than a screen in one frame that no wheel, key or finger made is a teleport (the browser restoring
-    // a position on reload, a scrollbar drag, find in page): the camera jumps with it instead of flying there.
-    const teleport =
-      nowMs !== camAt && Math.abs(target - lastTarget) > 1 && nowMs - scroll.lastInputMs() > 250 && !scroll.gliding();
-    lastTarget = target;
-    if (Number.isNaN(camU) || caps.reducedMotion || teleport) camU = target;
-    else if (nowMs !== camAt) camU = follow(track, camU, target, Math.min(0.1, Math.max(0, (nowMs - camAt) / 1000)));
-    // not in the flight: the page has nothing to scroll there, and holding it near the camera slid the world up under
-    // a dark band (s47 shots: 24–432 px)
-    if (nowMs !== camAt && !document.documentElement.classList.contains('is-flight'))
-      scroll.holdNear(camU / track.total, LEAD_SCREENS / track.total);
-    camAt = nowMs;
-    return camU;
-  };
-  scroll.onJump = (p) => {
-    camU = p * track.total;
-  };
-
-  // The overlay runs from the first frame, GPU or not: labels, stills, rail, links, touch snap (spec §2).
+  // Before the flight exists (behind the loading screen) the world stands at the place a link names, else Golden
+  const opened = targetFromLocation(location.hash, location.search);
+  const openU = stopCentre(track, opened >= 0 ? opened : 0);
   let appRef: App | null = null;
-  const stage = createStage(STOPS);
-  const jumps = createJumps(scroll, track, (opacity) => stage.setVeil(opacity));
-  const rail = createRail(document.getElementById('rail') as HTMLElement, STOPS, (i) => void jumps.go(i));
-  /** Set by look-around when a touch turns the head; such a touch never snaps the scroll. */
-  const gesture = { turned: false };
-  createTouchSnap({
-    progress: () => scroll.progress(),
-    // A swipe that stops short carries on to the next place at the ride's pace, never cutting a flight short.
-    glideTo: (p) => {
-      const from = cameraU(performance.now());
-      scroll.glideToProgress(p, true, Math.max(500, rideMs(track, from, p * track.total)));
-    },
-    stops: snapStops(track),
-    enabled: () => params.p === undefined && !html.classList.contains('is-flight'),
-    turnedHead: () => gesture.turned,
-  });
-  const target = targetFromLocation(location.hash, location.search);
-  // A link to a place wins over the browser's restored position on reload.
-  if (target >= 0 && 'scrollRestoration' in history) history.scrollRestoration = 'manual';
-  if (target >= 0) jumps.goNow(target);
-  else if (params.p !== undefined) scroll.scrollToProgress(params.p, true);
-  window.addEventListener('hashchange', () => {
-    const next = targetFromLocation(location.hash, '');
-    if (next >= 0) void jumps.go(next);
-  });
-  const ride = createRide(
-    document.getElementById('ride') as HTMLButtonElement,
-    STOPS,
-    track,
-    scroll,
-    () => cameraU(performance.now()),
-    // never in the flight: its → glided the old scroll under the world (s48: a dark band over the top of the screen)
-    () => params.p === undefined && !html.classList.contains('is-flight'),
-  );
   // Sound (plan M8 Task 9): silent until the visitor presses the toggle; it follows the places with or without a GPU.
   const sound = createSound();
   mountSoundToggle(document.getElementById('stage') as HTMLElement, sound);
-  const overlayTick = (nowMs: number) => {
-    scroll.raf(nowMs);
-    const u = appRef?.override ?? cameraU(nowMs);
-    ride.update(u);
-    const state = frameAt(track, u, caps.reducedMotion);
-    sound.frame(state);
-    const nearest = nearestStop(track, u);
-    stage.update(state, nearest, appRef?.stills ?? params.stills);
-    rail.setCurrent(nearest);
+  const overlayTick = () => {
+    sound.frame(frameAt(track, appRef?.override ?? openU, caps.reducedMotion));
     requestAnimationFrame(overlayTick);
   };
   requestAnimationFrame(overlayTick);
@@ -861,13 +772,11 @@ export async function boot(): Promise<App> {
   };
   const app: App = {
     track,
-    scroll,
     manifest,
     pipeline,
     scene,
     camera,
     override: null,
-    cameraU,
     tier,
     /** A tier picked by hand (HUD, benchmark): the governor takes it as its own (review I3). */
     setTier(t) {
@@ -895,7 +804,6 @@ export async function boot(): Promise<App> {
     onFrame: [],
     stills: params.stills,
     stageB: Promise.resolve(),
-    nearM: STOPS.map(() => 10),
   };
   appRef = app;
 
@@ -911,7 +819,7 @@ export async function boot(): Promise<App> {
     },
   });
   // With no GPU nothing shows the skies, so jumps never wait for them (review I5).
-  if (pipeline) jumps.ready = (i) => skies.ready(i);
+  const placeReady = (i: number): Promise<void> => (pipeline ? skies.ready(i) : Promise.resolve());
   // the high cloud sheet over the cards: its weather texture (1 MB) arrives before the sky is built
   const highNoise = highSheetScale() > 0 ? await loadVolHigh(`${WORLD}clouds/`).catch(() => null) : null;
   const sky = createSky(light, skies, blank, highNoise);
@@ -961,8 +869,6 @@ export async function boot(): Promise<App> {
   // no live shadow on this GPU: the lanterns on the sand get a blob shadow instead
   const blob = pipeline?.liveShadows !== true;
   const lantern = createLantern({ blob });
-  const LIVE_SPOTS = SPOTS;
-  const glints = createSpotGlints(LIVE_SPOTS);
   // The lantern thread (plan M3 Task 5): the lantern claimed at Golden drifts among Dusk's and rests in First light's
   // shallows. Kept for this visit (sessionStorage; the accessor itself can throw in a locked-down browser).
   const store = (() => {
@@ -977,7 +883,7 @@ export async function boot(): Promise<App> {
   // Night's project lanterns (plan M5 Task 5): one per project, and the visitor's among them once claimed.
   const projectLanterns = createProjectLanterns(caps.reducedMotion);
   projectLanterns.setCount(projects.length, thread.claimed);
-  const card = createProjectCard(document.body, (open) => scroll.setLocked(open));
+  const card = createProjectCard(document.body);
   const openProject = (i: number) => {
     const p = projects[i];
     if (p) card.open(p);
@@ -1025,26 +931,10 @@ export async function boot(): Promise<App> {
   const joinNear = () => compileThenAdd(app, lantern, 'lantern');
   const joinLate = () =>
     Promise.all([
-      compileThenAdd(app, glints, 'spots'),
       compileThenAdd(app, duskLanterns, 'lanterns'),
       compileThenAdd(app, projectLanterns, 'projectLanterns'),
       compileThenAdd(app, shallows, 'shallows'),
     ]);
-  const goldenCam = STOPS[0]?.cam ?? [0, 0, 0];
-  /** ruling R3: the lantern is the nearest thing in Golden's view, so the parallax slides it ~3 % of the width */
-  const lanternNear = Math.hypot(LANTERN_AT[0] - goldenCam[0], LANTERN_AT[1] - goldenCam[1]);
-  let walk: { spot: SpotPath; startMs: number; durMs: number } | null = null;
-  let walkW = 0;
-  let spotPose: Pose | null = null;
-  const startWalk = (spot: SpotPath | undefined) => {
-    if (!spot || !LIVE_SPOTS.includes(spot) || !spotsOpen(walk !== null, walkW)) return;
-    walk = { spot, startMs: performance.now(), durMs: SPOT_WALK_MS(spot) };
-    glints.setWalking(true);
-  };
-  const spotsEl = document.getElementById('spots');
-  const spotButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-spot]')];
-  let twinsAt = -1;
-  for (const b of spotButtons) b.addEventListener('click', () => startWalk(SPOTS.find((s) => s.id === b.dataset.spot)));
   const toScreen = (v: Vector3) => {
     const p = v.clone().project(camera);
     return [((p.x + 1) / 2) * window.innerWidth, ((1 - p.y) / 2) * window.innerHeight, p.z] as const;
@@ -1054,15 +944,6 @@ export async function boot(): Promise<App> {
     const [x, y] = toScreen(lantern.centre);
     return [x, y];
   };
-  /** Leave a spot: the camera eases back to the stop (a click on empty world, or Esc). */
-  const endWalk = () => {
-    if (!walk) return false;
-    walk = null;
-    return true;
-  };
-  window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') endWalk();
-  });
   /** The project lantern under a screen point (within 55 px of its paper), or −1; the visitor's own opens nothing. */
   const projectAt = (x: number, y: number) => {
     if (!projectLanterns.object.visible) return -1;
@@ -1079,17 +960,8 @@ export async function boot(): Promise<App> {
     });
     return best;
   };
-  /** A tap or click on the world: a glint starts its walk; the lantern becomes the visitor's; elsewhere, back. */
+  /** A tap or click on the world: the lantern becomes the visitor's; a project lantern opens its card. */
   const pick = (x: number, y: number) => {
-    if (glints.object.visible)
-      for (const g of glints.at) {
-        if (!g.sprite.visible) continue;
-        const [gx, gy, gz] = toScreen(g.position);
-        if (gz < 1 && Math.hypot(gx - x, gy - y) < 40) {
-          startWalk(g.spot);
-          return true;
-        }
-      }
     if (lantern.object.visible) {
       const [lx, ly, lz] = toScreen(lantern.centre);
       if (lz < 1 && Math.hypot(lx - x, ly - y) < 60) {
@@ -1102,7 +974,6 @@ export async function boot(): Promise<App> {
       openProject(hit);
       return true;
     }
-    endWalk();
     return false;
   };
   /** the flight rests at a scene (drags turn the head only then) */
@@ -1126,9 +997,8 @@ export async function boot(): Promise<App> {
   const startedAt = performance.now();
   let last: FrameState | null = null;
 
-  // Pointer parallax (D28): a mouse or pen moves the view at once; touch scrolls, and gets tilt later (D27).
+  // the pointer (a mouse or pen): it steers the wind, lights the lantern and stirs the plankton
   const pointer: [number, number] = [0, 0];
-  const slide: [number, number] = [0, 0];
   let touchAt: [number, number] | null = null;
   let pointerSeen = false;
   const ray = new Vector3();
@@ -1181,7 +1051,6 @@ export async function boot(): Promise<App> {
   window.addEventListener(
     'pointerdown',
     (event) => {
-      gesture.turned = false; // every touch starts unclaimed, on the rail too (final review M10)
       if (!worldLayer?.contains(event.target as Node) || (event.pointerType === 'mouse' && event.button !== 0)) return;
       const touch = event.pointerType === 'touch';
       grab = { id: event.pointerId, x: event.clientX, y: event.clientY, touch, turning: !touch, moved: 0 };
@@ -1206,7 +1075,6 @@ export async function boot(): Promise<App> {
           return;
         }
         grab.turning = true;
-        gesture.turned = true;
       }
       grab.moved += Math.hypot(dx, dy);
       look.drag(dx, dy, Math.max(1, window.innerWidth));
@@ -1352,7 +1220,6 @@ export async function boot(): Promise<App> {
     // the capsule with icons only (owner D85)
     html.dataset.ui = 'capsule';
     html.classList.add('ui-icons');
-    scroll.setLocked(true);
     flightUi.on({
       goOn,
       back: goBack,
@@ -1524,7 +1391,7 @@ export async function boot(): Promise<App> {
           const id = fadeSeen;
           const stops = (REST_STOPS[to] ?? []).map((st) => STOP_IDS.indexOf(st));
           void Promise.race([
-            Promise.all(stops.map((i) => jumps.ready(i))).catch(() => undefined),
+            Promise.all(stops.map((i) => placeReady(i))).catch(() => undefined),
             new Promise((r) => setTimeout(r, 4000)),
           ]).then(() => {
             if (flight?.fadeId === id) flight.release();
@@ -1549,62 +1416,14 @@ export async function boot(): Promise<App> {
       app.flying = flightFrame.phase === 'moving';
       flightUi.show({ ...flightFrame, last: flightFrame.rest === flight.rests - 1 });
     }
-    const u = app.override ?? cameraU(nowMs);
+    const u = app.override ?? openU;
     const state = holdHour(frameAt(track, u, caps.reducedMotion));
     setHourTint(state);
     const timeS = (nowMs - startedAt) / 1000;
     const pose = poseAt(state, paths, camera.aspect, timeS, caps.reducedMotion);
-    // A spot's walk (plan M2.5 Task 7): along its baked path at 1.2 m/s, eased at both ends; scrolling on leaves from
-    // wherever you are, easing back to the journey's path.
-    const here = walk && state.resting && state.a === stopIndex(walk.spot.stop);
-    if (walk && !here) walk = null;
-    if (walk) {
-      // reduced motion: a cut to the spot, as jumps between places cut (final review M13)
-      const k = caps.reducedMotion ? 1 : Math.min(1, (nowMs - walk.startMs) / walk.durMs);
-      spotPose = sampleSpot(walk.spot, easeInOutSine(k), camera.aspect);
-    }
-    if (caps.reducedMotion) walkW = walk ? 1 : 0;
-    else walkW += ((walk ? 1 : 0) - walkW) * (1 - Math.exp(-8 * dtS));
-    const open = spotsOpen(walk !== null, walkW);
-    glints.setWalking(!open);
-    if (spotPose && walkW > 0.001) {
-      const w = walkW;
-      pose.position = [
-        pose.position[0] + (spotPose.position[0] - pose.position[0]) * w,
-        pose.position[1] + (spotPose.position[1] - pose.position[1]) * w,
-        pose.position[2] + (spotPose.position[2] - pose.position[2]) * w,
-      ];
-      pose.yaw = shortestYaw(pose.yaw, spotPose.yaw, w);
-      pose.pitch += (spotPose.pitch - pose.pitch) * w;
-    }
-    const twinsHidden = !(state.resting && spotsAt(state.a).some((sp) => LIVE_SPOTS.includes(sp)) && open);
-    if (spotsEl && spotsEl.hidden !== twinsHidden) spotsEl.hidden = twinsHidden;
-    if (!twinsHidden && twinsAt !== state.a) {
-      // each stop offers its own spots (plan M3 Task 7)
-      twinsAt = state.a;
-      for (const b of spotButtons) b.hidden = SPOTS.find((s) => s.id === b.dataset.spot)?.stop !== STOP_IDS[state.a];
-    }
     head = look.update(flightResting() && !caps.reducedMotion, dtS);
     pose.yaw += head.yaw;
     pose.pitch += head.pitch;
-    if (!caps.reducedMotion) {
-      const atStop = state.t < 0.5 ? state.a : state.b;
-      // At Golden the lantern sets the slide: it moves ~3 % of the width (owner, s11; the sand at the frame's foot,
-      // nearer, moves a little more). Elsewhere the nearest ground in view does.
-      const near = atStop === 0 && !walk ? lanternNear : (app.nearM[atStop] ?? 10);
-      const [right, up] = parallaxOffset(pointer, near, pose.fov, camera.aspect);
-      const w = parallaxWeight(state);
-      const k = 1 - Math.exp(-PARALLAX_RATE * dtS);
-      slide[0] += (right * w - slide[0]) * k;
-      slide[1] += (up * w - slide[1]) * k;
-      // sideways in the camera's own frame (coast axes: right of yaw is (cos, -sin)); three.js: x, y up, z = -north
-      const yaw = (pose.yaw * Math.PI) / 180;
-      pose.position = [
-        pose.position[0] + Math.cos(yaw) * slide[0],
-        pose.position[1] + slide[1],
-        pose.position[2] + Math.sin(yaw) * slide[0],
-      ];
-    }
     if (flightFrame) {
       pose.position = flightFrame.pose.position;
       // at a rest the viewer may look around a little (drag; look.ts), the head settling back when a move starts
@@ -1649,20 +1468,9 @@ export async function boot(): Promise<App> {
     if (WIND_ON) wakeWater.value = 1 - Math.min(1, hour.plankton / 0.25);
     // Sea sparkle answers the pointer and a wading visitor's feet (plan M4 Task 1): stir where they meet the water.
     if (hour.plankton > 0.01) {
-      // one stroke at a time: the feet while wading, else the pointer (both share the ring's last point)
+      // the pointer's (or a finger's) stroke on the water
       const at = touchAt ?? (pointerSeen ? pointer : null);
-      if (walk && pose.position[1] < 1.6) {
-        // the legs are a stride ahead of the eye (coast yaw: forward is (sin, cos) → three.js (sin, −cos))
-        const yaw = (pose.yaw * Math.PI) / 180;
-        stir(
-          planktonStirs,
-          pose.position[0] + Math.sin(yaw) * 0.9,
-          pose.position[2] - Math.cos(yaw) * 0.9,
-          timeS,
-          1.4,
-          0.6,
-        );
-      } else if (at) {
+      if (at) {
         const d = ray.set(at[0], at[1], 0.5).unproject(camera).sub(camera.position);
         const hit = waterHit([camera.position.x, camera.position.y, camera.position.z], [d.x, d.y, d.z]);
         if (hit) {
@@ -1704,7 +1512,7 @@ export async function boot(): Promise<App> {
 
     // Stage A: the skies of the place the visit starts at (a link may open on any place), then a hidden warm-up frame,
     // then the fade-in (spec §12, review I2). A failed sky still fades in; the store retries.
-    const start = frameAt(track, scroll.progress() * track.total, caps.reducedMotion);
+    const start = frameAt(track, openU, caps.reducedMotion);
     performance.mark('boot:stageA');
     await Promise.all([skies.ready(start.a), skies.ready(start.b), nearReady]).catch(() => undefined);
     performance.mark('boot:skies');
@@ -1714,7 +1522,7 @@ export async function boot(): Promise<App> {
     performance.mark('boot:warmup');
     // The first view waits for what the opening stop shows (plan M8 Task 5): the poster stays up while the ground, the
     // sea and that stop's packs join, so a first visit no longer sees the lantern over a bare plane and then the land
-    // snap in. Capped, so a slow connection still gets the world; the hairline under the name shows the progress.
+    // snap in. Capped, so a slow connection still gets the world; the loading screen's bar shows the progress.
     const wanted = openingParts(STOP_IDS[start.a] ?? 'golden');
     const revealBy = performance.now() + REVEAL_WAIT_MS;
     showProgress(0.3);

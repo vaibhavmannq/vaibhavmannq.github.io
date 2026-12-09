@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-// No Golden still: over a live world the stills are off by default (final review I4); the poster is the first paint.
-const STAGE_A = ['/world/sky/golden.jpg', '/world/stills/poster.webp'];
+// The poster is the first paint; Golden's sky is its clear copy under the cloud cards (s32, skyFileFor).
+const STAGE_A = ['/world/sky/golden-clear.jpg', '/world/stills/poster.webp'];
 
 // Spec §14 / D9: the name under 1 s, and the first view's files in under 3 s, on a 10 Mbit/s connection. The live
 // scene's first-view time needs a real GPU and is measured on the laptop (Task 16), not here.
@@ -23,10 +23,10 @@ test('the name and the first view arrive in time on 10 Mbit/s', async ({ page, b
     const t = request.timing();
     finished.set(new URL(request.url()).pathname, t.startTime + t.responseEnd);
   });
-  await page.goto('/?name=on', { waitUntil: 'commit' });
+  await page.goto('/', { waitUntil: 'commit' });
   const origin = await page.evaluate(() => performance.timeOrigin);
-  await expect(page.locator('#name')).toBeVisible({ timeout: 5000 });
-  // The browser's own first contentful paint: the name is the page's first content. Timing the test runner's
+  await expect(page.locator('#ld-name')).toBeVisible({ timeout: 5000 });
+  // The browser's own first contentful paint: the loading screen's name is the page's first content. Timing the test runner's
   // round trip instead measured the runner, which is slow when three browsers test in parallel.
   const nameMs = await page.evaluate(
     () =>

@@ -16,8 +16,8 @@ test('the blurred poster leaves once the world has faded in', async ({ page, bro
 
 test('the stills fade on their own compositor layer', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'one engine is enough');
-  await page.goto('/');
-  // Fading a plain <img> by opacity made Chrome repaint a full-screen picture on every frame of every fade (s05, owner's
-  // phone over USB, fast flings, stills on: 52 fps without, 57.5 with).
-  await expect(page.locator('#stills img').first()).toHaveCSS('will-change', 'opacity');
+  // with no GPU the rests' stills cross-fade; a plain <img> faded by opacity made Chrome repaint a full-screen picture on
+  // every frame of every fade (s05, owner's phone over USB: 52 fps without its own layer, 57.5 with)
+  await page.goto('/?nogl');
+  await expect(page.locator('.rest-still').first()).toHaveCSS('will-change', 'opacity');
 });

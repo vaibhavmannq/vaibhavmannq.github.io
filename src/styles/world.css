@@ -78,9 +78,7 @@ html {
 
 /* Full-screen layers, sized to the large viewport so a phone's hiding toolbar never leaves a band (s02). */
 .poster,
-.world,
-.stills,
-.veil {
+.world {
   position: fixed;
   inset: 0;
   height: 100lvh;
@@ -107,16 +105,6 @@ html.is-stills .world {
   display: none;
 }
 
-.stills {
-  pointer-events: none;
-}
-
-.veil {
-  background: var(--night);
-  opacity: 0;
-  pointer-events: none;
-}
-
 .stage {
   position: fixed;
   inset: 0;
@@ -124,119 +112,13 @@ html.is-stills .world {
   text-shadow: 0 1px 12px rgb(0 0 0 / 0.45);
 }
 
-.masthead {
-  position: absolute;
-  top: max(1.5rem, env(safe-area-inset-top));
-  left: 1.5rem;
-  right: 1.5rem;
-}
-
-#name {
-  margin: 0;
-  font-family: Fraunces, Georgia, serif;
-  font-weight: 400;
-  font-size: clamp(2rem, 6vw, 3.5rem);
-  line-height: 1.05;
-}
-
-#line {
-  margin: 0.4rem 0 0;
-  color: var(--ink-soft);
-}
-
 /* owner, s33: "remove my name and i build line so we can actually focus on view now - we can do it in M9": hidden from
    sight (still read by screen readers) unless ?name=on; the hairline loader stays */
-.no-masthead #name,
-.no-masthead #line {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 
 /* The loading line (plan M8 Task 5; owner-sites: Originkit "Hairline Loader"): a hairline under the name that fills as
    the first view loads, then fades once the world is in. --p is set by boot.ts. */
-.hairline {
-  display: block;
-  position: relative;
-  width: min(14rem, 45vw);
-  height: 1px;
-  margin-top: 0.7rem;
-  background: rgb(255 255 255 / 0.16);
-  overflow: hidden;
-  transition: opacity 600ms ease 300ms;
-}
-
-.hairline::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: rgb(255 246 230 / 0.85);
-  transform: scaleX(var(--p, 0.08));
-  transform-origin: left;
-  transition: transform 450ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-html.is-scene-ready .hairline {
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hairline,
-  .hairline::after {
-    transition: none;
-  }
-}
-
-.place {
-  position: absolute;
-  left: 1.5rem;
-  bottom: max(1.5rem, env(safe-area-inset-bottom));
-  margin: 0;
-  letter-spacing: 0.06em;
-}
-
-.rail {
-  position: absolute;
-  right: 1rem;
-  top: 50%;
-  translate: 0 -50%;
-  pointer-events: auto;
-}
 
 /* The ride (Amendment 1 §7): plays the flight to the next place at its designed length. */
-.ride {
-  position: absolute;
-  right: 1.5rem;
-  bottom: max(1.5rem, env(safe-area-inset-bottom));
-  pointer-events: auto;
-  padding: 0.45rem 0.8rem;
-  border: 1px solid rgb(251 243 234 / 0.35);
-  border-radius: 999px;
-  background: rgb(26 18 32 / 0.35);
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.8rem;
-  letter-spacing: 0.06em;
-  text-shadow: inherit;
-  cursor: pointer;
-  backdrop-filter: blur(4px);
-  transition:
-    background 200ms ease,
-    border-color 200ms ease;
-}
-
-.ride:hover,
-.ride:focus-visible {
-  background: rgb(26 18 32 / 0.6);
-  border-color: rgb(251 243 234 / 0.7);
-}
-
-.ride[hidden] {
-  display: none;
-}
 
 /* The sound toggle (plan M8 Task 9; design §1): always in view, top right, the Next button's pill. */
 .sound {
@@ -273,11 +155,6 @@ html.is-scene-ready .hairline {
   opacity: 0.75;
 }
 
-.track {
-  width: 1px;
-  height: 100lvh;
-}
-
 .poster {
   background-image: url("/world/stills/poster.webp");
 }
@@ -289,54 +166,9 @@ html.is-scene-ready .poster {
   transition: visibility 0s 700ms;
 }
 
-.stills img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0;
-  /* Its own layer: a fade then only changes how it blends. Without it Chrome repainted the full-screen picture on every
-     frame of every fade (s05, owner's phone over USB, fast flings: 52 fps without, 57.5 with). */
-  will-change: opacity;
-}
-
-.rail ol {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 0.35rem;
-  justify-items: end;
-}
-
-.rail a {
-  display: flex;
-  gap: 0.5rem;
-  align-items: baseline;
-  color: var(--ink-soft);
-  text-decoration: none;
-  font-size: 0.8rem;
-  letter-spacing: 0.06em;
-}
-
-.rail a[aria-current="location"] {
-  color: var(--ink);
-}
-
 .rail__hour {
   opacity: 0;
   transition: opacity 200ms ease;
-}
-
-.rail a:hover .rail__hour,
-.rail a:focus-visible .rail__hour,
-.rail a[aria-current="location"] .rail__hour {
-  opacity: 1;
-}
-
-.veil {
-  transition: opacity 400ms ease;
 }
 
 /* Below the Sound button (s23: it sat on top of it, and the owner tests with ?hud). */
@@ -510,8 +342,7 @@ html.is-ld-live .loader {
 }
 
 /* with a loading screen the old path stays out of sight: no blurred poster, no hairline, no journey labels yet */
-html[data-ld] .poster,
-html[data-ld] .hairline {
+html[data-ld] .poster {
   visibility: hidden;
 }
 
@@ -704,11 +535,7 @@ html[data-ld].is-ld-out .stage {
 }
 
 /* The test flight (`?flight=1`, review after s45): nothing on screen while flying but the sound toggle */
-html.is-flight .rail,
-html.is-flight .place,
-html.is-flight .ride,
-html.is-flight .spots,
-html.is-flight .masthead {
+html.is-flight .spots {
   display: none !important;
 }
 
@@ -799,40 +626,6 @@ html.is-flight .sound:focus-visible {
 }
 
 /* lantern: light, not a box. Go on glows like a paper lantern in the hour's colour; the others are its quieter light */
-html[data-ui="lantern"] .flight-bar button,
-html[data-ui="lantern"].is-flight .sound {
-  background:
-    radial-gradient(120% 140% at 50% 50%, rgb(var(--hour) / 0.16), rgb(var(--hour) / 0.04) 70%), rgb(22 14 30 / 0.28);
-  box-shadow:
-    inset 0 0 0 1px rgb(var(--hour) / 0.28),
-    0 0 18px rgb(var(--hour) / 0.12);
-  text-shadow: 0 0 10px rgb(var(--hour) / 0.6);
-  backdrop-filter: blur(3px);
-}
-
-html[data-ui="lantern"] .flight-bar .flight-go {
-  padding: 0.6rem 1.6rem;
-  color: rgb(255 252 246);
-  text-shadow:
-    0 0 8px rgb(255 240 220 / 0.9),
-    0 1px 2px rgb(40 20 10 / 0.45);
-  background:
-    radial-gradient(90% 120% at 50% 50%, rgb(255 246 230 / 0.32), transparent 70%),
-    radial-gradient(110% 160% at 50% 55%, rgb(var(--hour) / 0.7), rgb(var(--hour) / 0.28) 65%, rgb(var(--hour) / 0.1)),
-    rgb(22 14 30 / 0.3);
-  box-shadow:
-    inset 0 0 0 1px rgb(var(--hour) / 0.55),
-    0 0 28px rgb(var(--hour) / 0.38),
-    0 0 70px rgb(var(--hour) / 0.16);
-  animation: lantern-breathe 4.5s ease-in-out infinite;
-}
-
-html[data-ui="lantern"] .flight-bar button:hover,
-html[data-ui="lantern"].is-flight .sound:hover {
-  box-shadow:
-    inset 0 0 0 1px rgb(var(--hour) / 0.7),
-    0 0 34px rgb(var(--hour) / 0.45);
-}
 
 @keyframes lantern-breathe {
   50% {
@@ -844,76 +637,14 @@ html[data-ui="lantern"].is-flight .sound:hover {
 }
 
 /* glass: a frosted pill lit from inside by the hour */
-html[data-ui="glass"] .flight-bar button,
-html[data-ui="glass"].is-flight .sound {
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.14), rgb(var(--hour) / 0.1));
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.25),
-    inset 0 0 0 1px rgb(var(--hour) / 0.35),
-    0 8px 30px rgb(0 0 0 / 0.18);
-  backdrop-filter: blur(14px) saturate(1.3);
-}
-
-html[data-ui="glass"] .flight-bar .flight-go {
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.22), rgb(var(--hour) / 0.3));
-}
-
-html[data-ui="glass"] .flight-bar button:hover,
-html[data-ui="glass"].is-flight .sound:hover {
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.24), rgb(var(--hour) / 0.32));
-}
 
 /* line: words in the serif on a hairline of the hour's light, no fill at all */
-html[data-ui="line"] .flight-bar button {
-  position: relative;
-}
-
-html[data-ui="line"] .flight-bar button,
-html[data-ui="line"].is-flight .sound {
-  border-radius: 0;
-  padding-inline: 0.4rem;
-  background: none;
-  font-family: Fraunces, Georgia, serif;
-  font-style: italic;
-  font-size: 1rem;
-  letter-spacing: 0.02em;
-  text-shadow:
-    0 1px 2px rgb(0 0 0 / 0.5),
-    0 0 14px rgb(var(--hour) / 0.55);
-}
-
-html[data-ui="line"] .flight-bar button::after,
-html[data-ui="line"].is-flight .sound::after {
-  content: "";
-  position: absolute;
-  inset: auto 0.4rem 0.35rem;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgb(var(--hour) / 0.9), transparent);
-  transform: scaleX(0.4);
-  transition: transform 0.35s;
-}
-
-html[data-ui="line"] .flight-bar .flight-go {
-  font-size: 1.15rem;
-}
-
-html[data-ui="line"] .flight-bar .flight-go::after,
-html[data-ui="line"] .flight-bar button:hover::after,
-html[data-ui="line"].is-flight .sound:hover::after {
-  transform: scaleX(1);
-}
 
 /* the sound toggle in the flight: top right, smaller, the same light */
 html.is-flight .sound {
   min-height: 36px;
   padding: 0.35rem 0.85rem;
   font-size: 0.75rem;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html[data-ui="lantern"] .flight-bar .flight-go {
-    animation: none;
-  }
 }
 
 .flight-ui [hidden] {
@@ -1075,9 +806,6 @@ html.is-ui-idle .fc-credit:focus-visible {
 }
 
 /* no GPU path: one still per rest, cross-fading; the nine stops' stills stay off in the flight */
-html.is-flight .stills {
-  display: none;
-}
 
 .rest-stills {
   position: absolute;
@@ -1097,6 +825,8 @@ html.is-stills .rest-stills {
   object-fit: cover;
   opacity: 0;
   transition: opacity 1.2s ease;
+  /* its own compositor layer: a plain <img> faded by opacity is repainted full-screen every frame (s05) */
+  will-change: opacity;
 }
 
 .rest-still.is-shown {

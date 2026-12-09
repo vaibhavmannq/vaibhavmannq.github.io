@@ -32,9 +32,7 @@
       html { background: #1a1220; }
       body { margin: 0; opacity: 0; }
     </style>
-    <!-- owner, s33: the name and line hidden while the views are judged; back in M9 (?name=on shows them) -->
     <script>
-      if (new URLSearchParams(location.search).get('name') !== 'on') document.documentElement.classList.add('no-masthead');
       // L13 (s45): the loading screen is on from the first paint (`?ld=off` skips it; boot.ts drops it with no GPU path)
       if (new URLSearchParams(location.search).get('ld') !== 'off') document.documentElement.dataset.ld = 'on';
     </script>
@@ -49,28 +47,9 @@
     </noscript>
     <div class="poster" id="poster" aria-hidden="true"></div>
     <div class="world" id="world" aria-hidden="true"></div>
-    <div class="stills" id="stills" aria-hidden="true"></div>
-    <div class="veil" id="veil" aria-hidden="true"></div>
 
     <div class="stage" id="stage">
-      <header class="masthead">
-        <h1 id="name">Vaibhav Mann</h1>
-        <p id="line">I build quiet, moonlit things for the web.</p>
-        <span class="hairline" id="hairline" aria-hidden="true"></span>
-      </header>
-      <p class="place" id="place" aria-live="polite"></p>
-      <nav class="rail" id="rail" aria-label="Places"></nav>
-      <div class="spots" id="spots" hidden>
-        <button class="spot" type="button" data-spot="water-edge">Walk down to the water's edge</button>
-        <button class="spot" type="button" data-spot="lantern">Kneel by the lantern</button>
-        <button class="spot" type="button" data-spot="flowers" hidden>Lie down in the flowers</button>
-        <button class="spot" type="button" data-spot="cliff-edge" hidden>Step to the edge</button>
-        <button class="spot" type="button" data-spot="shallows" hidden>Wade into the shallows</button>
-        <button class="spot" type="button" data-spot="rim" hidden>Walk along the rim</button>
-        <button class="spot" type="button" data-spot="flats" hidden>Wade out into the flats</button>
-      </div>
       <div class="spots" id="lantern-twins" hidden></div>
-      <button class="ride" id="ride" type="button" hidden>Next · <span class="ride__to"></span> <span aria-hidden="true">↓</span></button>
     </div>
 
     <!-- L13 (s45): the loading screen, HTML and CSS only (no GPU); shown when <html data-ld> is set; src/loading/screen.ts -->
@@ -103,7 +82,6 @@
       })();
     </script>
 
-    <div class="track" id="track" aria-hidden="true"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
