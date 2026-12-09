@@ -751,3 +751,15 @@ between the rests (plan E); (3) Stage 3, the hour in hand; (4) Stage 1's rest re
 checks). Then the small tasks: FSR1 (D), the Brave GPU rule, `input.ts`, plan G, Stage 4, the stranger test, Stage 5.
 Accepted risks: the owner's Brave keeps the live cascades until the Brave rule lands; the low tier stays soft while
 looks are judged (FSR1 can be pulled forward if that gets in the way).
+
+**D96 · 2026-12-09 · (owner, s58) Stage B reordered by measurement: B1 → B2 → B3 (the noise) → B4; no land+rock
+merge.** Measured before designing: land and rock were already one material each (6 of 78 programs, 4.6 s of 36-37 s
+of cold compile on this laptop); the cost is a few noise-heavy shaders (three's MaterialX noise, inlined by the D3D
+compiler: sea 6.6 s, aurora, lantern papers, rock, terrain, falls), two graphs compiled twice (a three r186
+function-order quirk) and the post chain rebuilt at tier changes. Owner, shown the numbers: "Yes, this order". B1
+(one WGSL text per graph, `render/prime.ts`): look proof identical, Go on about 3 s earlier at the median in two
+5-run batches, freezes fewer, not proven. Then "Continue with B2": one RenderPipeline per post output, kept; a tier
+change in a move no longer rebuilds (it cost one ~35-50 ms frame: small, said so). Push: "Not yet". B3 changes the
+look: the patterns move, only their character stays; the owner judges each place and may keep today's noise where
+it matters. Spec: `docs/superpowers/specs/2026-12-09-stage-b-shader-cost.md`. Log:
+`docs/handover/sessions/2026-12-09-s58-stage-b-measured.md`.

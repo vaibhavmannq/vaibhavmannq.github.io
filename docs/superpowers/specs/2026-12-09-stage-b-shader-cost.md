@@ -1,6 +1,6 @@
 # Stage B: where the shader cost really is, and the order to cut it (s58, 2026-12-09)
 
-**Status: proposal, waiting for the owner's yes.** D95 put Stage B (material families) first among the heavy work,
+**Status: approved by the owner (s58, D96: "Yes, this order"); B1 and B2 done (§4a, §4b); B3 next.** D95 put Stage B (material families) first among the heavy work,
 starting with land and rock. s58 measured before designing (technical budget §1). The measurement changes the plan:
 **land and rock are already one material each and cost little; the load's compile time sits in the procedural noise,
 in two duplicated shaders, and in the post chain being rebuilt.** This page gives the numbers, the known patterns, and
@@ -103,7 +103,7 @@ shallows, fragment 1/50). Proven by sorting the functions: the pairs become iden
 |---|---|---|---|---|---|
 | **B1** one text per graph | build the three noise functions once in a throwaway material at boot (public `compileAsync`), so every real build takes the cached path. `render/prime.ts`, prototype `?fp` | **none** (same graph, same values; the look proof must show it) | −2 | −6.6 s expected; measured: see §4 | none |
 | **B2** the post chain stays built | keep every output variant's programs alive (no 7× rebuild in a load, no rebuild in a move when the bloom toggles); build TAAU only where the visit can reach the high tier | **none** | −2 to −6 here | to be timed (sync builds) | none |
-| **B3** the noise family | one shared noise source: Perlin baked into small periodic textures (2D 256², 3D 64³, R16F; < 1 MB), `noise.ts` gives `noise2`/`noise3` with mx's range; the 8 files switch one by one behind `?nz`, in order of seconds: sea, aurora, lanterns, falls, rock, terrain, cloud sea, peaks | **small, per place** (values close, not identical: interpolation and period) | 0 | −15 to −20 s expected (the noisy shaders should build like the noise-free ones, 0.3-1 s each); measured per file | cheaper (a texture read for ~50-100 ALU ops per call) |
+| **B3** the noise family | one shared noise source: Perlin baked into small periodic textures (2D 256², 3D 64³, R16F; < 1 MB), `noise.ts` gives `noise2`/`noise3` with mx's range; the 8 files switch one by one behind `?nz`, in order of seconds: sea, aurora, lanterns, falls, rock, terrain, cloud sea, peaks | **per place: the patterns move** (a baked, repeating noise cannot reproduce today's exact blotches and ripples; only their character, scale and contrast can be kept) | 0 | −15 to −20 s expected (the noisy shaders should build like the noise-free ones, 0.3-1 s each); measured per file | cheaper (a texture read for ~50-100 ALU ops per call) |
 | **B4** the lanterns family | Dusk's lanterns and the project lanterns: one paper/float material and one streak, the differences (hover lift, bob, colours) as uniforms/attributes | none to tiny | −4 | −1.7 s | same |
 | *not proposed* | land and rock merged into an uber-material | per pixel on all land | −2 to −4 | ≤ −1 s | worse |
 
@@ -125,7 +125,9 @@ of GPU-process CPU in a load). The budget line "programs at a rest ≤ 60" is al
 | cloud sea, peaks | Midnight (not on today's route) | none on the route |
 
 Each file: the look proof (programs and values: values will differ only in that file's noise), then D47 at full size
-at its places, old over new, then the owner. A file whose change shows and is not liked keeps mx noise.
+at its places, old over new, then the owner. **Expect different patterns, not near-identical frames** (the ripples,
+mottle, moss patches, paper fibres, folds and streaks sit in other places): the question per place is whether the
+same feel is enough. A place where it is not (the owner names it, e.g. Golden's rock) keeps mx noise in that file.
 
 ## 4. Order of work and gates
 
@@ -153,9 +155,46 @@ Serial cold builds, fresh profile, alternating, the same 15 s window after `ld:w
 | Golden's paper builds | 2 (2.8 + 3.5 s; 2.8 + 4.4 s) | 1 |
 | aurora builds | 2 (4.4 + 3.1 s) | 1 |
 
-About −5.4 s of cold compile work. The serial mode slows the load itself, so its `ld:whole`/`ui:ready` say nothing:
-the load verdict needs the hurried visit (`s57/ab.sh`, ≥ 5 runs each, counters beside), not yet run. Look: same graph,
-so the same values by construction; the look proof still has to show it (programs: the pairs merged, nothing else).
+About −5.4 s of cold compile work. But awaiting `compileAsync` also waited for the throwaway's own GPU compile
+(1.1-1.7 s), so the loader's lantern came 1.2-1.9 s later. **Written in (4047199) as v2:** a small `Node` in the
+throwaway's output signals when its code is written; boot waits for that only, and the throwaway's pipeline builds
+beside the loader's (stage A +0.1-0.4 s, Golden's paper ready at 6.7 s vs 6.3-6.6 s, and built once instead of again
+at 16.2 s). Public API only.
+
+Gate (v2): tsc clean, 568/568 unit, Biome 0 errors. **Look proof:** after sorting helper functions and renaming
+`NodeBuffer_<id>`, base and B1 have the same 74 shaders; base built three of them twice, B1 one (the bloom composite's
+uniform-array buffer name: B2); values differ only by clocks (Dusk lanterns' drift, plankton, the clouds' card sort,
+the lantern's rocking), as between two identical s57 builds (c6 vs c8). Programs 77 → 75 (look proof), 78 → 76
+(program map). **Hurried visits** (`s58/ab.sh`, fresh profiles, alternating, counters beside):
+
+| | base | B1 |
+|---|---|---|
+| batch 1 (v1, busy: CPU 57-89 %, run queue up to 39) `ui:ready` median | 29.9 s | 26.6 s (B1 faster in 4 of 5 slots) |
+| batch 2 (v2, quieter: CPU 38-52 %, queue ~0) `ui:ready` median | 24.4 s | 21.4 s (4 of 5; two B1 visits under 15.3 s) |
+| visits with a frame > 300 ms in moves | 4/5, 2/5 | 3/5, 0/5 |
+
+Verdict: **Go on about 3 s earlier (median, both batches); freezes fewer in both batches, not proven.** (`s56/trace.mjs`
+prints only marks after 15 s: two B1 visits had Go on before that; bounded by their `ld:gone` at 15.2-15.3 s.)
+Not checked: the phone.
+
+### 4b. B2, measured and written in (dcf3ba2)
+
+Timed first (`s58/postsync.mjs`: every synchronous `createRenderPipeline` and every frame of a hurried visit, fresh
+profile): each tier change rebuilt the output, its RTT passes and (bloom back on) the bloom's high pass and composite
+in the frame; the governor changes tier 2-3 times a visit (1 → 0 before Go on, 0 → 1 at the loader's exit, 1 → 0 in
+move 1). In a move it cost **one frame of ~35-50 ms** (16.6 → 66.9 ms; 16.7 → 50.6 ms): small, no freeze > 300 ms
+comes from it. The warm-up's 17 synchronous builds (~12 s into the load) share a frame of ~1.0 s (1,050 and 983 ms),
+TAAU's three among them; the governor can climb to high on any device, so TAAU stays built (deferring it would move
+its compile into the flight).
+
+Cause: one `RenderPipeline` whose `outputNode` was swapped (three releases a program when its use count reaches 0),
+and `RTTNode.setup` marks its quad for rebuild each time a graph holding it is built. Fix: one `RenderPipeline` per
+output (edge smoothing × bloom), all built at warm-up and kept, the visit's own output built last. After: **no
+synchronous build after warm-up but one bloom composite while the loader rests** (tier changes at 32, 70 and 71 s
+rebuilt nothing). Look proof vs B1: values differ only by clocks (the meadow's stir state, Dusk lanterns' drift,
+plankton, clouds, the lantern's rocking); resident programs 75 → 78 because the variants are kept (warm-up built them
+in both). Two pairs still differ only by a uniform array's buffer name (`NodeBuffer_<id>`: FXAA's and the bloom
+composite's), a B1-like duplicate in three: carried. Load not measured (B2 does not aim at it).
 
 ## 5. Not checked
 

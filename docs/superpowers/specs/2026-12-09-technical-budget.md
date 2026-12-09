@@ -36,10 +36,11 @@ Before any task that changes code (not only big ones):
 
 | budget | target | now (source) | known pattern to meet it |
 |---|---|---|---|
-| Go on after a fresh load (laptop) | ≤ 15 s (Q4) | `ui:ready` 20.8 s median (s57, 5 loads, quiet machine; old 21.1); 31.3 vs old 37.7 s on a busy machine. Not a wait in the app: a press reaches the handler in ≤ 40 ms (s57 `gowait.mjs`) | fewer/cheaper shader variants; precompile only what the first view shows; a pipeline cache warm on repeat visits |
-| World whole (`ld:whole`) | ≤ 11 s | 17-21 s (s55), mostly compiles; s57: 17.4 s median (5 runs, quiet machine), 26.5 vs old 33.4 s (5 runs, busy machine): likely better, not proven | an uber-material per family (land, rock, plants) with features as uniforms, not new programs |
-| Distinct GPU programs at a rest | ≤ 60 (to decide with the owner) | 77 on this Intel laptop (s57 look proof: 114 at s56; live cascades off on Intel and the glints gone); GPUs with live cascades still build the shadow programs | three.js material reuse: same material, per-instance data; `castShadowPositionNode` shared |
-| Materials in source | as few families as the look allows | 29 `new …NodeMaterial(` in 20 files (s57; 33 in 24 at s56) | one material per family, parts differ by attributes and uniforms |
+| Go on after a fresh load (laptop) | ≤ 15 s (Q4) | s58 B1: `ui:ready` median 24.4 → 21.4 s (5 each, alternating, quieter machine; two B1 visits under 15.3 s) and 29.9 → 26.6 s (busy machine); s57: 20.8 s median (quiet). Not a wait in the app: a press reaches the handler in ≤ 40 ms (s57 `gowait.mjs`) | cheaper shaders (Stage B: B3 the noise); precompile only what the first view shows; a pipeline cache warm on repeat visits |
+| World whole (`ld:whole`) | ≤ 11 s | s58 B1: 20.5 → 17.9 s median (quieter batch); s57: 17.4 s median (quiet), 26.5 s (busy) | Stage B (`2026-12-09-stage-b-shader-cost.md`): one text per graph (B1, done), the noise as a texture (B3) |
+| GPU programs per visit | ≤ 70 (s58 proposal) | 76 compiled in a visit (s58 B1: 78 → 76, the aurora and Golden's paper no longer twice); 78 resident after B2 (the output variants kept, not rebuilt). At a rest 26-58 drawn (s58 `progmap.mjs`); GPUs with live cascades add the shadow programs | one WGSL text per graph (B1); keep built variants (B2); same material, per-instance data (B4) |
+| Cold compile, serial sum (laptop, fresh profile) | ≤ 15 s (s58 proposal) | 36-37 s (s58 `ctime.mjs SERIAL=1`) → ~31 s after B1; sea 6.6, aurora 4.4, lantern papers 2.8, rock 2.3, terrain 1.6 s; slow = three's MaterialX noise inlined, not size | the noise as a baked texture (B3, spec §3) |
+| Materials in source | as few families as the look allows | 29 `new …NodeMaterial(` in 20 files (s58 unchanged; land and rock are already one material each: terrain, rock for 8 parts, dressing) | one material per family where parts differ only by uniforms (B4: the lanterns) |
 | GPU process CPU during load | no number yet | 49 s of CPU ~20 s into a fresh load (s56) | follows from the program count |
 | Frames > 300 ms in moves (hurried visit) | 0 in 3 of 3 | s57, alternating with counters: visits with one 3/5 → 1/5 (quiet machine), 4/5 → 3/5 (busy machine), now mostly in move 2; move-1 frames > 100 ms median 9 → 0 and 11 → 1 (clearly better) | no compiles or uploads during a move; work at rests only; measure with the machine's other load noted |
 | Frame rate in moves (laptop, low) | ≥ 40 fps | move 1 ~42, move 2 ~50 (s51); 30 fps over open water at speed (s54) | as above, plus the low tier's picture (Phase D) |
@@ -54,8 +55,8 @@ the new value and its source here.
 
 ## 3. Open root-cause questions (put to the owner, not patched around)
 
-- **Shader variants.** The load's floor, the compile freezes and the GPU process's CPU all come from the number of
-  programs. A material-family rework (land, rock, plants, water, lights) is the root fix. It touches the look, so it
-  needs D47 and the owner.
+- **Shader variants.** s58 measured it (`2026-12-09-stage-b-shader-cost.md`): the cost is the compile seconds of a
+  few noise-heavy shaders, two graphs compiled twice (fixed, B1) and the post chain rebuilt (fixed, B2), not the
+  number of materials; land and rock were already families. Next: the noise as a texture (B3), owner-judged per place.
 - **Live cascaded shadows on low.** Decided (owner, s57): off on Intel GPUs, decided at load (`liveShadowsFor`); the
   lanterns on the sand keep a shadow decal. Material families: the owner's "B later", its own stage after Phase C.

@@ -6,7 +6,17 @@ owner's bar): `docs/superpowers/specs/2026-12-09-technical-budget.md`** (work li
 whole system first, known patterns before inventing, root fixes, say what was not checked). Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-12-09, **s57: live shadows only where the GPU has room; Phase C done (but C8's input split);
+Last updated: 2026-12-09, **s58: Stage B measured and reordered (D96); B1 and B2 done.** Log:
+`docs/handover/sessions/2026-12-09-s58-stage-b-measured.md` (read its "Carried to s59" first); spec
+`docs/superpowers/specs/2026-12-09-stage-b-shader-cost.md`. Branch `s58` (on `s57` = origin/world + D95's docs),
+**not pushed (owner: "Not yet")**, /coast/ not redeployed. Land and rock were already one material each; the load's
+compile time is in three's MaterialX noise (sea 6.6 s, aurora, lantern papers, rock, terrain, falls; 36-37 s of cold
+builds in all, serial), two graphs compiled twice, and the post chain rebuilt at tier changes. B1 (one WGSL text per
+graph): look proof identical, Go on ~3 s earlier at the median (24.4 → 21.4 s), freezes fewer, not proven. B2 (post
+outputs kept): no rebuild in moves. Next: B3, the noise as a baked texture, file by file, sea first; the patterns move
+(only their character stays), the owner judges each place. Phone not checked. Next: prompt
+`.superpowers/coord/PROMPT-s59.md`.
+Before that: 2026-12-09, **s57: live shadows only where the GPU has room; Phase C done (but C8's input split);
 Phase D's first round kept today's picture (D94).** Log: `docs/handover/sessions/2026-12-09-s57-shadows-phase-c.md`
 (read its "Carried to s58" first). **`world` = s57, pushed** (owner: "update docs and push"; s54-s57 fast-forwarded,
 CI checks only, /coast/ not redeployed: that is `main`, on the owner's word).
