@@ -99,13 +99,7 @@ export function installLoadingScreen(): LoadingScreen | null {
           () => {
             html.classList.add('is-ld-out');
             // Go on can be pressed while the picture still dissolves, the words gone (owner, s55: "better"; ~1.8 s)
-            window.setTimeout(
-              () => {
-                html.classList.add('is-ld-open');
-                performance.mark('ld:open');
-              },
-              reduced ? 0 : LD_OPEN_MS,
-            );
+            window.setTimeout(() => html.classList.add('is-ld-open'), reduced ? 0 : LD_OPEN_MS);
             window.setTimeout(
               () => {
                 el.hidden = true;
