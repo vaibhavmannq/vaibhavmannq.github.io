@@ -73,6 +73,7 @@ What was tried:
 | late parts beside the opening wave alone | no clear gain; Go on ~1 s later → dropped |
 | baked maps held to rests (`?bk`) | a 2.4 s frame still → not the main cause |
 | worker decode (`bakedDecode.worker.ts`, bytes identical for all 11 maps) + late parts beside the opening wave | freezes per visit (sum of frames > 300 ms): old 5.9 / 2.5 / 2.4 s, new 3.8 / 0 (but a 5.7 s wait at Go on) / 5.8 s; Go on median 22.5 → 23.9 s: no gain → the late-parts half dropped, the worker kept (it removes one known cause, measured byte-identical) |
+| the governor's warm-up after the loader 3 → 9 s (no tier change while the far wave compiles) | the tier still dropped, ~11 s after the loader went; the freezes came before it (2.0 s, 1.6 s): freezes per visit old 2.2 / 5.3 / 0.4 s, new 6.1 / 4.2 / 1.7 s → reverted. The tier drop is not the freeze |
 | Chrome trace of a hurried move 1 | no freeze happened in 3 traced runs (nothing to read) |
 
 The 30 min lost: a background A/B stalled on a PowerShell CPU check inside the script; caught only when the owner
@@ -92,9 +93,11 @@ asked. Rule for tools: no `powershell` calls inside a background loop; write eac
 
 ## Carried to s56
 
-1. **The move-1 freeze (owner asked for it fixed).** Build the pipelines still made in moves before the loader leaves
-   (shadow-pass materials at move 1's start and end, Night's fireflies, the aurora, the three RTT output pipelines at
-   a tier change); hold the governor's tier for ~10 s after the load. Judge with `goride-ab.sh 3 old new`.
+1. **The move-1 freeze (owner asked for it fixed).** In clean runs most 1-2 s frames have no compile and no tier change
+   over them: the cost is in Chrome's GPU process (its own shader builds or texture uploads), which the page's marks
+   cannot see. First a Chrome trace with the `gpu` and `disabled-by-default-gpu.service` categories that catches a
+   freeze (s55's 3 traced runs caught none), then the fix. Not again: late parts at rests, late parts beside the
+   opening wave, baked maps held to rests, a longer governor warm-up. Judge with `goride-ab.sh 3 old new`.
 2. s54's 3 unmatched programs (open them: what changed and why).
 3. B4 (opening geometry first, ≤ 1.5 s), B9 (cold ride 0 builds in moves: same work as 1).
 4. 15 s load: cheaper sea / terrain / lantern shaders (the compiles are the pole).

@@ -712,5 +712,5 @@ three timed options ("c feels right": up to ~205 m/s over open water, ~26 s, was
 Phone over USB: "everything felt good" (one finger steers, two gust, tilt, touch stirs the plankton). The `?wk`, `?wf`,
 `?wl`, `?m2` hooks are out; the flown values are the source defaults. Load: Go on shows 0.9 s into the loader's exit
 (a `?gx` prototype; the owner: "better"). The owner chose "fix the freeze now" for the hurried visitor's move-1 freezes; not fixed
-this session (causes found, two fixes measured and dropped; carried). Log:
+this session (four fixes measured and dropped; carried). Log:
 `docs/handover/sessions/2026-12-09-s55-wind-flown-and-load.md`.

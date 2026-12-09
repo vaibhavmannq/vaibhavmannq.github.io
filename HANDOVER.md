@@ -10,7 +10,7 @@ Last updated: 2026-12-09, **s55: the owner flew the wind on the laptop and the p
 ~26 s at the cruise the owner picked ("c feels right"); phone: "everything felt good"; `?wk`/`?wf`/`?wl` out. Load,
 measured old vs new alternating: Go on 27.6 → 23.4 s (median); the sea's shader starts beside stage A; Go on answers
 0.9 s into the loader's exit (owner: "better"); the baked maps decode in a worker; B8 done. **Not fixed:** a hurried
-visitor's move-1 freezes (0.4-2.4 s, also in s53; causes found, two fixes measured and dropped).
+visitor's move-1 freezes (0.4-2.4 s, also in s53; four fixes measured and dropped; the rest of the cost is in Chrome's GPU process).
 Look proof and D47 passed (s55 adds no shader change; the 21 shots differ only by animation).
 Next: prompt `.superpowers/coord/PROMPT-s56.md`.
 Before that: 2026-12-09, **s54: the wind round (D90) built, not yet flown; Phase B begun (D91).** Log:
