@@ -245,6 +245,12 @@ const yieldTask = () =>
 const SLICE_MS = 8;
 /** s51: the longest a far part waits for the flight to rest before it compiles anyway (ms). */
 const HOLD_FAR_MS = 20000;
+
+/** Resolves once the flight rests (or after HOLD_FAR_MS): a compile begun in a move stutters it. */
+async function atRest(app: App): Promise<void> {
+  const by = performance.now() + HOLD_FAR_MS;
+  while (app.flying && performance.now() < by) await new Promise((r) => setTimeout(r, 100));
+}
 /** ms between two far parts' compiles (B6, s54) */
 const FAR_BREATH_MS = 300;
 /** ms after the loading screen has gone before the far wave starts: the first caption fades in on smooth frames (B6) */
@@ -815,8 +821,7 @@ async function loadBase(
       if (oneByOne) {
         // s51: a far part's compile (falls 2 s, cloud 3 s, outcrops 2 s on the laptop) dropped frames to 50 ms; begun at
         // a rest it costs a still view a few frames, begun in a move it stuttered the move. Wait for a rest, ≤ 20 s.
-        const by = performance.now() + HOLD_FAR_MS;
-        while (app.flying && performance.now() < by) await new Promise((r) => setTimeout(r, 100));
+        await atRest(app);
         await join(n);
         // B6 (s54): a breath between far compiles, so the rest's frames are not all spent on them
         await new Promise((r) => setTimeout(r, FAR_BREATH_MS));
@@ -1194,13 +1199,19 @@ export async function boot(): Promise<App> {
   // and First light's shallows compile after the loading screen, before the far wave (with the spots' glints, which
   // belonged to the walks: Phase C decides whether they go).
   const joinNear = () => compileThenAdd(app, lantern, 'lantern');
-  const joinLate = () =>
-    Promise.all([
-      compileThenAdd(app, glints, 'spots'),
-      compileThenAdd(app, duskLanterns, 'lanterns'),
-      compileThenAdd(app, projectLanterns, 'projectLanterns'),
-      compileThenAdd(app, shallows, 'shallows'),
-    ]);
+  // s55: one at a time and only at a rest, as the far wave (Go on pressed at once, they froze move 1 for ~1.7 s)
+  const joinLate = async () => {
+    const late: [WorldPart, string][] = [
+      [duskLanterns, 'lanterns'],
+      [projectLanterns, 'projectLanterns'],
+      [shallows, 'shallows'],
+      [glints, 'spots'],
+    ];
+    for (const [part, name] of late) {
+      await atRest(app);
+      await compileThenAdd(app, part, name);
+    }
+  };
   const goldenCam = STOPS[0]?.cam ?? [0, 0, 0];
   /** ruling R3: the lantern is the nearest thing in Golden's view, so the parallax slides it ~3 % of the width */
   const lanternNear = Math.hypot(LANTERN_AT[0] - goldenCam[0], LANTERN_AT[1] - goldenCam[1]);
