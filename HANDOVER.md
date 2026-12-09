@@ -1,7 +1,9 @@
 # START HERE — the portfolio, every session
 
 Read this file first, then `docs/handover/DECISIONS.md`, then the newest file in `docs/handover/sessions/`.
-That is the whole ritual: three files, ten minutes, and you know exactly what to do. Older sessions are history,
+That is the whole ritual: three files, ten minutes, and you know exactly what to do. **Then, every session (s56, the
+owner's bar): `docs/superpowers/specs/2026-12-09-technical-budget.md`** (work like a senior engineer: budgets, the
+whole system first, known patterns before inventing, root fixes, say what was not checked). Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
 Last updated: 2026-12-09, **s55: the owner flew the wind on the laptop and the phone: kept (D92).** Log:

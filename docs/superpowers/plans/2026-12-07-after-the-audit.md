@@ -16,6 +16,10 @@ he must answer; every question has a default ("my call") so work is never blocke
 
 ## How to work (rules that hold; do not re-derive)
 
+- **First, the engineering bar (s56):** `docs/superpowers/specs/2026-12-09-technical-budget.md` §1 for every task
+  (budget and number, whole system first, known pattern with its source before building, root fix over patch, no
+  library internals without a written reason, say what was not checked); update its table when you measure.
+
 - Work in a worktree on a branch `sNN` under `.claude/worktrees/`, never in the main checkout. A new worktree needs
   `node_modules`: link it to the main checkout's (`.claude/worktrees/s51/node_modules` is such a link). Never delete a
   linked `node_modules` recursively. `s52` already exists with the link made.
