@@ -1,6 +1,6 @@
 # Stage B: where the shader cost really is, and the order to cut it (s58, 2026-12-09)
 
-**Status: approved by the owner (s58, D96: "Yes, this order"); B1 and B2 done (§4a, §4b); B3 next.** D95 put Stage B (material families) first among the heavy work,
+**Status: approved by the owner (s58, D96: "Yes, this order"); B1 and B2 done (§4a, §4b); B3 begun, the sea measured (§4c).** D95 put Stage B (material families) first among the heavy work,
 starting with land and rock. s58 measured before designing (technical budget §1). The measurement changes the plan:
 **land and rock are already one material each and cost little; the load's compile time sits in the procedural noise,
 in two duplicated shaders, and in the post chain being rebuilt.** This page gives the numbers, the known patterns, and
@@ -195,6 +195,10 @@ rebuilt nothing). Look proof vs B1: values differ only by clocks (the meadow's s
 plankton, clouds, the lantern's rocking); resident programs 75 → 78 because the variants are kept (warm-up built them
 in both). Two pairs still differ only by a uniform array's buffer name (`NodeBuffer_<id>`: FXAA's and the bloom
 composite's), a B1-like duplicate in three: carried. Load not measured (B2 does not aim at it).
+
+### 4c. B3 begun (s59): the sea, two ways
+
+`noise.ts` (`noise2`/`noise3`/`noise3v`, temporary `?nz`): `l` = mx's gradients with the hash read from a 256² table (period 256 cells, mx's grain; 8 loads per 3D call), `v` = the plan's baked 64³ value texture (16 cells, trilinear). Sea cold compile, serial: mx 8.0/4.2 s (s58 6.6/7.3), `l` 2.2/2.4 s, `v` 1.3/1.1 s. Whole-load sums inside run-to-run noise (untouched shaders ±30-60 %). D47 at `?tier=low`: no visible difference beyond the clock; motion clips for the owner. Log: `docs/handover/sessions/2026-12-09-s59-b3-noise-sea.md`.
 
 ## 5. Not checked
 

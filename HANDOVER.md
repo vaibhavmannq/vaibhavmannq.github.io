@@ -6,7 +6,8 @@ owner's bar): `docs/superpowers/specs/2026-12-09-technical-budget.md`** (work li
 whole system first, known patterns before inventing, root fixes, say what was not checked). Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-12-09, **s58: Stage B measured and reordered (D96); B1 and B2 done.** Log:
+Last updated: 2026-12-09, **s59: B3 begun: the sea's noise two textured ways behind `?nz`, waiting for the owner's eyes.** Log: `docs/handover/sessions/2026-12-09-s59-b3-noise-sea.md` (read its "Carried to s60" first). Branch `s59` (on local `s58`), **not pushed**. A CPU port of three's mx Perlin (within 2e-5 of the GPU); `noise.ts` gives `noise2`/`noise3`/`noise3v`: `?nz=l` a lookup table (mx's grain, no repeat), `?nz=v` the spec's baked picture (repeats every 16 cells). The sea's cold compile ~7 s → 2.2-2.4 s (`l`) or 1.1-1.3 s (`v`); whole-load sums within noise. D47 at `?tier=low`: no visible difference but the clock; 70 s clips at the two shore rests for the owner (`.superpowers/s59/d47-stack/clip-r0.mp4`, `clip-r4.mp4`), not yet watched. Next: prompt `.superpowers/coord/PROMPT-s60.md`.
+Before that: 2026-12-09, **s58: Stage B measured and reordered (D96); B1 and B2 done.** Log:
 `docs/handover/sessions/2026-12-09-s58-stage-b-measured.md` (read its "Carried to s59" first); spec
 `docs/superpowers/specs/2026-12-09-stage-b-shader-cost.md`. Branch `s58` (on `s57` = origin/world + D95's docs),
 **not pushed (owner: "Not yet")**, /coast/ not redeployed. Land and rock were already one material each; the load's
