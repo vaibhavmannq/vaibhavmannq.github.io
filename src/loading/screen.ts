@@ -100,6 +100,7 @@ export function installLoadingScreen(): LoadingScreen | null {
               () => {
                 el.hidden = true;
                 html.classList.add('is-ld-gone');
+                performance.mark('ld:gone');
                 resolve();
               },
               reduced ? 700 : LD_EXIT_MS,

@@ -81,7 +81,7 @@ export interface Pipeline {
    * a part that first showed mid-flight (the aurora, the cloud deck) was built again then: 0.7-0.8 s frames on the
    * laptop (s12 trace).
    */
-  compile(object: Object3D, opts?: { mirror?: boolean }): Promise<void>;
+  compile(object: Object3D, opts?: { mirror?: boolean; eye?: boolean }): Promise<void>;
   /** The sea's mirror: from now on `compile` also builds each part for it (R38, plan M6). */
   setMirror(mirror: Mirror | null): void;
   /** How much of the near field's defocus shows (0..1; boot sets it per frame from the stop: Sunset's, Task 16j). */
@@ -157,6 +157,14 @@ export async function createPipeline(
   let bloomOn = false;
   let view: { scene: Scene; camera: Camera } | null = null;
   let scenePass: ReturnType<typeof pass> | null = null;
+  /**
+   * s54: the call depth the scene pass draws at, as the renderer keys its render contexts (the mirror draws one deeper).
+   * Read from the first frames drawn; until then 2, what r186 uses with this output chain (the output pass draws at 1,
+   * the scene pass inside it at 2). Pre-builds aimed at depth 1 (R38's assumption) landed in a context never drawn: the
+   * sea, built without its mirror, built again at its first draw (~8 s on a cold cache, s54 load timeline).
+   */
+  let eyeDepth = 2;
+  let eyeDepthSeen = false;
   let mirror: Mirror | null = null;
   // the scene pass's share of the canvas (1 when not upscaling), and the bloom kept at its old cost
   const sceneScale = uniform(1);
@@ -377,6 +385,27 @@ export async function createPipeline(
         motion.projInv.value.copy(cam.projectionMatrixInverse);
         motion.camWorld.value.copy(cam.matrixWorld);
       }
+      const contexts = (renderer as unknown as { _renderContexts?: { get?: (...a: unknown[]) => unknown } })
+        ._renderContexts;
+      const get = contexts?.get;
+      const target = scenePass?.renderTarget;
+      if (!eyeDepthSeen && contexts && typeof get === 'function' && target) {
+        // watch which depth the scene pass's target is drawn at, once
+        contexts.get = (r: unknown, m: unknown, d: unknown) => {
+          if (r === target && typeof d === 'number' && !eyeDepthSeen) {
+            eyeDepth = d;
+            eyeDepthSeen = true;
+            performance.mark(`eye:depth:${d}`);
+          }
+          return get.call(contexts, r, m, d);
+        };
+        try {
+          pipeline.render();
+        } finally {
+          contexts.get = get;
+        }
+        return;
+      }
       pipeline.render();
     },
     setNearBlur(k) {
@@ -389,6 +418,9 @@ export async function createPipeline(
     },
     setMirror(m) {
       mirror = m;
+      // s54: what is already in the scene (the skies' cards, the lantern) was built before the mirror existed; build it
+      // for the mirror now, or its first draw in the mirror builds it then (2-3 s of builds right as the world was whole)
+      if (m && view) void (this as Pipeline).compile(view.scene, { eye: false });
     },
     setAa(mode) {
       if (mode === aaNow || !aaModes.includes(mode)) return;
@@ -407,7 +439,7 @@ export async function createPipeline(
       const target = scenePass?.renderTarget;
       if (!view || !target) return;
       // compileAsync picks its render context before its first await, at nesting depth 0, but the scene pass draws at
-      // depth 1 and the sea's mirror inside it at depth 2; so the target and the depth are set only around each call.
+      // `eyeDepth` and the sea's mirror inside it one deeper; so the target and the depth are set only around each call.
       // r186 internals: Renderer._renderContexts.get(target, mrt, callDepth).
       const contexts = (renderer as unknown as { _renderContexts?: { get?: (...a: unknown[]) => unknown } })
         ._renderContexts;
@@ -438,12 +470,12 @@ export async function createPipeline(
       });
       const builds: Promise<unknown>[] = [];
       try {
-        builds.push(at(1, target, eye));
+        if (opts?.eye !== false) builds.push(at(eyeDepth, target, eye));
         // R38 (plan M6): the mirror's first draw of a part (the aurora, the cloud deck, the cave) built its shaders
         // mid-flight: 0.45-1.1 s on this laptop with no shader cache, 0.15-0.2 s on the phone. Its camera is a clone
         // whose matrices are last frame's reflection. This needs keyBuildsByOwnContext (below): without it the eye's
         // parts drew with the mirror's camera (s12).
-        if (mirror && opts?.mirror !== false) builds.push(at(2, mirror.target(eye), mirror.camera(eye)));
+        if (mirror && opts?.mirror !== false) builds.push(at(eyeDepth + 1, mirror.target(eye), mirror.camera(eye)));
       } finally {
         for (const o of culled) o.frustumCulled = true;
       }
@@ -451,7 +483,10 @@ export async function createPipeline(
     },
     async warmUp() {
       if (!view) return;
-      await renderer.compileAsync(view.scene, view.camera);
+      // s54: built for the scene pass, where it is drawn: a bare compileAsync built the whole scene for the canvas's own
+      // context, keyed apart from the scene pass by r186, so it was built twice (4.2 s of a fresh load)
+      await (this as Pipeline).compile(view.scene, { mirror: false });
+      performance.mark('warm:scene');
       // every output this visit may switch to (the tiers' edge smoothing, bloom on and off) drawn once, hidden
       const [wantedBloom, wantedAa] = [bloomOn, aaNow];
       for (const mode of aaModes)

@@ -105,6 +105,7 @@ export function mountFlightUi(): FlightUi {
   if (coarse()) hint.textContent = 'Tap to go on · drag to look around';
   else hint.innerHTML = '<kbd>→</kbd> go on · <kbd>←</kbd> back · drag to look around';
   let isReady = false;
+  let uiMarked = false;
   let isLast = false;
   let last = '';
   let shownRest = -1;
@@ -175,6 +176,11 @@ export function mountFlightUi(): FlightUi {
       const captionOn = isReady && since >= CAPTION_DELAY;
       const endOn = lastRest && since >= END_DELAY;
       const key = `${isReady}|${phase}|${rest}|${lastRest}|${captionOn}|${endOn}|${gone}`;
+      // the load's last mark: Go on can be pressed (the bar shows once the loading screen has gone)
+      if (!uiMarked && !go.hidden && !bar.hidden && document.documentElement.classList.contains('is-ld-gone')) {
+        uiMarked = true;
+        performance.mark('ui:ready');
+      }
       if (key === last) return;
       last = key;
       isLast = lastRest;

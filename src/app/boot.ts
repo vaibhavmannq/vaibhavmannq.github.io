@@ -99,7 +99,7 @@ import { createMist } from '../world/mist';
 import { createNearRocks, NEAR_ROCKS_ON } from '../world/nearRocks';
 import { createNightLife, NIGHT_REEDS_ON, nightLure, nightWeight } from '../world/nightlife';
 import type { WorldFrame, WorldPart } from '../world/part';
-import { joinedShare, openingParts, PART_STOPS, partOrder } from '../world/partOrder';
+import { joinedShare, missingOnTheWay, openingParts, PART_STOPS, partOrder } from '../world/partOrder';
 import {
   buildPassage,
   junctionVisible,
@@ -179,6 +179,8 @@ export interface App {
   partsOff: Set<string>;
   /** When each part joined the scene (performance.now ms), for the benchmarks. */
   readonly joined: Map<string, number>;
+  /** The base's parts by name, once loadBase has built them (Go on waits for the next rest's). */
+  baseNames: Set<string>;
   addPart(part: WorldPart, name: string): void;
   /** Takes a part out of the scene and the loop (a released close-up set); the caller disposes it. */
   removePart(part: WorldPart, name: string): void;
@@ -243,6 +245,10 @@ const yieldTask = () =>
 const SLICE_MS = 8;
 /** s51: the longest a far part waits for the flight to rest before it compiles anyway (ms). */
 const HOLD_FAR_MS = 20000;
+/** ms between two far parts' compiles (B6, s54) */
+const FAR_BREATH_MS = 300;
+/** ms after the loading screen has gone before the far wave starts: the first caption fades in on smooth frames (B6) */
+const FAR_AFTER_GONE_MS = 1500;
 /** L13 (s45): the loading screen when `?ld=` asks for one (src/loading/screen.ts); null for the old path. */
 let loadingScreen: LoadingScreen | null = null;
 const showProgress = (share: number) => {
@@ -336,6 +342,10 @@ async function loadBase(
   /** the stop the visitor is at when stage B starts: its parts compile first (plan M2.5 Task 8) */
   opening: () => StopId,
   reducedMotion: boolean,
+  /** resolves once the loading screen has gone (B2): the far wave waits for it, so it never slows the first view */
+  farGate: Promise<void> = Promise.resolve(),
+  /** compiled first after the gate: the small parts stage A used to wait for (Dusk's and Night's lanterns, the shallows) */
+  beforeFar: () => Promise<unknown> = () => Promise.resolve(),
 ): Promise<void> {
   const dressingMeta = app.manifest.base.dressing;
   const auroraMeta = app.manifest.base.aurora;
@@ -410,6 +420,9 @@ async function loadBase(
   if (scansFor(gpuHints(app.pipeline)))
     await loadSurfaces(`${WORLD}surfaces/`).catch((e) => console.warn('surfaces', e));
   performance.mark('boot:surfaces');
+  const heightMap = heightTexture(heights, meta.heights);
+  const sea = createSea(heightMap, meta.heights, light, TIERS[app.tier], SEA_MODE);
+  app.pipeline?.setMirror(sea.mirror);
   const terrain = createTerrain(
     heights,
     new Uint16Array(ringBuf),
@@ -423,9 +436,6 @@ async function loadBase(
     groundTex,
     patchParts,
   );
-  const heightMap = heightTexture(heights, meta.heights);
-  const sea = createSea(heightMap, meta.heights, light, TIERS[app.tier], SEA_MODE);
-  app.pipeline?.setMirror(sea.mirror);
   // One material for every rock part (D13); the lagoon's fresh water wears no barnacle line (plan M5 Task 1).
   const rock = createRockMaterial(
     lagoon,
@@ -763,6 +773,7 @@ async function loadBase(
   // two waves: what the opening stop shows, then the rest (sharing the driver with far parts slowed the near ones)
   const stop = opening();
   const order = partOrder([...byName.keys()], stop);
+  for (const n of byName.keys()) app.baseNames.add(n);
   const here = order.filter((n) => PART_STOPS[n]?.has(stop));
   // each part's compile starts a frame after the last: started together, their shader building ran as one block
   // that froze the lantern room for 0.5 s (R216); the GPU still builds them side by side
@@ -776,6 +787,8 @@ async function loadBase(
         const by = performance.now() + HOLD_FAR_MS;
         while (app.flying && performance.now() < by) await new Promise((r) => setTimeout(r, 100));
         await join(n);
+        // B6 (s54): a breath between far compiles, so the rest's frames are not all spent on them
+        await new Promise((r) => setTimeout(r, FAR_BREATH_MS));
         continue;
       }
       started.push(join(n));
@@ -792,6 +805,10 @@ async function loadBase(
   // opening at a place with a close-up set, that set compiles before the rest of the world (R211: it competed with the
   // second wave and missed the first view's 3 s cap at Before dawn)
   await setShown(app, stop, REVEAL_WAIT_MS);
+  // B2 (s54): the far wave starts once the loading screen has gone; started as the opening wave ended, its compiles kept
+  // the world from running calm and froze the screen's exit (a 2-3 s frame as the aurora compiled)
+  await farGate;
+  await beforeFar();
   // S1 (s45): the rest one at a time. Started together they kept all four of the laptop's cores busy compiling (the GPU
   // process alone ~45 CPU-s), and the world ran at 10-25 fps while the visitor looked at Golden; one at a time leaves
   // the cores for drawing.
@@ -992,6 +1009,7 @@ export async function boot(): Promise<App> {
     partsOff: new Set(),
     flying: false,
     joined: new Map(),
+    baseNames: new Set(),
     addPart(part, name) {
       shadowRoles(part, name);
       parts.push(part);
@@ -1141,9 +1159,12 @@ export async function boot(): Promise<App> {
   }
   // Joined once the pipeline has its scene: before that its compile is a no-op, and a part hidden at the start (Dusk's
   // lanterns, the shallows lantern) then built its shaders on its first trip, mid-flight (s16: 150 ms into Dusk).
-  const joinNear = () =>
+  // B1 (s54): stage A waits only for what Golden shows (its lantern); Dusk's lanterns (move 2), Night's project lanterns
+  // and First light's shallows compile after the loading screen, before the far wave (with the spots' glints, which
+  // belonged to the walks: Phase C decides whether they go).
+  const joinNear = () => compileThenAdd(app, lantern, 'lantern');
+  const joinLate = () =>
     Promise.all([
-      compileThenAdd(app, lantern, 'lantern'),
       compileThenAdd(app, glints, 'spots'),
       compileThenAdd(app, duskLanterns, 'lanterns'),
       compileThenAdd(app, projectLanterns, 'projectLanterns'),
@@ -1404,8 +1425,36 @@ export async function boot(): Promise<App> {
   // s49 (owner: "if you tap while it's loading it will automatically take you to the next scene"): nothing moves the
   // flight while the loading screen is up (a tap on it, or a key)
   const loadingUp = () => html.classList.contains('is-ld-live') && !html.classList.contains('is-ld-gone');
-  const goOn = () => {
-    if (loadingUp()) return;
+  // B2 (s54): Go on waits (GO_WAIT_MS at most, the button busy) for the parts the next move and rest show that the far
+  // wave has not compiled yet; a fade already waits for its place the same way
+  let goWaiting = false;
+  const GO_WAIT_MS = 6000;
+  const goOn = (): void => {
+    if (loadingUp() || goWaiting) return;
+    if (flight && !stillsWalk && flight.phase === 'resting' && flight.rest < flight.rests - 1) {
+      const next = REST_STOPS[flight.rest + 1] ?? [];
+      if (missingOnTheWay(app.baseNames, app.joined, next).length > 0) {
+        goWaiting = true;
+        const go = document.querySelector<HTMLElement>('.flight-go');
+        go?.setAttribute('aria-busy', 'true');
+        const by = performance.now() + GO_WAIT_MS;
+        const poll = () => {
+          if (missingOnTheWay(app.baseNames, app.joined, next).length > 0 && performance.now() < by) {
+            window.setTimeout(poll, 100);
+            return;
+          }
+          performance.mark('go:waited');
+          go?.removeAttribute('aria-busy');
+          goWaiting = false;
+          goNow();
+        };
+        poll();
+        return;
+      }
+    }
+    goNow();
+  };
+  const goNow = () => {
     // the last rest's button flies again (owner, s47: "Go on, then Fly again, doesn't make sense")
     if (flight?.phase === 'resting' && flight.rest === flight.rests - 1) {
       flight.restart();
@@ -1972,7 +2021,14 @@ export async function boot(): Promise<App> {
     const opening = (): StopId =>
       STOP_IDS[last ? (last.kind === 'stop' || last.t < 0.5 ? last.a : last.b) : 0] ?? 'golden';
     performance.mark('boot:stageB');
-    app.stageB = loadBase(app, sky, light, params.auroraActive, opening, caps.reducedMotion)
+    // B2: the far wave waits for the loading screen to go (and a breath after); with no screen it starts at once
+    let openGate = () => {};
+    const farGate = loadingScreen
+      ? new Promise<void>((r) => {
+          openGate = () => window.setTimeout(r, FAR_AFTER_GONE_MS);
+        })
+      : Promise.resolve();
+    app.stageB = loadBase(app, sky, light, params.auroraActive, opening, caps.reducedMotion, farGate, joinLate)
       .then(() => {
         performance.mark('gov:reset:base');
         governor.reset(app.tier, performance.now());
@@ -1982,6 +2038,7 @@ export async function boot(): Promise<App> {
     let lastWatch = performance.now();
     let lastStall = lastWatch;
     let wholeAt = -1;
+    let calmMarked = false;
     const watchReveal = () => {
       const share = joinedShare(new Set(app.joined.keys()), wanted);
       showProgress(0.3 + 0.7 * share);
@@ -2000,11 +2057,17 @@ export async function boot(): Promise<App> {
         // calm: no stall lately and no pipeline still building off the frame (nothing pops in after the exit)
         if ((pipeline?.pendingBuilds() ?? 0) > 0) lastStall = now;
         const calm = wholeAt >= 0 && settled(now, lastStall, wholeAt);
+        if (calm && !calmMarked) {
+          calmMarked = true;
+          performance.mark('ld:calm');
+        }
         if (mayLeave(now, share) && (calm || share < 1)) {
+          performance.mark('ld:leave');
           // the work that waits for the first view (the other hours' light maps) starts once the screen has gone, so
           // its uploads do not stall the hand-off (s45: a 2.6 s freeze as the exit began)
           void loadingScreen.leave().then(() => {
             html.classList.add('is-scene-ready');
+            openGate();
             // the load's stalls say nothing about the device: start judging it now, from the tier the visit began at
             if (params.tier === undefined) {
               if (app.tier < startTier) applyTier(startTier);
@@ -2021,6 +2084,7 @@ export async function boot(): Promise<App> {
     watchReveal();
   } else {
     void joinNear();
+    void joinLate();
   }
   void last;
   installBench(app);

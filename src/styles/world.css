@@ -1176,6 +1176,18 @@ html:is([data-ui="capsule"], [data-ui="float"]) .flight-bar {
   animation: bar-in 0.6s cubic-bezier(0.2, 0.9, 0.25, 1.15) backwards;
 }
 
+/* B2 (s54): Go on pressed while the next place still compiles: the arrow breathes until it can go (6 s at most) */
+.flight-bar .flight-go[aria-busy="true"] svg {
+  animation: go-busy 0.9s ease-in-out infinite alternate;
+}
+@keyframes go-busy {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.35;
+  }
+}
 @keyframes bar-in {
   from {
     opacity: 0;
