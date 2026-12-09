@@ -17,7 +17,7 @@ he must answer; every question has a default ("my call") so work is never blocke
 ## How to work (rules that hold; do not re-derive)
 
 - **First, the engineering bar (s56):** `docs/superpowers/specs/2026-12-09-technical-budget.md` §1 for every task
-  (budget and number, whole system first, known pattern with its source before building, root fix over patch, no
+  (budget and number, whole system first, known pattern searched on the web and cited before building, root fix over patch, no
   library internals without a written reason, say what was not checked); update its table when you measure.
 
 - Work in a worktree on a branch `sNN` under `.claude/worktrees/`, never in the main checkout. A new worktree needs

@@ -15,9 +15,12 @@ Before any task that changes code (not only big ones):
 2. **Look at the system, not only the symptom.** Check the whole machine (CPU, memory, disk, other processes:
    `typeperf`, `.superpowers/s56/pcfreeze.py`) and the whole pipeline before reading one part's code. s55 spent a
    session on a freeze that a 2-minute counter log showed was a starved 4-thread CPU.
-3. **Find the known pattern.** Ask how shipped three.js/WebGPU work and games solve it (three.js examples and forum,
-   the WebGPU and Chrome GPU docs, GDC/SIGGRAPH talks, well-known web 3D sites). Write the pattern and its source in
-   the session log *before* building. Invent only when nothing known fits, and say so.
+3. **Find the known pattern, on the internet.** The owner (s56): use the web whenever it may help, as often as
+   possible (web search and page fetches are allowed without asking; if a tool is missing, ask the owner to search).
+   Search how shipped three.js/WebGPU work and games solve it: three.js docs, examples, GitHub issues and forum
+   (discourse.threejs.org), the WebGPU spec and Chrome/Dawn docs and bugs, GDC/SIGGRAPH talks, well-known web 3D
+   sites. Do it at the start of every problem, not after own tries fail. Write the pattern and its links in the
+   session log *before* building. Invent only when nothing known fits, and say so.
 4. **Prefer the fix that removes the cause for several symptoms.** Fewer shader variants fixes load, compile freezes
    and the GPU process's CPU together; a patch into a library's internals fixes one symptom and breaks at the next
    upgrade. If the root fix is bigger than the session, put it to the owner with both options and their costs.

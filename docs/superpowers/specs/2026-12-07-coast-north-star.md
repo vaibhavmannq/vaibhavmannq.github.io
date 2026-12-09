@@ -252,8 +252,8 @@ When these eight are true the work is done, whatever else could still be better.
 ## 8. For the implementer, every session
 
 0. **The engineering bar (s56, owner):** read `docs/superpowers/specs/2026-12-09-technical-budget.md` and follow its §1
-   for every task: name the budget it touches and its number, look at the whole system before the symptom, find the
-   known pattern (and its source) before inventing, prefer the root fix, no library internals unless the clean way was
+   for every task: name the budget it touches and its number, look at the whole system before the symptom, search the web for the
+   known pattern (and cite it) before inventing, prefer the root fix, no library internals unless the clean way was
    ruled out in writing, say what was not checked. Update its numbers when you measure.
 1. Ritual, then this file, then the audit, then the repair plan's "How to work".
 2. Find the stage in §5. Read the matching §4 parts and the repair-plan phases they cite.
