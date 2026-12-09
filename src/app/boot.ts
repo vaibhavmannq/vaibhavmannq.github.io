@@ -862,8 +862,9 @@ export async function boot(): Promise<App> {
   const params = readParams(location.search);
   // Phase 2 Task 14: how far the grade lifts the darkest pixels; `today` (owner D59, D63)
   const blacks = blacksMode(null);
-  // the rest boost (Task 14b): on since the owner chose it on his phone (s31, D57); `?rest=off` turns it off
-  const restBoost = new RestBoost(new URLSearchParams(location.search).get('rest') !== 'off');
+  // the rest boost (Task 14b): on since the owner chose it on his phone (s31, D57); `?boost=off` turns it off (`?rest=`
+  // is the rest a flight opens at)
+  const restBoost = new RestBoost(new URLSearchParams(location.search).get('boost') !== 'off');
   const track = buildTrack(STOPS);
   const trackEl = document.getElementById('track');
   if (trackEl) trackEl.style.height = `${(track.total + 1) * 100}lvh`;

@@ -2,17 +2,6 @@ import { expect, test } from '@playwright/test';
 import { collectConsoleErrors } from './helpers';
 
 // One flight (D78, spec §5): the first screen shows only Coast and Fly; the owner's name moves to the end card (F5).
-test.skip('name is on screen at once', async ({ page }) => {
-  const errors = collectConsoleErrors(page);
-  const start = Date.now();
-  await page.goto('/?name=on'); // owner s33: the name is hidden by default until M9
-  const name = page.locator('#name');
-  await expect(name).toHaveText('Vaibhav Mann', { timeout: 1000 });
-  await expect(name).toBeVisible({ timeout: 1000 });
-  expect(Date.now() - start).toBeLessThan(5000);
-  expect(errors).toEqual([]);
-});
-
 test('the blurred poster leaves once the world has faded in', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'one engine is enough; Chromium matches the phone');
   await page.goto('/?stills=off');
