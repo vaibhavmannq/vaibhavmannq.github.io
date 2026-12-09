@@ -46,7 +46,7 @@ import { mountSoundToggle } from '../sound/toggle';
 import { createArch, createRockMaterial, decodeArch, type RimKey } from '../world/arch';
 import { type AuroraData, createAurora } from '../world/aurora';
 import { loadBakedMaps, nearTapsFor } from '../world/baked';
-import { BOWL, bowlPrisms, createBowl, fallsLayout, ledgePlants, rimTrees } from '../world/bowl';
+import { BOWL, createBowl, fallsLayout, rimTrees } from '../world/bowl';
 import { capInstances } from '../world/caps';
 import { createCliffs, decodeCliffs } from '../world/cliffs';
 import { type CardMeta, cardAtlasTexture, cloudMapTexture, createCloudCards, fillCloudMap } from '../world/cloudCards';
@@ -81,7 +81,6 @@ import { createLantern, LANTERN_AT } from '../world/lantern';
 import { createDuskLanterns, SHALLOWS_AT } from '../world/lanterns';
 import { createLife, lifeWeight } from '../world/life';
 import {
-  blacksMode,
   createLightUniforms,
   LIVE_CASTERS,
   LIVE_RECEIVERS,
@@ -102,7 +101,6 @@ import { createRidge, ridgeHeight, scatterRidge } from '../world/ridge';
 import { PLANT_STRIDE, scatterCoveSteps } from '../world/scatter';
 import { createSea, heightTexture, SEA_MODE } from '../world/sea';
 import { createSky, type Sky } from '../world/sky';
-import type { SkyMode } from '../world/skyClouds';
 import { createSpotGlints } from '../world/spotGlints';
 import { createStacks, decodeStacks, stacksMetaFor } from '../world/stacks';
 import { STIR_N, STIR_SPACING, stir, waterHit } from '../world/stir';
@@ -110,7 +108,7 @@ import { loadSurfaces, scansFor } from '../world/surface';
 import { baseGeometrySteps, createTerrain } from '../world/terrain';
 import { scatterTussocks } from '../world/tussocks';
 import { highSheetScale, loadVolHigh } from '../world/volClouds';
-import { shellGeometrySteps, shellLedgePlants, shellTop, wallKind } from '../world/wallShell';
+import { shellGeometrySteps, shellLedgePlants, shellTop } from '../world/wallShell';
 import { createWaterfall } from '../world/waterfall';
 import { updateField, WIND_ON, wakeWater } from '../world/windField';
 import { installBench } from './bench';
@@ -428,14 +426,13 @@ async function loadBase(
   parts.push(['nightlife', createNightLife(reducedMotion)]);
   // Night's bowl of basalt columns (plan M5 Task 1): made here, no download. s37: its layered stone walls in slices
   const nightFalls = SHOTS.night.falls;
-  const shell =
-    nightFalls && wallKind() === 'shell'
-      ? await runSliced(
-          shellGeometrySteps({ x: nightFalls.x, y: nightFalls.yLip }, { x: SHOTS.night.cam[0], y: SHOTS.night.cam[1] }),
-          SLICE_MS,
-          yieldTask,
-        )
-      : null;
+  const shell = nightFalls
+    ? await runSliced(
+        shellGeometrySteps({ x: nightFalls.x, y: nightFalls.yLip }, { x: SHOTS.night.cam[0], y: SHOTS.night.cam[1] }),
+        SLICE_MS,
+        yieldTask,
+      )
+    : null;
   if (SHOTS.night.falls)
     parts.push([
       'bowl',
@@ -609,8 +606,8 @@ async function loadBase(
         // trees along Night's rim (plan M8 Task 7), each standing on the rim's top
         // and shrubs on the colonnade's ledge (M8.5 #9), in the same draw; out of the lagoon's mirror (R203, s27: its
         // soft reflection looks the same without them, which cost 0.8 ms at low)
-        const ledge = wallKind() === 'shell' ? shellLedgePlants() : ledgePlants(bowlPrisms());
-        const rim = new Float32Array([...rimTrees(wallKind() === 'shell' ? shellTop : undefined), ...ledge]);
+        const ledge = shellLedgePlants();
+        const rim = new Float32Array([...rimTrees(shellTop), ...ledge]);
         const rimZ = new Map<string, number>();
         for (let i = 0; i < rim.length; i += 10) rimZ.set(`${rim[i + 1]},${rim[i + 2]}`, rim[i + 3] as number);
         const onRim = (x: number, y: number) => rimZ.get(`${x},${y}`) ?? 0;
@@ -712,8 +709,6 @@ export async function boot(): Promise<App> {
   if (!location.hash) history.replaceState(null, '', `${location.pathname}${location.search}#golden`);
   const caps = detectCapabilities();
   const params = readParams(location.search);
-  // Phase 2 Task 14: how far the grade lifts the darkest pixels; `today` (owner D59, D63)
-  const blacks = blacksMode(null);
   // the rest boost (Task 14b): on since the owner chose it on his phone (s31, D57); `?boost=off` turns it off (`?rest=`
   // is the rest a flight opens at)
   const restBoost = new RestBoost(new URLSearchParams(location.search).get('boost') !== 'off');
@@ -917,7 +912,6 @@ export async function boot(): Promise<App> {
   });
   // With no GPU nothing shows the skies, so jumps never wait for them (review I5).
   if (pipeline) jumps.ready = (i) => skies.ready(i);
-  const mode: SkyMode = 'cards';
   // the high cloud sheet over the cards: its weather texture (1 MB) arrives before the sky is built
   const highNoise = highSheetScale() > 0 ? await loadVolHigh(`${WORLD}clouds/`).catch(() => null) : null;
   const sky = createSky(light, skies, blank, highNoise);
@@ -948,20 +942,18 @@ export async function boot(): Promise<App> {
   app.addPart(sky, 'sky');
   // Task 12 (s32, D58): the clouds, real cumulus cut from photos, standing in the world, lit by our sun; both textures
   // are built empty and filled when their files arrive (no shader rebuild), the cards fading in over a second
-  if (mode === 'cards') {
-    const atlas = cardAtlasTexture();
-    const cloudMap = cloudMapTexture();
-    const cards = createCloudCards(light, atlas, (d, dark) => sky.colorAt(d, dark), cloudMap);
-    app.addPart(cards, 'clouds');
-    Promise.all([
-      fillCloudMap(atlas, `${WORLD}sky/cards.png`),
-      fillCloudMap(cloudMap, `${WORLD}sky/clouds.png`),
-      fetch(`${WORLD}sky/cards.json`).then((r) => r.json() as Promise<CardMeta>),
-    ]).then(
-      ([, , meta]) => cards.ready(meta),
-      (e: unknown) => console.warn('cloud cards failed to load', e),
-    );
-  }
+  const atlas = cardAtlasTexture();
+  const cloudMap = cloudMapTexture();
+  const cards = createCloudCards(light, atlas, (d, dark) => sky.colorAt(d, dark), cloudMap);
+  app.addPart(cards, 'clouds');
+  Promise.all([
+    fillCloudMap(atlas, `${WORLD}sky/cards.png`),
+    fillCloudMap(cloudMap, `${WORLD}sky/clouds.png`),
+    fetch(`${WORLD}sky/cards.json`).then((r) => r.json() as Promise<CardMeta>),
+  ]).then(
+    ([, , meta]) => cards.ready(meta),
+    (e: unknown) => console.warn('cloud cards failed to load', e),
+  );
   app.addPart(mist.part, 'mist');
   // Golden's paper lantern, the first near layer (plan M2.5 Task 7), and the glints of its spots: no download, so
   // they join with the first view.
@@ -1648,7 +1640,7 @@ export async function boot(): Promise<App> {
     );
     const ambA = ambients[state.a] ?? ambients[0];
     const ambB = ambients[state.b] ?? ambients[0];
-    if (ambA && ambB) light.apply(lightValues(hour, ambA, ambB, state.skyWeight, blacks), camera.position);
+    if (ambA && ambB) light.apply(lightValues(hour, ambA, ambB, state.skyWeight), camera.position);
     light.baked.uniforms.nearTaps.value = nearTapsFor(app.tier);
     // the wind's wake on night water (`?wind`): no foam where the plankton lights; the pointer that steers stirs it
     // (owner, s55: the plankton answers the pointer, not the wind's wake)

@@ -71,12 +71,13 @@ export function shadowFloor(hour: HourPreset): RGB {
  * How far the grade lifts the darkest pixels (Phase 2 Task 14; owner, end of s30: the renders' "true blacks"): `today`
  * the hour's floor as since M2.5, `half` half of it, `zero` none (the renders go to black), `deep` none and the sky's fill
  * and the bounce light halved (s31: with the floor gone, Golden, Blue hour, Before dawn and Sunrise still had almost no
- * near-black pixels; the fill lights every shaded side). `?blacks=` for the owner's A/B.
+ * near-black pixels; the fill lights every shaded side). The site runs `today` (owner D59, D63); the others stay for
+ * the light tests and a future A/B (`lightValues`' last argument).
  */
 /**
  * `mid` (owner, s33: "going all black … made every colour we worked so hard on vanish - can we find a middle ground"):
  * the colour of shaded sides comes from the sky's fill, which `deep` halves; `mid` keeps most of it and a third of the
- * floor, so the deepest pixels still go dark. (The owner then chose `today`; `mid` stays as `?blacks=mid`.)
+ * floor, so the deepest pixels still go dark. (The owner then chose `today`.)
  */
 const MID = [0.35, 0.85] as const;
 export type Blacks = 'today' | 'half' | 'mid' | 'zero' | 'deep';
@@ -89,12 +90,6 @@ export const FILL_SHARE_BY_BLACKS: Readonly<Record<Blacks, number>> = {
   zero: 1,
   deep: 0.5,
 };
-/**
- * The site's mode from `?blacks=`: `today` unless another is named (owner, end of s33, after testing deep, mid and
- * today: "&blacks=today is better"; s31's default was `deep`, s33's first answer `mid`).
- */
-export const blacksMode = (v: string | null): Blacks =>
-  v === 'mid' || v === 'half' || v === 'zero' || v === 'deep' ? v : 'today';
 /** The floor the grade lifts to under that mode, linear light (a uniform's value: switching builds no shader). */
 export function floorFor(hour: HourPreset, mode: Blacks): RGB {
   const k = BLACKS_SHARE[mode];

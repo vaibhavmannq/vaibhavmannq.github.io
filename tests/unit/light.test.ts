@@ -5,7 +5,6 @@ import { blendHours, HOURS } from '../../src/journey/hours';
 import type { HourPreset } from '../../src/journey/types';
 import {
   auroraDim,
-  blacksMode,
   createLightUniforms,
   FOG_SCALE,
   floorFor,
@@ -208,12 +207,6 @@ describe('true blacks: ?blacks= (Phase 2 Task 14, owner s30)', () => {
   });
   it('today is the floor as it was and the default again (owner, end of s33: "&blacks=today is better")', () => {
     expect(floorFor(HOURS.night, 'today')).toEqual(shadowFloor(HOURS.night));
-    expect(blacksMode('nonsense')).toBe('today');
-    expect(blacksMode(null)).toBe('today');
-    expect(blacksMode('mid')).toBe('mid');
-    expect(blacksMode('today')).toBe('today');
-    expect(blacksMode('zero')).toBe('zero');
-    expect(blacksMode('deep')).toBe('deep');
   });
   it('deep: no floor, half the sky fill and bounce; the others keep the fill', () => {
     const today = lightValues(HOURS.dusk, ambA, ambB, 0);

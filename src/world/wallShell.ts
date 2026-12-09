@@ -9,13 +9,8 @@ import { BOWL, FALLS_AZ, wallHeight, wallRadius } from './bowl';
  * that alternate in tone and relief, some blocks broken lower with the wall set back behind them (stepped tiers), and a
  * lumpy rim that rolls over under moss. Here that is a grid over (azimuth, a cross-section: the face up, the rim's roll,
  * the top back to the crater's crest, the back down), pure data, drawn in the shared rock material (D13).
- * `?wall=columns` keeps the prisms. Coast axes: x east, y north, z up, metres; azimuths from north, clockwise.
+ * Coast axes: x east, y north, z up, metres; azimuths from north, clockwise.
  */
-export type WallKind = 'shell' | 'columns';
-export const WALL_DEFAULT: WallKind = 'shell'; // s37: after the full-size review (shots .superpowers/w100/s37/r1, sh12-16)
-export function wallKind(): WallKind {
-  return WALL_DEFAULT;
-}
 
 /** One turn of the wall measured on its mean line, metres. */
 const L = 2 * Math.PI * BOWL.radius;
