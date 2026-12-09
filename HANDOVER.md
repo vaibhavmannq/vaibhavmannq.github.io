@@ -4,7 +4,16 @@ Read this file first, then `docs/handover/DECISIONS.md`, then the newest file in
 That is the whole ritual: three files, ten minutes, and you know exactly what to do. Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-12-09, **s54: the wind round (D90) built, not yet flown; Phase B begun (D91).** Log:
+Last updated: 2026-12-09, **s55: the owner flew the wind on the laptop and the phone: kept (D92).** Log:
+`docs/handover/sessions/2026-12-09-s55-wind-flown-and-load.md` (read its "Carried to s56" first). Branch `s55`
+(on `world` = s54), **not merged, not pushed**. The plankton answers the pointer again (the wake sparks out); move 2
+~26 s at the cruise the owner picked ("c feels right"); phone: "everything felt good"; `?wk`/`?wf`/`?wl` out. Load,
+measured old vs new alternating: Go on 27.6 → 23.4 s (median); the sea's shader starts beside stage A; Go on answers
+0.9 s into the loader's exit (owner: "better"); the baked maps decode in a worker; B8 done. **Not fixed:** a hurried
+visitor's move-1 freezes (0.4-2.4 s, also in s53; causes found, two fixes measured and dropped).
+Look proof and D47 passed (s55 adds no shader change; the 21 shots differ only by animation).
+Next: prompt `.superpowers/coord/PROMPT-s56.md`.
+Before that: 2026-12-09, **s54: the wind round (D90) built, not yet flown; Phase B begun (D91).** Log:
 `docs/handover/sessions/2026-12-09-s54-wind-round-and-load.md` (read its "Carried to s55" first). Branch `s54` (3
 commits on `world` = s53), **not merged, not pushed**. Wind (`?wind&wm=1,2`): gentler (settle 1.8 s, sideways ≤ 7 m/s),
 no snap back (held, eased home over ~15 s), move 2 ~41 s (was ~107), wake light, Blue hour's plankton lights the wake,

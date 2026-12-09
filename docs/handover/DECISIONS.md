@@ -702,3 +702,15 @@ keeps its offset; only a pointer leaving or a finger lifting eases home (~15 s).
 (6) Phase B: far parts compile after the loader; Go on waits up to 6 s for its next place, the arrow breathing.
 (7) B5 as planned dropped (< 1 s); B3 for the sea reverted (unproven). Log:
 `docs/handover/sessions/2026-12-09-s54-wind-round-and-load.md`.
+
+**D92 · 2026-12-09 · (owner, s55) The wind's changes flown on the laptop and the phone: kept, with two of the owner's own.**
+Laptop (`?wind&wm=1,2`): "steering feels better, yes the slow drift somewhat works" (later: "nah it's alright");
+"distance from sunset to blue hour is too long"; "regarding the plankton i prefer the idea of it's interaction with
+mouse, not it's just an aftereffect which isn't what i want"; the sea wake: "if the view then yes it's beautiful".
+So: the plankton answers the pointer that steers (the wake sparks removed); move 2 at the faster cruise the owner picked from
+three timed options ("c feels right": up to ~205 m/s over open water, ~26 s, was ~43 s); the wake kept as s54 made it.
+Phone over USB: "everything felt good" (one finger steers, two gust, tilt, touch stirs the plankton). The `?wk`, `?wf`,
+`?wl`, `?m2` hooks are out; the flown values are the source defaults. Load: Go on shows 0.9 s into the loader's exit
+(a `?gx` prototype; the owner: "better"). The owner chose "fix the freeze now" for the hurried visitor's move-1 freezes; not fixed
+this session (causes found, two fixes measured and dropped; carried). Log:
+`docs/handover/sessions/2026-12-09-s55-wind-flown-and-load.md`.
