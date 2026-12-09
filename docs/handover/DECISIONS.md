@@ -714,3 +714,16 @@ Phone over USB: "everything felt good" (one finger steers, two gust, tilt, touch
 (a `?gx` prototype; the owner: "better"). The owner chose "fix the freeze now" for the hurried visitor's move-1 freezes; not fixed
 this session (four fixes measured and dropped; carried). Log:
 `docs/handover/sessions/2026-12-09-s55-wind-flown-and-load.md`.
+
+**D93 · 2026-12-09 · (owner, s56) Work like a senior engineer; the freeze is the machine's saturation; Phase C begun.**
+The owner asked whether the work is planned like a senior engineer's on a strong base: partly (no budgets, speed after
+looks, patterns invented, base not paid down). His word: "update your working in docs so you always act in this pattern
+and don't just say you are right and all, assess and do it", and "you can access the internet when you feel like it or
+ask me to search and do as often as possible" → `docs/superpowers/specs/2026-12-09-technical-budget.md` (§1 the rule
+for every task, §2 budgets with today's numbers, §3 root questions), read every session after the ritual. The move-1
+freeze: traces and system counters show threads starved on a saturated 4-thread CPU (Defender on the fresh profile, the
+status line's PowerShell, Chrome's own compiles), at different points per run; the shadow pre-build (26aac46) was kept
+by the owner on a 3-run A/B that 5 more runs showed was noise (and its "0 shadow programs in moves" was my misread).
+Open for the owner: revert 26aac46 (recommended), and the root lever (fewer shader variants / no live cascades on
+low). Phase C: C1, C4 (part), C7 done; Biome 0 errors. The owner switched accounts mid-session and said to continue.
+Log: `docs/handover/sessions/2026-12-09-s56-freeze-bar-and-phase-c.md`.

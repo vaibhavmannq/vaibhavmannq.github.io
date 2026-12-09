@@ -41,11 +41,11 @@ Before any task that changes code (not only big ones):
 | Distinct GPU programs at a rest | ≤ 60 (to decide with the owner) | ~110-115 (s55 look proof) + ~13 shadow-pass programs | three.js material reuse: same material, per-instance data; `castShadowPositionNode` shared |
 | Materials in source | as few families as the look allows | 33 `new …NodeMaterial(` in 24 files (s56 count) | one material per family, parts differ by attributes and uniforms |
 | GPU process CPU during load | no number yet | 49 s of CPU ~20 s into a fresh load (s56) | follows from the program count |
-| Frames > 300 ms in moves (hurried visit) | 0 in 3 of 3 | 0.5-2.4 s in most visits (s55, s56); CPU at 100 %, 17 threads waiting (s56 counters) | no compiles or uploads during a move; work at rests only; measure with the machine's other load noted |
+| Frames > 300 ms in moves (hurried visit) | 0 in 3 of 3 | 0-5.5 s per visit, worst frame 4.0 s (s56, 5 runs at c4aea62's parent); CPU at 100 %, 17 threads waiting (s56 counters) | no compiles or uploads during a move; work at rests only; measure with the machine's other load noted |
 | Frame rate in moves (laptop, low) | ≥ 40 fps | move 1 ~42, move 2 ~50 (s51); 30 fps over open water at speed (s54) | as above, plus the low tier's picture (Phase D) |
 | Phone | holds its tier | "everything felt good" (s55, owner) | measured over USB, never guessed |
 | JS main chunk | ≤ 1 MB | 1.31 MB (s56 build) | dead code out (Phase C), `bench.ts` out of production (C6) |
-| Download | ≤ 40 MB first visit | ~62 MB `dist` (s55); 60 MB `public/world` | compressed textures (KTX2/Basis), fetch per scene |
+| Download | ≤ 40 MB first visit | ~62 MB `dist` (s55); 58 MB `public/world` (s56, C4 part) | compressed textures (KTX2/Basis), fetch per scene |
 | `boot.ts` | ≤ 600 lines, one job per module | 2,126 lines (s56) | Phase C8's split: input, reveal, world build |
 | Test noise | noted in every speed verdict | Defender scans the fresh profile's cache (up to 4 threads); Claude Code's status line starts PowerShell every ~30 s (s56) | counters logged beside every A/B (`s56/untraced.sh`); status line off during speed runs, on the owner's word |
 
