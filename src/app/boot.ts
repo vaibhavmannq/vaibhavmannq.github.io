@@ -178,11 +178,10 @@ export async function boot(): Promise<App> {
     try {
       pipeline = await createPipeline(host, params.webgl, params.gpu, { up: params.up, sharp: params.sharp }, aaModes);
       performance.mark('boot:pipeline');
-      // s58 prototype (`?fp`): one text per shader graph (render/prime.ts)
-      if (new URLSearchParams(location.search).has('fp')) {
-        await primeLibraryFunctions(pipeline.renderer, camera);
-        performance.mark('boot:prime');
-      }
+      // Stage B1 (s58): the noise functions built once first, so each shader graph gets one WGSL text and one compile
+      // (render/prime.ts)
+      await primeLibraryFunctions(pipeline.renderer, camera);
+      performance.mark('boot:prime');
     } catch (error) {
       console.warn('No GPU path; showing the stills.', error);
     }
