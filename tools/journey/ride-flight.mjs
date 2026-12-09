@@ -56,7 +56,9 @@ for (let rest = 0; ; rest++) {
   // s49: the rest's own fps over the wait before Go on (its first 0.5 s and the shot left out)
   const restFps = await page.evaluate(
     ([to, look]) => {
-      const dts = window.__frames.filter((x) => x[0] > to - look + 500 && x[0] <= to && x[2] === 'resting').map((x) => x[1]);
+      const dts = window.__frames
+        .filter((x) => x[0] > to - look + 500 && x[0] <= to && x[2] === 'resting')
+        .map((x) => x[1]);
       const sum = dts.reduce((a, b) => a + b, 0);
       return dts.length / Math.max(1e-3, sum / 1000);
     },
@@ -74,9 +76,7 @@ for (let rest = 0; ; rest++) {
     const f = await state();
     const t = ((Date.now() - wall) / 1000).toFixed(1);
     await shot(`m${rest + 1}-${String(++i).padStart(3, '0')}-${t}s`);
-    logs.push(
-      `  ${t}s ${f?.phase} s ${f?.s.toFixed(0)} v ${f?.v.toFixed(1)} pos ${f?.at}`,
-    );
+    logs.push(`  ${t}s ${f?.phase} s ${f?.s.toFixed(0)} v ${f?.v.toFixed(1)} pos ${f?.at}`);
     if (!f || f.phase === 'resting' || f.phase === 'done') break;
     if (Date.now() - wall > 300000) {
       logs.push('  timeout');

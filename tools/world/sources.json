@@ -14,21 +14,8 @@
     "syferfontein_0d_clear_puresky",
     "the_sky_is_on_fire"
   ],
-  "models": [
-    "coastal_cliff_04",
-    "island_tree_01",
-    "island_tree_02",
-    "island_tree_03",
-    "searsia_burchellii"
-  ],
-  "textures": [
-    "aerial_grass_rock",
-    "brown_mud_02",
-    "coast_sand_03",
-    "damp_beach_sand",
-    "dark_rock",
-    "seaside_rock"
-  ],
+  "models": ["coastal_cliff_04", "island_tree_01", "island_tree_02", "island_tree_03", "searsia_burchellii"],
+  "textures": ["aerial_grass_rock", "brown_mud_02", "coast_sand_03", "damp_beach_sand", "dark_rock", "seaside_rock"],
   "sound": [
     {
       "file": "public/world/sound/cove-lap.m4a",

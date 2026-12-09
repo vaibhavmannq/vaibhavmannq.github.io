@@ -12,7 +12,9 @@ function proto(n: number): GroveProto {
       [0.5, 0, z + 0.5],
       [-0.5, 0, z + 0.5],
     ];
-    corners.forEach((p, k) => cardPos.set(p, (c * 4 + k) * 3));
+    corners.forEach((p, k) => {
+      cardPos.set(p, (c * 4 + k) * 3);
+    });
   }
   return {
     woodPos: new Float32Array([0, 0, 0, 0, 0, 3, 0.1, 0, 0]),

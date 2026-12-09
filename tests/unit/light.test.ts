@@ -227,7 +227,9 @@ describe('true blacks: ?blacks= (Phase 2 Task 14, owner s30)', () => {
     const today = lightValues(HOURS.dusk, ambA, ambB, 0);
     const mid = lightValues(HOURS.dusk, ambA, ambB, 0, 'mid');
     expect(mid.skyFill).toBeCloseTo(today.skyFill * 0.85, 9);
-    mid.shadowFloor.forEach((c, i) => expect(c).toBeCloseTo((today.shadowFloor[i] as number) * 0.35, 9));
+    mid.shadowFloor.forEach((c, i) => {
+      expect(c).toBeCloseTo((today.shadowFloor[i] as number) * 0.35, 9);
+    });
   });
   it('lightValues carries the chosen floor', () => {
     expect(lightValues(HOURS.night, ambA, ambB, 0, 'zero').shadowFloor).toEqual([0, 0, 0]);

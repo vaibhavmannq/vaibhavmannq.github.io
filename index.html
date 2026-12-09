@@ -87,14 +87,14 @@
     <p class="vh" id="ld-status" role="status">Coast is loading.</p>
     <script>
       // the title leaves letter by letter: one span per letter, its index for the stagger
-      (function () {
-        var h = document.getElementById('ld-name');
+      (() => {
+        const h = document.getElementById('ld-name');
         if (!h || !document.documentElement.dataset.ld) return;
-        var t = h.textContent;
+        const t = h.textContent;
         h.setAttribute('aria-label', t);
         h.textContent = '';
-        for (var i = 0; i < t.length; i++) {
-          var s = document.createElement('span');
+        for (let i = 0; i < t.length; i++) {
+          const s = document.createElement('span');
           s.textContent = t[i] === ' ' ? ' ' : t[i];
           s.style.setProperty('--i', i);
           s.setAttribute('aria-hidden', 'true');
