@@ -4,7 +4,15 @@ Read this file first, then `docs/handover/DECISIONS.md`, then the newest file in
 That is the whole ritual: three files, ten minutes, and you know exactly what to do. Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-12-08, **s53: Stage 0 flown. The owner: "Yes, with changes" (D90). The wind goes ahead.**
+Last updated: 2026-12-09, **s54: the wind round (D90) built, not yet flown; Phase B begun (D91).** Log:
+`docs/handover/sessions/2026-12-09-s54-wind-round-and-load.md` (read its "Carried to s55" first). Branch `s54` (3
+commits on `world` = s53), **not merged, not pushed**. Wind (`?wind&wm=1,2`): gentler (settle 1.8 s, sideways ≤ 7 m/s),
+no snap back (held, eased home over ~15 s), move 2 ~41 s (was ~107), wake light, Blue hour's plankton lights the wake,
+the grass answer dropped (did not read); 30 fps over open water at speed on this laptop. Load: shaders were pre-built
+for a render context never drawn (the sea compiled twice); fixed, far parts after the loader, Go on waits ≤ 6 s for
+its next place; quiet loads 24.4 / 17.9 s to Go on (baseline 35-43 s) but not yet measured back to back. The owner
+has not flown it; the phone was not on USB. Next: prompt `.superpowers/coord/PROMPT-s55.md`.
+Before that: 2026-12-08, **s53: Stage 0 flown. The owner: "Yes, with changes" (D90). The wind goes ahead.**
 Log: `docs/handover/sessions/2026-12-08-s53-stage-0.md` (read its "Carried to s54" first). Built on `s53`, now
 `world` (pushed): the wind prototype behind `?wind` (`&wm=1,2` for move 2), the 5×9 hour sheet (`?hour=k`; 23 fine,
 15 fixable, 7 hide, one cause: parts belong to an hour, not a place), P2 (move 4's sun strobe gone), G1 (Enter on the

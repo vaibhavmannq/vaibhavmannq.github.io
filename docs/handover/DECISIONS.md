@@ -692,3 +692,13 @@ plankton the highlight, the grass answer made readable or dropped. Same day: the
 MIT for code, art and data all rights reserved; `world` pushed, /coast/ redeployed (coast-deploy db5fbe8), the
 portfolio's `main` pushed (e412d4e), "Work in progress." removed from the coast repo's description. The phone ride
 was not done (no phone on USB). Log: `docs/handover/sessions/2026-12-08-s53-stage-0.md`.
+
+**D91 · 2026-12-09 · (s54, alone; the owner asleep and said "if you want to make a decision - do that yourself")
+My calls, his to undo.** (1) Move 2 made shorter by a faster cruise over open water (0.6 × the rails' pace, 15-65 m/s),
+not by re-routing: ~41 s; it costs 30 fps over the water on this laptop (the rails at speed cost the same). (2) The
+grass answer does not read at 3-9 m on the low tier: the sheen was removed, the bend kept; Stage 2's corridor answers.
+(3) At Blue hour the wake is plankton, not foam; elsewhere the wake is about a quarter of s53's. (4) A still pointer
+keeps its offset; only a pointer leaving or a finger lifting eases home (~15 s). (5) One finger steers, two gust.
+(6) Phase B: far parts compile after the loader; Go on waits up to 6 s for its next place, the arrow breathing.
+(7) B5 as planned dropped (< 1 s); B3 for the sea reverted (unproven). Log:
+`docs/handover/sessions/2026-12-09-s54-wind-round-and-load.md`.
