@@ -334,6 +334,28 @@ async function compileThenAdd(app: App, part: WorldPart, name: string): Promise<
   }
 }
 
+interface EarlySea {
+  heightsBuf: ArrayBuffer;
+  heightMap: ReturnType<typeof heightTexture>;
+  sea: ReturnType<typeof createSea>;
+}
+
+/** B3 (s55): fetch the heights and start the sea's compile beside stage A's: its shader is the load's long pole (5-9 s
+ * cold). Three loads each, back to back: the world whole 1.6-2.9 s sooner. */
+async function earlySea(app: App, light: LightUniforms): Promise<EarlySea | null> {
+  try {
+    const heightsBuf = await fetchBinary('base/heights.bin');
+    const meta = app.manifest.base;
+    const heightMap = heightTexture(new Uint16Array(heightsBuf), meta.heights);
+    const sea = createSea(heightMap, meta.heights, light, TIERS[app.tier], SEA_MODE);
+    // compiled now, joined by stage B as before (its compile there then finds the programs built)
+    void compileFor(app, sea, 'sea-early').catch(() => undefined);
+    return { heightsBuf, heightMap, sea };
+  } catch {
+    return null;
+  }
+}
+
 async function loadBase(
   app: App,
   sky: Sky,
@@ -346,6 +368,8 @@ async function loadBase(
   farGate: Promise<void> = Promise.resolve(),
   /** compiled first after the gate: the small parts stage A used to wait for (Dusk's and Night's lanterns, the shallows) */
   beforeFar: () => Promise<unknown> = () => Promise.resolve(),
+  /** the heights and the sea, made and compiling since stage A (B3) */
+  early: Promise<EarlySea | null> = Promise.resolve(null),
 ): Promise<void> {
   const dressingMeta = app.manifest.base.dressing;
   const auroraMeta = app.manifest.base.aurora;
@@ -378,8 +402,9 @@ async function loadBase(
     m.fine.clearLayerUpdates();
     return { ...m, layer };
   })().catch(() => null);
+  const seaFirst = await early;
   const [heightsBuf, ringBuf, colour, dressingBuf, auroraData, groundTex] = await Promise.all([
-    fetchBinary('base/heights.bin'),
+    seaFirst ? seaFirst.heightsBuf : fetchBinary('base/heights.bin'),
     fetchBinary('base/ring.bin'),
     new TextureLoader().loadAsync(`${WORLD}base/colour.webp`),
     dressingMeta ? fetchBinary(dressingMeta.file) : null,
@@ -398,6 +423,7 @@ async function loadBase(
   const meta = app.manifest.base;
   const heights = new Uint16Array(heightsBuf);
   const patches = await patchesLoaded;
+  performance.mark('b:fetched');
   // every placement reads the ground with the patches laid over it, sampled as the base is
   const heightAt = withPatch(createHeightSampler(heights, meta.heights), patches, createHeightSampler);
   const surfaceWith = () => withPatch(createSurfaceSampler(heights, meta.heights), patches, createSurfaceSampler);
@@ -412,6 +438,7 @@ async function loadBase(
   // the base grid in slices (s29 Task 7b: its normals alone froze the lantern room ~0.15 s)
   const holes = patches.map((p) => patchCut(p.meta)).filter((c) => c !== null);
   const baseGeo = await runSliced(baseGeometrySteps(heights, meta.heights, undefined, holes), SLICE_MS, yieldTask);
+  performance.mark('b:ground');
   const patchParts = [];
   for (const p of patches)
     patchParts.push(await runSliced(baseGeometrySteps(p.q, p.meta, meta.heights), SLICE_MS, yieldTask));
@@ -420,8 +447,8 @@ async function loadBase(
   if (scansFor(gpuHints(app.pipeline)))
     await loadSurfaces(`${WORLD}surfaces/`).catch((e) => console.warn('surfaces', e));
   performance.mark('boot:surfaces');
-  const heightMap = heightTexture(heights, meta.heights);
-  const sea = createSea(heightMap, meta.heights, light, TIERS[app.tier], SEA_MODE);
+  const heightMap = seaFirst ? seaFirst.heightMap : heightTexture(heights, meta.heights);
+  const sea = seaFirst ? seaFirst.sea : createSea(heightMap, meta.heights, light, TIERS[app.tier], SEA_MODE);
   app.pipeline?.setMirror(sea.mirror);
   const terrain = createTerrain(
     heights,
@@ -493,9 +520,11 @@ async function loadBase(
   parts.push(['peaks', createPeaks({ x: ridgeSite.x, y: ridgeSite.y, z: mid.eyeZ }, ridgeSite.yaw, light, deckBox)]);
   // First light's far stacks and reef on the left horizon (s39)
   parts.push(['farStacks', createFarStacks()]);
+  performance.mark('b:ridge');
   await yieldTask(); // the lantern room may draw between build steps (R216)
   // in slices: one block, it froze the lantern room ~0.3 s (s29 Task 7b)
   const cove = await runSliced(scatterCoveSteps(surface), SLICE_MS, yieldTask);
+  performance.mark('b:cove');
   const ridgePlants = scatterRidge(ridgeGround, ridgeSite, PLANT_STOPS.indexOf('midnight'));
   // Sunset's tussocks along the sea's edge and over its hill (plan Task 16e, s33)
   // and Dusk's over the plateau to the right of its gaze (s36, Task 18d)
@@ -510,6 +539,7 @@ async function loadBase(
   plants.set(tussocks, cove.data.length + ridgePlants.length);
   await yieldTask(); // the lantern room may draw between build steps (R216)
   parts.push(['meadow', createMeadow({ data: plants, count: plants.length / PLANT_STRIDE }, light, app.camera)]);
+  performance.mark('b:meadow');
   await yieldTask(); // the lantern room may draw between build steps (R216)
   // Crags on the bare faces a look-around reveals (M8.5 #2): basalt columns on the ground as drawn (D32), made here.
   const cragSites = STOPS.filter((s) => COVE_SEEN_FROM.has(s.id)).map((s) => ({
@@ -558,6 +588,7 @@ async function loadBase(
   await yieldTask(); // the lantern room may draw between build steps (R216)
   // the falls in two tiers come from the bowl's alcove (plan M5 Task 2)
   if (night.falls) parts.push(['falls', createWaterfall(fallsLayout(), light)]);
+  performance.mark('b:falls');
   // Before dawn's cave is its place's close-up set (world-to-100 Task 4, R211): fetched while resting at Midnight,
   // compiled off-screen, shown inside the ride's passage, released two places on.
   if (caveShot && caveMeta)
@@ -1847,6 +1878,7 @@ export async function boot(): Promise<App> {
     const active = pipeline;
     active.setScene(scene, camera, light);
     applyTier(tier);
+    const seaEarly = earlySea(app, light);
     const nearReady = joinNear();
     new ResizeObserver(() => {
       camera.aspect = host.clientWidth / Math.max(1, host.clientHeight);
@@ -2008,7 +2040,17 @@ export async function boot(): Promise<App> {
           openGate = () => window.setTimeout(r, FAR_AFTER_GONE_MS);
         })
       : Promise.resolve();
-    app.stageB = loadBase(app, sky, light, params.auroraActive, opening, caps.reducedMotion, farGate, joinLate)
+    app.stageB = loadBase(
+      app,
+      sky,
+      light,
+      params.auroraActive,
+      opening,
+      caps.reducedMotion,
+      farGate,
+      joinLate,
+      seaEarly,
+    )
       .then(() => {
         performance.mark('gov:reset:base');
         governor.reset(app.tier, performance.now());
