@@ -51,9 +51,9 @@ export const WIND_DEFAULTS: WindOpts = {
   hMax: 9,
   vMin: 15,
   vMax: 35,
-  vOpen: 65,
-  vGust: 110,
-  kRail: 0.6,
+  vOpen: 220,
+  vGust: 300,
+  kRail: 1,
   kGust: 1.7,
   settle: 1.8,
   ease: 180,
@@ -153,7 +153,8 @@ export function windStep(
   if (Math.abs(st.d) > width) st.d = Math.sign(st.d) * width;
   [st.h, st.hv] = springStep(st.h, st.hv, o.hMin + ((iy + 1) / 2) * (o.hMax - o.hMin), o.settle, dt);
   const cruise = cruiseAt(o, path.v ?? 0);
-  const want = gust ? Math.min(o.vGust, Math.max(o.vMax, cruise * o.kGust)) : cruise;
+  // a gust is never slower than the cruise it leaves, even where the cruise passes `vGust`
+  const want = gust ? Math.max(cruise * 1.25, Math.min(o.vGust, Math.max(o.vMax, cruise * o.kGust))) : cruise;
   const dv = Math.max(-o.accel * dt, Math.min(o.accel * dt, want - st.v));
   st.v += dv;
   // right of the heading: (dir.y, −dir.x)

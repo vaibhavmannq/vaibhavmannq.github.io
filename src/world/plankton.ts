@@ -34,7 +34,6 @@ import { mulberry32 } from '../shared/random';
 import { EYE_ONLY_LAYER } from './meadow';
 import type { WorldPart } from './part';
 import { createStirs, STIR_N, type Stirs } from './stir';
-import { fieldAt, WIND_ON } from './windField';
 
 type F = Node<'float'>;
 
@@ -87,14 +86,6 @@ export const FEET_MAX = 2400;
  */
 export const FLATS = 1800;
 export const STIR_SPARKS = 40;
-/** `?wind`: the wake's sparks: how many, on a tile this wide round the eye, and how bright at the field's full
- *  strength (TEMP `?wl=`) */
-const WAKE_SPARKS = 3000;
-const WAKE_TILE = 36;
-const WAKE_LIGHT = (() => {
-  const v = Number(typeof location === 'undefined' ? '' : (new URLSearchParams(location.search).get('wl') ?? ''));
-  return Number.isFinite(v) && v > 0 ? v : 4.5;
-})();
 /** A near rock's ring spark (createPlankton's `ring`): breath level and swing, the crest's flare, size in pixels. */
 export const RING = { base: 0.52, swing: 0.22, flare: 1.1, px: [4, 8] as const };
 /** The flats' sparks repeat on a tile this wide (metres) round the eye, so they stay put in the world as it moves. */
@@ -142,8 +133,7 @@ export function createPlankton(
   const nFar = Math.min(FEET_MAX, feet.length / 2);
   const nFeet = nFar + ring.length / 2;
   const nFlats = oldFlats ? 1600 : FLATS;
-  const nWake = WIND_ON ? WAKE_SPARKS : 0;
-  const n = nFeet + nFlats + STIR_N * STIR_SPARKS + nWake;
+  const n = nFeet + nFlats + STIR_N * STIR_SPARKS;
   const r = mulberry32(475);
   // spark: (x, z) for the waterline (three.js axes), a seed, the kind (0 waterline, 1 flats, 2 stir) / stir index
   const spark = new Float32Array(n * 4);
@@ -172,11 +162,9 @@ export function createPlankton(
       const j = s * STIR_SPARKS + k;
       spark.set([0, 0, nFeet + nFlats + j + 1, 2 + s], (nFeet + j) * 4);
     }
-  // `?wind`: the wake's own sparks (kind 1.75), before the flats so a lower tier's trim never reaches them
-  for (let i = 0; i < nWake; i++) spark.set([0, 0, nFeet + nFlats + nStir + i + 1, 1.75], (nFeet + nStir + i) * 4);
   // the kind 1.25 marks a near flats spark (FLATS_NEAR; none under `?pkf=old`)
   for (let i = 0; i < nFlats; i++)
-    spark.set([0, 0, nFeet + i + 1, i < FLATS_NEAR && !oldFlats ? 1.25 : 1], (nFeet + nStir + nWake + i) * 4);
+    spark.set([0, 0, nFeet + i + 1, i < FLATS_NEAR && !oldFlats ? 1.25 : 1], (nFeet + nStir + i) * 4);
 
   const g = new InstancedBufferGeometry();
   g.setAttribute(
@@ -209,9 +197,7 @@ export function createPlankton(
   const cam = vec2(cameraPosition.x, cameraPosition.z);
 
   // where: the waterline's own point; a flats spark on its tile nearest the eye; a stir spark round its stir point
-  const isWake = kindRaw.greaterThan(1.6).and(kindRaw.lessThan(1.9));
-  const tile0 = select(kindRaw.greaterThan(1.1), float(NEAR_TILE), float(TILE));
-  const tile = WIND_ON ? select(isWake, float(WAKE_TILE), tile0) : tile0;
+  const tile = select(kindRaw.greaterThan(1.1), float(NEAR_TILE), float(TILE));
   const o = vec2(h1, h2).mul(tile);
   const flatsAt = o.add(floor(cam.sub(o).div(tile).add(0.5)).mul(tile));
   const sIdx = kindRaw.sub(2).max(0).toInt();
@@ -224,7 +210,7 @@ export function createPlankton(
     .mul(float(0.8).add(age.min(2).mul(0.4)))
     .mul(s.w.max(0.5)); // a footstep stirs a wider ring than a hand
   const stirAt = vec2(s.x, s.y).add(vec2(ang.cos(), ang.sin()).mul(rad));
-  const at = select(isFeet, sp.xy, select(WIND_ON ? isFlats.or(isWake) : isFlats, flatsAt, stirAt)) as Node<'vec2'>;
+  const at = select(isFeet, sp.xy, select(isFlats, flatsAt, stirAt)) as Node<'vec2'>;
   const dist = vec3(at.x, 0, at.y).sub(cameraPosition).length();
 
   // when: the waterline flares a beat after each crest of the long ripple passes it (65 % of crests light a spark)
@@ -277,21 +263,6 @@ export function createPlankton(
   const flatsB = (oldFlats ? exp(tt.div(-0.25)).mul(h5.mul(0.5).add(0.5)).mul(ownLight) : glow.add(flash)).mul(
     tileFade,
   );
-  // the wind's wake (`?wind`): a dense layer of sparks dark except in the wake field, each flickering on its own, so
-  // the wake reads as a band of plankton under and ahead of the wind (owner, D90: "planktons are the highlight")
-  const wakeB = WIND_ON
-    ? fieldAt(at)
-        .sub(0.08)
-        .max(0)
-        .mul(WAKE_LIGHT)
-        .mul(
-          sin(time.mul(9).add(h5.mul(6.28)))
-            .mul(reduced ? 0 : 0.3)
-            .add(0.7),
-        )
-        .mul(h4.mul(0.6).add(0.6))
-        .mul(tileFade)
-    : float(0);
   // a stir: lit within 20 ms of the touch (book §6), spreading outward, gone in about 1.5 s
   const lag = h3.mul(0.12).add(rad.mul(0.08));
   const st = age.sub(lag);
@@ -304,8 +275,7 @@ export function createPlankton(
         .mul(reduced ? 0 : 0.2)
         .add(0.8),
     );
-  const stirOrWake = WIND_ON ? select(isWake, wakeB, stirB) : stirB;
-  const b = select(isRing, ringB, select(isFeet, feetB.mul(ownLight), select(isFlats, flatsB, stirOrWake))).mul(
+  const b = select(isRing, ringB, select(isFeet, feetB.mul(ownLight), select(isFlats, flatsB, stirB))).mul(
     strength,
   ) as F;
 

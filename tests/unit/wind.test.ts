@@ -23,9 +23,28 @@ describe('the wind (Stage 0 prototype)', () => {
   it("cruises at the route's pace, slow near a place and fast over open water, within vMin..vOpen", () => {
     const o = WIND_DEFAULTS;
     expect(cruiseAt(o, 0)).toBe(o.vMin);
-    expect(cruiseAt(o, 20)).toBe(o.vMin);
+    expect(cruiseAt(o, (o.vMin * 0.5) / o.kRail)).toBe(o.vMin);
     expect(cruiseAt(o, 100)).toBeCloseTo(100 * o.kRail);
-    expect(cruiseAt(o, 215)).toBe(o.vOpen);
+    expect(cruiseAt(o, (o.vOpen * 2) / o.kRail)).toBe(o.vOpen);
+  });
+
+  it('a gust is never slower than the cruise, even where the cruise passes vGust', () => {
+    const o = { ...WIND_DEFAULTS, vOpen: 220, kRail: 1, vGust: 110 };
+    const st = windState(o);
+    st.v = 200;
+    const step = windStep(
+      st,
+      o,
+      1 / 60,
+      [0, 0],
+      true,
+      { pos: [0, 0, 8], dir: [1, 0], v: 200 },
+      500,
+      500,
+      200,
+      () => -5,
+    );
+    expect(step.v).toBeGreaterThan(200);
   });
 
   it('a short move keeps some steering: the ease is at most easeShare of its length at each end', () => {

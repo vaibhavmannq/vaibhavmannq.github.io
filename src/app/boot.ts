@@ -124,7 +124,7 @@ import type { SkyMode } from '../world/skyClouds';
 import { createSkylight, openRoof, roofAbove, SKYLIGHT } from '../world/skylight';
 import { createSpotGlints } from '../world/spotGlints';
 import { createStacks, decodeStacks, stacksMetaFor } from '../world/stacks';
-import { STIR_SPACING, stir, waterHit } from '../world/stir';
+import { STIR_N, STIR_SPACING, stir, waterHit } from '../world/stir';
 import { loadSurfaces, scansFor } from '../world/surface';
 import { baseGeometrySteps, createTerrain } from '../world/terrain';
 import { scatterTussocks } from '../world/tussocks';
@@ -1807,13 +1807,13 @@ export async function boot(): Promise<App> {
     const ambB = ambients[state.b] ?? ambients[0];
     if (ambA && ambB) light.apply(lightValues(hour, ambA, ambB, state.skyWeight, blacks), camera.position);
     light.baked.uniforms.nearTaps.value = nearTapsFor(app.tier);
-    // the wind's wake on night water (`?wind`): the plankton lights in the wake field instead (plankton.ts), the
-    // wake's foam gives way to it, and the pointer (which steers) does not stir as well
+    // the wind's wake on night water (`?wind`): no foam where the plankton lights; the pointer that steers stirs it
+    // (owner, s55: the plankton answers the pointer, not the wind's wake)
     const windHere =
       WIND_ON && flightFrame !== null && flightFrame.phase === 'moving' && windMoves.includes(flightFrame.rest);
     if (WIND_ON) wakeWater.value = 1 - Math.min(1, hour.plankton / 0.25);
     // Sea sparkle answers the pointer and a wading visitor's feet (plan M4 Task 1): stir where they meet the water.
-    if (hour.plankton > 0.01 && !windHere) {
+    if (hour.plankton > 0.01) {
       // one stroke at a time: the feet while wading, else the pointer (both share the ring's last point)
       const at = touchAt ?? (pointerSeen ? pointer : null);
       if (walk && pose.position[1] < 1.6) {
@@ -1832,7 +1832,9 @@ export async function boot(): Promise<App> {
         const hit = waterHit([camera.position.x, camera.position.y, camera.position.z], [d.x, d.y, d.z]);
         if (hit) {
           const far = Math.hypot(hit[0] - camera.position.x, hit[1] - camera.position.z);
-          stir(planktonStirs, hit[0], hit[1], timeS, 1, Math.max(STIR_SPACING, far * 0.03));
+          // flying, the trail spreads with the speed so the ring holds about a second and a half of it
+          const fly = windHere && flightFrame ? (flightFrame.v * 1.5) / STIR_N : 0;
+          stir(planktonStirs, hit[0], hit[1], timeS, 1, Math.max(STIR_SPACING, far * 0.03, fly));
         }
       }
     }
