@@ -25,3 +25,14 @@ export function strongGpu(gpu: GpuHints | null): boolean {
   if (!gpu || gpu.backend !== 'webgpu' || gpu.coarsePointer) return false;
   return gpu.vendor === 'nvidia' || gpu.vendor === 'amd';
 }
+
+/**
+ * Pure: whether this visit draws the key light's live shadow cascades (light.ts) over the baked ones. Not on Intel GPUs:
+ * on this laptop's Intel UHD they cost 4-13 ms a frame and ~13 shader programs, some compiled during the moves, and the
+ * bake already shadows the land, rock and crowns at every hour. Decided once, at load: switching it later would rebuild
+ * every lit material. Phones, discrete and unknown GPUs keep them (budget §3, owner s57; tiered shadow quality is the
+ * usual pattern for this).
+ */
+export function liveShadowsFor(gpu: GpuHints | null): boolean {
+  return gpu !== null && gpu.vendor !== 'intel';
+}

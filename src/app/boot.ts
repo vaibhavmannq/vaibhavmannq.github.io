@@ -89,7 +89,6 @@ import {
   createLightUniforms,
   LIVE_CASTERS,
   LIVE_RECEIVERS,
-  LIVE_SHADOWS,
   type LightUniforms,
   lightValues,
   shadowCascades,
@@ -286,8 +285,8 @@ function aimCamera(camera: PerspectiveCamera, pose: Pose): void {
  * the shader, so flags set only when it joined made three rebuild the rock's and the ground's 100-120 kB shaders
  * mid-frame (4-5 s freezes on the laptop).
  */
-function shadowRoles(part: WorldPart, name: string): void {
-  if (!LIVE_SHADOWS) return;
+function shadowRoles(part: WorldPart, name: string, live: boolean): void {
+  if (!live) return;
   const cast = LIVE_CASTERS.test(name);
   const take = LIVE_RECEIVERS.test(name);
   if (cast || take)
@@ -298,7 +297,7 @@ function shadowRoles(part: WorldPart, name: string): void {
 }
 
 async function compileFor(app: App, part: WorldPart, name: string): Promise<void> {
-  shadowRoles(part, name);
+  shadowRoles(part, name, app.pipeline?.liveShadows === true);
   const shown = part.object.visible;
   part.object.visible = true;
   const t0 = performance.now();
@@ -1043,7 +1042,7 @@ export async function boot(): Promise<App> {
     joined: new Map(),
     baseNames: new Set(),
     addPart(part, name) {
-      shadowRoles(part, name);
+      shadowRoles(part, name, pipeline?.liveShadows === true);
       parts.push(part);
       named.set(name, part);
       app.joined.set(name, performance.now());
@@ -1070,7 +1069,7 @@ export async function boot(): Promise<App> {
 
   const paths = flightPaths as FlightPath[];
   const ambients = skyAmbients(manifest);
-  const light = createLightUniforms(shadowCascades(strongGpu(gpuHints(pipeline))));
+  const light = createLightUniforms(shadowCascades(strongGpu(gpuHints(pipeline))), pipeline?.liveShadows === true);
   light.install(scene);
   const blank = blankSky();
   const skies = createSkyStore(manifest, blank, {

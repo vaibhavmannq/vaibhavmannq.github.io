@@ -36,7 +36,8 @@ import {
   type Scene,
   WebGPURenderer,
 } from 'three/webgpu';
-import { GOLDEN_GRADE, LIVE_SHADOWS, type LightUniforms } from '../world/light';
+import { gpuHints, liveShadowsFor } from '../quality/gpu';
+import { GOLDEN_GRADE, type LightUniforms } from '../world/light';
 
 /** Sunset's share of Golden's grade (s41). */
 const SUNSET_GRADE = 0.8;
@@ -69,6 +70,8 @@ export interface Pipeline {
   readonly backend: 'webgpu' | 'webgl2';
   /** The GPU's vendor and architecture, lower case ('' when hidden or on WebGL2). */
   readonly gpu: { vendor: string; architecture: string };
+  /** Whether the key light casts live shadow cascades this visit (decided once, at load: quality/gpu.ts). */
+  readonly liveShadows: boolean;
   setScene(scene: Scene, camera: Camera, light: LightUniforms): void;
   setTier(t: PipelineTier, devicePixelRatio: number): void;
   resize(width: number, height: number): void;
@@ -139,15 +142,22 @@ export async function createPipeline(
   keyBuildsByOwnContext(renderer);
   const offFrame = buildsOffFrame(renderer);
   renderer.toneMapping = NoToneMapping;
-  // item 1b (`?w1s=1`): the key's live shadow cascades (light.ts), soft-edged
-  if (LIVE_SHADOWS) {
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = PCFShadowMap;
-  }
   // The host is sized to the large viewport (world.css), which a phone's toolbar never changes.
   renderer.setSize(host.clientWidth, host.clientHeight);
   host.append(renderer.domElement);
   const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend === true ? 'webgpu' : 'webgl2';
+  const info = (renderer.backend as { device?: { adapterInfo?: { vendor?: string; architecture?: string } } }).device
+    ?.adapterInfo;
+  const gpuInfo = {
+    vendor: (info?.vendor ?? '').toLowerCase(),
+    architecture: (info?.architecture ?? '').toLowerCase(),
+  };
+  // the key's live shadow cascades (light.ts), soft-edged, where the GPU has room (quality/gpu.ts)
+  const liveShadows = liveShadowsFor(gpuHints({ backend, gpu: gpuInfo }));
+  if (liveShadows) {
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = PCFShadowMap;
+  }
   const pipeline = new RenderPipeline(renderer);
   pipeline.outputColorTransform = false;
 
@@ -199,12 +209,11 @@ export async function createPipeline(
     pipeline.needsUpdate = true;
   };
 
-  const info = (renderer.backend as { device?: { adapterInfo?: { vendor?: string; architecture?: string } } }).device
-    ?.adapterInfo;
   return {
     renderer,
     backend,
-    gpu: { vendor: (info?.vendor ?? '').toLowerCase(), architecture: (info?.architecture ?? '').toLowerCase() },
+    gpu: gpuInfo,
+    liveShadows,
     pendingBuilds: () => offFrame.size,
     setScene(scene, camera, light) {
       view = { scene, camera };
