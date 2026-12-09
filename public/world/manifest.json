@@ -57,24 +57,6 @@
    "x": -1136.5,
    "y": 1306.5
   },
-  "stacksOld": {
-   "file": "stops/headland/stacks-old.bin",
-   "verts": 51788,
-   "tris": 94244,
-   "indexBytes": 2,
-   "scale": 100,
-   "x": -1136.5,
-   "y": 1306.5
-  },
-  "archOld": {
-   "file": "stops/headland/arch-old.bin",
-   "verts": 31988,
-   "tris": 63920,
-   "indexBytes": 2,
-   "scale": 100,
-   "x": -1171.4,
-   "y": 1218.9
-  },
   "cliffs": {
    "file": "stops/cove/cliffs.bin",
    "verts": 34205,

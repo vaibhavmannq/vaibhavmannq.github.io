@@ -86,10 +86,6 @@ export interface Manifest {
     cave?: CaveMeta;
     arch?: ArchMeta;
     stacks?: StacksMeta;
-    /** The stacks before Task 19e's reshape (stacks-old.bin), no longer loaded (`?stacks=old` removed in s51). */
-    stacksOld?: StacksMeta;
-    /** The arch before s42's rounded opening (arch-old.bin), no longer loaded (`?arch=old` removed in s51). */
-    archOld?: ArchMeta;
     cliffs?: CliffsMeta;
     grove?: GroveMeta;
     /** finer ground near places (plan world-to-100 Task 10): bake_base.py --patches */
