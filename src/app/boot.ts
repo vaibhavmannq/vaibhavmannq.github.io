@@ -29,6 +29,7 @@ import { ARRIVE_FROM, boostSettings, RestBoost } from '../quality/restBoost';
 import { bootTier, TIERS, type Tier, type TierSettings } from '../quality/tiers';
 import { aaFor, aaModesFor, cutBetween } from '../render/aa';
 import { createPipeline, type Pipeline } from '../render/pipeline';
+import { primeLibraryFunctions } from '../render/prime';
 import { WORLD } from '../shared/base';
 import { createSound } from '../sound/engine';
 import { mountSoundToggle } from '../sound/toggle';
@@ -177,6 +178,11 @@ export async function boot(): Promise<App> {
     try {
       pipeline = await createPipeline(host, params.webgl, params.gpu, { up: params.up, sharp: params.sharp }, aaModes);
       performance.mark('boot:pipeline');
+      // s58 prototype (`?fp`): one text per shader graph (render/prime.ts)
+      if (new URLSearchParams(location.search).has('fp')) {
+        await primeLibraryFunctions(pipeline.renderer, camera);
+        performance.mark('boot:prime');
+      }
     } catch (error) {
       console.warn('No GPU path; showing the stills.', error);
     }
