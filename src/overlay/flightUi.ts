@@ -60,7 +60,8 @@ export const shareUrl = (loc: Pick<Location, 'origin' | 'pathname'>): string => 
 
 export function mountFlightUi(): FlightUi {
   const base = import.meta.env.BASE_URL;
-  const root = document.createElement('div');
+  // the experience's controls and captions are the page's main content (B8, s55)
+  const root = document.createElement('main');
   root.className = 'flight-ui';
   const stills = Array.from(
     { length: REST_STILLS },
@@ -106,6 +107,18 @@ export function mountFlightUi(): FlightUi {
   else hint.innerHTML = '<kbd>→</kbd> go on · <kbd>←</kbd> back · drag to look around';
   let isReady = false;
   let uiMarked = false;
+  // B8 (s55): a screen reader hears when Go on can be pressed; a keyboard visitor finds focus on it (a pointer visitor
+  // gets no focus ring: focus moves only after a key has been pressed)
+  let keyed = false;
+  window.addEventListener('keydown', () => {
+    keyed = true;
+  });
+  const announceReady = () => {
+    const status = document.getElementById('ld-status');
+    if (status) status.textContent = 'Coast is ready. Press Enter to go on.';
+    if (keyed && (document.activeElement === document.body || document.activeElement === null))
+      go.focus({ preventScroll: true });
+  };
   let isLast = false;
   let last = '';
   let shownRest = -1;
@@ -182,10 +195,12 @@ export function mountFlightUi(): FlightUi {
         !go.hidden &&
         !bar.hidden &&
         (document.documentElement.classList.contains('is-ld-gone') ||
-          document.documentElement.classList.contains('is-ld-open'))
+          document.documentElement.classList.contains('is-ld-open') ||
+          !document.documentElement.dataset.ld)
       ) {
         uiMarked = true;
         performance.mark('ui:ready');
+        announceReady();
       }
       if (key === last) return;
       last = key;
