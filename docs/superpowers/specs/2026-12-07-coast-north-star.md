@@ -210,6 +210,10 @@ Every stage ends with something the owner can feel, and a gate. A stage that fai
 | **4. Sound, ending, the making** | 2 | §4.5, §4.6 (without the online part), §4.7, plan G (resilience), accessibility of the new input (keys for steer, gust, hour; reduced motion path; screen-reader lines per place and hour). | A stranger test: someone who has not seen it, no instruction, watched for 2 minutes. Write down what they did and said. |
 | **5. Out of the piece** | 1 | §4.8: repro and issue, case study and write-up, README, showcase capture; optional: visitors' lanterns. | Ship. Then stop: §6. |
 
+**Order since D95 (owner, after s57): heavy first.** Stage B (material families, inserted before Stage 2) → Stage 2 →
+Stage 3 → Stage 1's rest re-measured → the small tasks (FSR1, the Brave GPU rule, `input.ts`, plan G, Stage 4,
+the stranger test, Stage 5). Every stage still ends with its gate.
+
 That is about eleven sessions. Stage 0 is one session and decides everything after it; nothing past it is promised
 before he has flown it.
 

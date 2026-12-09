@@ -741,3 +741,13 @@ vendor everywhere, so the owner's Brave on this laptop keeps the cascades: "Seco
 finish all 12 and i will be present of D, Phone check at the end too"; at the close "update docs and push":
 `world` = s57 pushed, /coast/ not redeployed. Log:
 `docs/handover/sessions/2026-12-09-s57-shadows-phase-c.md`.
+
+**D95 · 2026-12-09 · (owner, after s57) Everything stays in scope; heavy work first, then the small tasks.** Asked how
+much is left (honest: Stage 0 done, Stage 1 ~60 %, Stage 2 ~15 %, Stages 3-5 not started, 1 of 8 finish checks met;
+~11-12 planned sessions, 15-18 at the stages' track record), the owner: "we will still do everything but can we do
+heavy tasks first and then that will leave us with smaller tasks". Order: (1) Stage B, material families (spec first,
+his approval, one family at a time with the look proof); (2) Stage 2, the wind whole with the corridor and the land
+between the rests (plan E); (3) Stage 3, the hour in hand; (4) Stage 1's rest re-measured (load ≤ 15 s, speed
+checks). Then the small tasks: FSR1 (D), the Brave GPU rule, `input.ts`, plan G, Stage 4, the stranger test, Stage 5.
+Accepted risks: the owner's Brave keeps the live cascades until the Brave rule lands; the low tier stays soft while
+looks are judged (FSR1 can be pulled forward if that gets in the way).
