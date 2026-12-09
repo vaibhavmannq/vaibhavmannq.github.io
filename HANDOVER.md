@@ -8,7 +8,8 @@ not required reading; dig into them only when a decision needs its context.
 
 Last updated: 2026-12-09, **s57: live shadows only where the GPU has room; Phase C done (but C8's input split);
 Phase D's first round kept today's picture (D94).** Log: `docs/handover/sessions/2026-12-09-s57-shadows-phase-c.md`
-(read its "Carried to s58" first). Branch `s57` (on `s56`, on `s55`, on `world` = s54), **not merged, not pushed**.
+(read its "Carried to s58" first). **`world` = s57, pushed** (owner: "update docs and push"; s54-s57 fast-forwarded,
+CI checks only, /coast/ not redeployed: that is `main`, on the owner's word).
 26aac46 reverted; live cascades off on Intel GPUs (decided at load), a shadow decal under the lanterns on the sand;
 move-1 stutter clearly better (frames > 100 ms median 9 → 0), freezes and load likely better, not proven. The 6-10 s
 after Go on is the test driver, not the app. Phase C: cave set, clouds' low layer, constant switches, the scroll

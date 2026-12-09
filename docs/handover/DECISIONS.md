@@ -738,5 +738,6 @@ visitor's 6-10 s after Go on is the test driver on a saturated CPU, not the app 
 `reveal.ts` done with the look proof identical; `dist` 60 → 51 MB; main chunk 1,045 kB (+224 kB preloaded).
 Phase D: "Keep (a), FSR1 in s58". The phone (Brave) keeps its live shadows and its frame rate; Brave hides the GPU
 vendor everywhere, so the owner's Brave on this laptop keeps the cascades: "Second signal in s58". "continue and
-finish all 12 and i will be present of D, Phone check at the end too". Log:
+finish all 12 and i will be present of D, Phone check at the end too"; at the close "update docs and push":
+`world` = s57 pushed, /coast/ not redeployed. Log:
 `docs/handover/sessions/2026-12-09-s57-shadows-phase-c.md`.

@@ -2,7 +2,8 @@
 
 2026-12-09, the owner present at the start (two decisions), then "continue and finish all 12 and i will be present
 of D, phone check at the end too". Branch `s57` in `.claude/worktrees/s57`, on `s56` (on `s55`, on `world` = s54).
-**Nothing pushed, nothing deployed.** Running notes and prior-art links: `.superpowers/s57/NOTES.md`.
+**Pushed at the close (owner: "update docs and push"): `world` = s57 (s54-s57 fast-forwarded); /coast/ not
+redeployed (that is `main`).** Running notes and prior-art links: `.superpowers/s57/NOTES.md`.
 
 ## Commits on `s57`
 
@@ -113,7 +114,8 @@ limits, measured on his Brave first).
 3. **C8's rest:** `app/input.ts` (keys, pointer, tilt, wind steering) out of `boot.ts` (1,127 lines; budget ≤ 600).
 4. **Stage B (owner: "B later"):** material families. Start with a count of programs per family at each rest.
 5. **The remaining freezes** land mostly in move 2 now (busy machine); measure on a quiet machine before any fix.
-6. Merge `s57` into `world`, push, redeploy: only on the owner's word (s54-s57 are unpushed).
+6. Redeploy /coast/ (`main`, memory `coast-live-deploy`): only on the owner's word. `world` is pushed (s57). The main
+   checkout's local `world` still points at s54: fast-forward it (`git merge --ff-only origin/world` there) before work.
 7. Small: the heavy geometry unit tests (arch, scatter, slice, grove) time out now and then on a busy CPU (they pass
    alone): give them a longer timeout; `ledgePlants` in `bowl.ts` has no caller left (only its tests).
 
