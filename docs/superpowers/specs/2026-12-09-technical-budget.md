@@ -36,18 +36,18 @@ Before any task that changes code (not only big ones):
 
 | budget | target | now (source) | known pattern to meet it |
 |---|---|---|---|
-| Go on after a fresh load (laptop) | ≤ 15 s (Q4) | 23.4 s median (s55, 3 alternating loads) | fewer/cheaper shader variants; precompile only what the first view shows; a pipeline cache warm on repeat visits |
-| World whole (`ld:whole`) | ≤ 11 s | 17-21 s (s55), mostly compiles: sea 5-9 s, terrain ~3.5 s, lantern ~4 s | an uber-material per family (land, rock, plants) with features as uniforms, not new programs |
-| Distinct GPU programs at a rest | ≤ 60 (to decide with the owner) | ~110-115 (s55 look proof) + ~13 shadow-pass programs | three.js material reuse: same material, per-instance data; `castShadowPositionNode` shared |
-| Materials in source | as few families as the look allows | 33 `new …NodeMaterial(` in 24 files (s56 count) | one material per family, parts differ by attributes and uniforms |
+| Go on after a fresh load (laptop) | ≤ 15 s (Q4) | `ui:ready` 20.8 s median (s57, 5 loads, quiet machine; old 21.1); 31.3 vs old 37.7 s on a busy machine. Not a wait in the app: a press reaches the handler in ≤ 40 ms (s57 `gowait.mjs`) | fewer/cheaper shader variants; precompile only what the first view shows; a pipeline cache warm on repeat visits |
+| World whole (`ld:whole`) | ≤ 11 s | 17-21 s (s55), mostly compiles; s57: 17.4 s median (5 runs, quiet machine), 26.5 vs old 33.4 s (5 runs, busy machine): likely better, not proven | an uber-material per family (land, rock, plants) with features as uniforms, not new programs |
+| Distinct GPU programs at a rest | ≤ 60 (to decide with the owner) | 77 on this Intel laptop (s57 look proof: 114 at s56; live cascades off on Intel and the glints gone); GPUs with live cascades still build the shadow programs | three.js material reuse: same material, per-instance data; `castShadowPositionNode` shared |
+| Materials in source | as few families as the look allows | 29 `new …NodeMaterial(` in 20 files (s57; 33 in 24 at s56) | one material per family, parts differ by attributes and uniforms |
 | GPU process CPU during load | no number yet | 49 s of CPU ~20 s into a fresh load (s56) | follows from the program count |
-| Frames > 300 ms in moves (hurried visit) | 0 in 3 of 3 | 0-5.5 s per visit, worst frame 4.0 s (s56, 5 runs at c4aea62's parent); CPU at 100 %, 17 threads waiting (s56 counters) | no compiles or uploads during a move; work at rests only; measure with the machine's other load noted |
+| Frames > 300 ms in moves (hurried visit) | 0 in 3 of 3 | s57, alternating with counters: visits with one 3/5 → 1/5 (quiet machine), 4/5 → 3/5 (busy machine), now mostly in move 2; move-1 frames > 100 ms median 9 → 0 and 11 → 1 (clearly better) | no compiles or uploads during a move; work at rests only; measure with the machine's other load noted |
 | Frame rate in moves (laptop, low) | ≥ 40 fps | move 1 ~42, move 2 ~50 (s51); 30 fps over open water at speed (s54) | as above, plus the low tier's picture (Phase D) |
 | Phone | holds its tier | "everything felt good" (s55, owner) | measured over USB, never guessed |
-| JS main chunk | ≤ 1 MB | 1.31 MB (s56 build) | dead code out (Phase C), `bench.ts` out of production (C6) |
-| Download | ≤ 40 MB first visit | ~62 MB `dist` (s55); 58 MB `public/world` (s56, C4 part) | compressed textures (KTX2/Basis), fetch per scene |
-| `boot.ts` | ≤ 600 lines, one job per module | 2,126 lines (s56) | Phase C8's split: input, reveal, world build |
-| Test noise | noted in every speed verdict | Defender scans the fresh profile's cache (up to 4 threads); Claude Code's status line starts PowerShell every ~30 s (s56) | counters logged beside every A/B (`s56/untraced.sh`); status line off during speed runs, on the owner's word |
+| JS main chunk | ≤ 1 MB | 1,045 kB + a 224 kB shared chunk preloaded = 1,269 kB loaded (s57; 1,313 kB at s56) | dead code out (Phase C), `bench.ts` out of production (C6) |
+| Download | ≤ 40 MB first visit | 51 MB `dist`, 49 MB `public/world` (s57; 60 / 58 MB at s56) | compressed textures (KTX2/Basis), fetch per scene |
+| `boot.ts` | ≤ 600 lines, one job per module | 1,127 lines (s57: `world/build.ts`, `app/reveal.ts` out; the input handlers are next) | Phase C8's split: input, reveal, world build |
+| Test noise | noted in every speed verdict | Defender scans the fresh profile's cache (up to 4 threads); Claude Code's status line starts PowerShell every ~30 s (s56) | counters logged beside every A/B (`s56/untraced.sh`); status line off during speed runs, on the owner's word; s57: the owner's browser and a torrent client during a batch doubled the load times and the run queue: log them |
 
 Targets marked "to decide" go to the owner once, with the cost of each choice. A session that moves a number writes
 the new value and its source here.
@@ -57,5 +57,5 @@ the new value and its source here.
 - **Shader variants.** The load's floor, the compile freezes and the GPU process's CPU all come from the number of
   programs. A material-family rework (land, rock, plants, water, lights) is the root fix. It touches the look, so it
   needs D47 and the owner.
-- **Live cascaded shadows on low.** The shadows are baked for every hour. The live cascades add ~13 programs, 4-13 ms
-  a frame on this laptop (s45), and compile in moves. Option: live shadows only on tiers that have room.
+- **Live cascaded shadows on low.** Decided (owner, s57): off on Intel GPUs, decided at load (`liveShadowsFor`); the
+  lanterns on the sand keep a shadow decal. Material families: the owner's "B later", its own stage after Phase C.

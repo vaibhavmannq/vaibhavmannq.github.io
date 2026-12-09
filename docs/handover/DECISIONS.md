@@ -727,3 +727,16 @@ by the owner on a 3-run A/B that 5 more runs showed was noise (and its "0 shadow
 Open for the owner: revert 26aac46 (recommended), and the root lever (fewer shader variants / no live cascades on
 low). Phase C: C1, C4 (part), C7 done; Biome 0 errors. The owner switched accounts mid-session and said to continue.
 Log: `docs/handover/sessions/2026-12-09-s56-freeze-bar-and-phase-c.md`.
+
+**D94 · 2026-12-09 · (owner, s57) The shadow pre-build reverted; live cascades only where the GPU has room; Phase C done
+but C8's input split; Phase D keeps today's low picture.** Revert 26aac46: "Revert it". The root lever: "A now, B
+later": live cascades off on Intel GPUs, decided at load (`liveShadowsFor`), with a shadow decal for the lanterns on
+the sand ("Intel off + lantern blob"); move-1 frames > 100 ms median 9 → 0 and 11 → 1 over two batches (clearly
+better), freezes and load likely better, not proven; material families (B) are their own stage later. The hurried
+visitor's 6-10 s after Go on is the test driver on a saturated CPU, not the app (a press reaches the handler in
+≤ 40 ms). Phase C: the spot glints were live in the flight; the owner: "Remove them". C2-C6 and C8's `build.ts` and
+`reveal.ts` done with the look proof identical; `dist` 60 → 51 MB; main chunk 1,045 kB (+224 kB preloaded).
+Phase D: "Keep (a), FSR1 in s58". The phone (Brave) keeps its live shadows and its frame rate; Brave hides the GPU
+vendor everywhere, so the owner's Brave on this laptop keeps the cascades: "Second signal in s58". "continue and
+finish all 12 and i will be present of D, Phone check at the end too". Log:
+`docs/handover/sessions/2026-12-09-s57-shadows-phase-c.md`.

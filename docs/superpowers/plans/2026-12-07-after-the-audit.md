@@ -239,6 +239,9 @@ before and after (`load.mjs`), keep the timelines in `.superpowers/sNN/`.
 
 Tag first: `git tag nine-stops ee0584b` (Q8). Each task is its own commit; after each: gate + the look proof.
 
+**Status (s57):** C1-C7 done (s56-s57); C8 part done (`world/build.ts`, `app/reveal.ts`; `app/input.ts` carried); C9
+ongoing. Phase D: first round measured, the owner kept (a); FSR1 next (s58).
+
 - **C1. Unimported modules:** `journey/clearance.ts, motion.ts, ridePlay.ts, sightline.ts`, `loading/progress.ts`,
   `scroll/activity.ts`, `shared/dispose.ts`, `app/frameRate.ts` and their tests. Verify each with a grep for its
   import before deleting (`tools/` and `tests/` may import them: `tools/journey` uses some).

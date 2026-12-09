@@ -6,7 +6,17 @@ owner's bar): `docs/superpowers/specs/2026-12-09-technical-budget.md`** (work li
 whole system first, known patterns before inventing, root fixes, say what was not checked). Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-12-09, **s56: the engineering bar written (D93); the freeze measured to its floor; Phase C begun.**
+Last updated: 2026-12-09, **s57: live shadows only where the GPU has room; Phase C done (but C8's input split);
+Phase D's first round kept today's picture (D94).** Log: `docs/handover/sessions/2026-12-09-s57-shadows-phase-c.md`
+(read its "Carried to s58" first). Branch `s57` (on `s56`, on `s55`, on `world` = s54), **not merged, not pushed**.
+26aac46 reverted; live cascades off on Intel GPUs (decided at load), a shadow decal under the lanterns on the sand;
+move-1 stutter clearly better (frames > 100 ms median 9 → 0), freezes and load likely better, not proven. The 6-10 s
+after Go on is the test driver, not the app. Phase C: cave set, clouds' low layer, constant switches, the scroll
+journey (and the live spot glints, owner: remove), bench on demand, `world/build.ts` and `app/reveal.ts`: look proof
+identical each time; `dist` 51 MB, `boot.ts` 1,127 lines. Phone (Brave): unchanged, keeps its shadows. Open: Brave
+hides the GPU vendor (the owner's Brave keeps the cascades; second signal in s58), FSR1 for the low tier, `input.ts`.
+Next: prompt `.superpowers/coord/PROMPT-s58.md`.
+Before that: 2026-12-09, **s56: the engineering bar written (D93); the freeze measured to its floor; Phase C begun.**
 Log: `docs/handover/sessions/2026-12-09-s56-freeze-bar-and-phase-c.md` (read its "Carried to s57" first). Branch `s56`
 (on `s55`, on `world` = s54), **not merged, not pushed**. Read the technical-budget page every session (the owner's bar:
 budgets, the whole system first, web search for known patterns, root fixes, say what was not checked). The hurried
