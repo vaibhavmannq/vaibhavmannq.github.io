@@ -27,12 +27,14 @@ import {
 } from 'three/tsl';
 import {
   type Camera,
+  type Material,
   Matrix4,
   type Node,
   NoToneMapping,
   type Object3D,
   PCFShadowMap,
   RenderPipeline,
+  type RenderTarget,
   type Scene,
   WebGPURenderer,
 } from 'three/webgpu';
@@ -82,6 +84,12 @@ export interface Pipeline {
    * laptop (s12 trace).
    */
   compile(object: Object3D, opts?: { mirror?: boolean; eye?: boolean }): Promise<void>;
+  /**
+   * Build the live shadow pass's shaders for a part that casts: three builds them the first time the caster falls in a
+   * cascade, mid-frame (s56: the hurried visit's 0.5-1.7 s frames at move 1's start and end). Until the cascades exist
+   * (their first frame), the part is queued and built then.
+   */
+  compileShadow(object: Object3D): Promise<void>;
   /** The sea's mirror: from now on `compile` also builds each part for it (R38, plan M6). */
   setMirror(mirror: Mirror | null): void;
   /** How much of the near field's defocus shows (0..1; boot sets it per frame from the stop: Sunset's, Task 16j). */
@@ -165,6 +173,27 @@ export async function createPipeline(
    */
   let eyeDepth = 2;
   let eyeDepthSeen = false;
+  /** the key light, whose cascades (CSMShadowNode) draw the live shadow */
+  let keyLight: Object3D | null = null;
+  /** casters waiting for the cascades' first frame (`compileShadow`) */
+  const shadowWaiting: Object3D[] = [];
+  /**
+   * the first cascade's map, material and camera once three has set them up. r186 internals (CSMShadowNode's
+   * `_shadowNodes`): three has no public way to pre-build the shadow pass; if a later three renames them this returns
+   * null and the shadow pass builds at first draw, as before (off the frame, `buildsOffFrame`)
+   */
+  const shadowSet = () => {
+    const csm = (keyLight as { shadow?: { shadowNode?: unknown } } | null)?.shadow?.shadowNode as
+      | {
+          lights?: { shadow: { camera: Camera } }[];
+          _shadowNodes?: { shadowMap?: unknown; getShadowMaterial?: () => Material }[];
+        }
+      | undefined;
+    const node = csm?._shadowNodes?.[0];
+    const camera = csm?.lights?.[0]?.shadow.camera;
+    if (!node?.shadowMap || typeof node.getShadowMaterial !== 'function' || !camera) return null;
+    return { map: node.shadowMap as RenderTarget, material: node.getShadowMaterial(), camera };
+  };
   let mirror: Mirror | null = null;
   // the scene pass's share of the canvas (1 when not upscaling), and the bloom kept at its old cost
   const sceneScale = uniform(1);
@@ -208,6 +237,7 @@ export async function createPipeline(
     pendingBuilds: () => offFrame.size,
     setScene(scene, camera, light) {
       view = { scene, camera };
+      keyLight = light.lights.find((l) => (l as { castShadow?: boolean }).castShadow === true) ?? null;
       scenePass = pass(scene, camera);
       const raw = scenePass.getTextureNode('output');
       applyScale();
@@ -375,6 +405,9 @@ export async function createPipeline(
       renderer.setSize(width, height);
     },
     render() {
+      if (shadowWaiting.length > 0 && shadowSet()) {
+        for (const o of shadowWaiting.splice(0)) void (this as Pipeline).compileShadow(o);
+      }
       if (aaNow === 'taau' && view) {
         const cam = view.camera;
         cam.updateMatrixWorld();
@@ -480,6 +513,47 @@ export async function createPipeline(
         for (const o of culled) o.frustumCulled = true;
       }
       await Promise.all(builds);
+    },
+    compileShadow(object) {
+      if (!LIVE_SHADOWS || !view) return Promise.resolve();
+      const set = shadowSet();
+      // not awaited: nothing is drawn behind the loading screen until a frame, and that frame sets the cascades up
+      if (!set) {
+        shadowWaiting.push(object);
+        return Promise.resolve();
+      }
+      const scene = view.scene;
+      // the shadow pass as three draws it (ShadowNode.updateShadow): the light's shadow material over every caster,
+      // into the cascade's map with no MRT, seen by the cascade's camera; the cascades share their shaders
+      const previous = { target: renderer.getRenderTarget(), mrt: renderer.getMRT(), over: scene.overrideMaterial };
+      // every caster is built, wherever it is and whether it shows yet: a part's hidden children (a place's own plants,
+      // shown as the flight nears) cast once shown, and compileAsync skips what is hidden or out of view
+      const culled: Object3D[] = [];
+      const hidden: Object3D[] = [];
+      object.traverse((o) => {
+        if (o.frustumCulled) {
+          culled.push(o);
+          o.frustumCulled = false;
+        }
+        if (!o.visible && o !== object) {
+          hidden.push(o);
+          o.visible = true;
+        }
+      });
+      let build: Promise<unknown>;
+      try {
+        renderer.setMRT(null);
+        renderer.setRenderTarget(set.map);
+        scene.overrideMaterial = set.material;
+        build = renderer.compileAsync(object, set.camera, scene);
+      } finally {
+        scene.overrideMaterial = previous.over;
+        renderer.setRenderTarget(previous.target);
+        renderer.setMRT(previous.mrt);
+        for (const o of culled) o.frustumCulled = true;
+        for (const o of hidden) o.visible = false;
+      }
+      return build.then(() => undefined);
     },
     async warmUp() {
       if (!view) return;

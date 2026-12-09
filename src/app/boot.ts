@@ -303,8 +303,11 @@ async function compileFor(app: App, part: WorldPart, name: string): Promise<void
   part.object.visible = true;
   const t0 = performance.now();
   try {
-    // the sea is never drawn in its own mirror
-    await app.pipeline?.compile(part.object, { mirror: name !== 'sea' });
+    // the sea is never drawn in its own mirror; a caster's shadow pass is built beside its own (s56)
+    await Promise.all([
+      app.pipeline?.compile(part.object, { mirror: name !== 'sea' }),
+      LIVE_SHADOWS && LIVE_CASTERS.test(name) ? app.pipeline?.compileShadow(part.object) : undefined,
+    ]);
   } finally {
     part.object.visible = shown;
     // S1 (s45): each part's compile on the page's timeline (devtools, or performance.getEntriesByType('measure'))
