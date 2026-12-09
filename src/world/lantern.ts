@@ -18,6 +18,7 @@ import {
   AdditiveBlending,
   BoxGeometry,
   BufferGeometry,
+  CustomBlending,
   DoubleSide,
   Float32BufferAttribute,
   Group,
@@ -25,7 +26,9 @@ import {
   MeshBasicNodeMaterial,
   type Node,
   PlaneGeometry,
+  SrcColorFactor,
   type Vector3,
+  ZeroFactor,
 } from 'three/webgpu';
 import type { FrameState } from '../journey/timeline';
 import { toThree, type Vec3 } from '../journey/types';
@@ -49,6 +52,10 @@ const FLOAT_H = 0.05;
  */
 const OLD_LANTERN = false;
 const FLOAT_W = 0.31;
+/** the blob shadow's darkness under the float (0..1), by eye against the live shadow it stands in for */
+const BLOB_STRENGTH = 0.6;
+/** the shadow's colour on the sand: the sky's warm fill, not black */
+const BLOB_TINT = vec3(0.25, 0.2, 0.17);
 const FLOAT_HH = 0.022;
 
 /** The flame's brightness factor: steady in calm air, a ~10 Hz shiver from force 2 (reference book §7). Pure. */
@@ -224,6 +231,11 @@ export interface LanternOptions {
   inPlay?: (s: FrameState) => boolean;
   /** its brightness in this frame (default 1) */
   level?: (s: FrameState) => number;
+  /**
+   * A soft shadow decal on the sand in front of it, for GPUs without the live shadow cascades (quality/gpu.ts): the
+   * fake shadow of the three.js manual ("Shadows"), so it stays grounded without a shadow pass.
+   */
+  blob?: boolean;
 }
 
 const atGolden = (s: FrameState) => s.a === 0 && (s.kind === 'stop' || s.t < 0.6);
@@ -264,6 +276,38 @@ export function createLantern(opts: LanternOptions = {}): Lantern {
   streak.position.z = 0.2;
   const pivot = new Group();
   pivot.add(streak);
+  let blob: Mesh | null = null;
+  if (opts.blob) {
+    // A multiply decal drawn with the opaque parts, just after the sand (renderOrder 1): it darkens the sand as the
+    // live shadow did, and the sea's sheet of water in the swash is drawn over it as it was over the shadow. (Drawn
+    // as a transparent part, the sheet washed it out.)
+    const blobMat = new MeshBasicNodeMaterial({
+      depthWrite: false,
+      blending: CustomBlending,
+      blendSrc: ZeroFactor,
+      blendDst: SrcColorFactor,
+      // the beach rises toward the camera: a depth offset keeps the flat decal over the sand (the three.js decals
+      // example's polygonOffset)
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
+    });
+    blobMat.name = 'lantern.blobMat';
+    // long and lantern-wide toward the camera, as the low sun behind the lantern cast it: darkest at the float's
+    // front foot (uv.y 1), gone ~1 m out and at the sides
+    const along = uv().y;
+    const across = abs(uv().x.sub(0.5)).mul(2);
+    const shade = float(1)
+      .sub(smoothstep(0.35, 1.0, across))
+      .mul(smoothstep(0.0, 0.85, along))
+      .mul(BLOB_STRENGTH);
+    blobMat.colorNode = mix(vec3(1), BLOB_TINT, shade);
+    blob = new Mesh(new PlaneGeometry(0.52, 1.0), blobMat);
+    blob.rotation.x = -Math.PI / 2;
+    blob.position.set(0, 0.01, 0.55);
+    blob.renderOrder = 1;
+    pivot.add(blob);
+  }
 
   const group = new Group();
   const body = new Group();
@@ -304,7 +348,7 @@ export function createLantern(opts: LanternOptions = {}): Lantern {
     },
     setTier() {},
     dispose() {
-      for (const m of [paper, floatMesh, streak]) {
+      for (const m of [paper, floatMesh, streak, ...(blob ? [blob] : [])]) {
         m.geometry.dispose();
         (m.material as MeshBasicNodeMaterial).dispose();
       }

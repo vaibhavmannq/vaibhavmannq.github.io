@@ -1132,7 +1132,9 @@ export async function boot(): Promise<App> {
   // Golden's paper lantern, the first near layer (plan M2.5 Task 7), and the glints of its spots: no download, so
   // they join with the first view.
   // Both are compiled before they join, so opening anywhere else they never compile mid-flight (final review M7).
-  const lantern = createLantern();
+  // no live shadow on this GPU: the lanterns on the sand get a blob shadow instead
+  const blob = pipeline?.liveShadows !== true;
+  const lantern = createLantern({ blob });
   const LIVE_SPOTS = SPOTS;
   const glints = createSpotGlints(LIVE_SPOTS);
   // The lantern thread (plan M3 Task 5): the lantern claimed at Golden drifts among Dusk's and rests in First light's
@@ -1169,6 +1171,7 @@ export async function boot(): Promise<App> {
   const [fl, sr] = [STOP_IDS.indexOf('firstlight'), STOP_IDS.indexOf('sunrise')];
   const shallows = createLantern({
     at: SHALLOWS_AT,
+    blob,
     // claimed or not (s47, owner: "add lantern from golden hour in sunrise too"): the ride ends on the lantern it
     // began with; from the whole flight into First light, so it is a far speck (~1 px) when it first draws
     inPlay: (s) =>
