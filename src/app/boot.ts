@@ -14,14 +14,13 @@ import { blendHours, HOURS } from '../journey/hours';
 import { createLook, dragEnded, touchIntent } from '../journey/look';
 import { REST_STILLS, REST_STOPS } from '../journey/scenes';
 import { SHOTS } from '../journey/shots';
-import { STOPS, } from '../journey/stops';
+import { STOPS } from '../journey/stops';
 import { loadThread, saveThread } from '../journey/thread';
 import { buildTrack, type FrameState, frameAt, stopCentre, type Track } from '../journey/timeline';
 import { STOP_IDS, type StopId, toThree, type Vec3 } from '../journey/types';
 import { WIND_DEFAULTS } from '../journey/wind';
 import { installLoadingScreen, LD_STALL_MS, type LoadingScreen, loadingOn, mayLeave, settled } from '../loading/screen';
 import { mountFlightUi } from '../overlay/flightUi';
-import { installHud } from '../overlay/hud';
 import { targetFromLocation } from '../overlay/links';
 import { installNightCursor } from '../overlay/nightCursor';
 import { createProjectCard } from '../overlay/projectCard';
@@ -69,7 +68,7 @@ import {
   patchCut,
   withPatch,
 } from '../world/heights';
-import { createLantern, } from '../world/lantern';
+import { createLantern } from '../world/lantern';
 import { createDuskLanterns, SHALLOWS_AT } from '../world/lanterns';
 import { createLife, lifeWeight } from '../world/life';
 import {
@@ -102,7 +101,6 @@ import { highSheetScale, loadVolHigh } from '../world/volClouds';
 import { shellGeometrySteps, shellLedgePlants, shellTop } from '../world/wallShell';
 import { createWaterfall } from '../world/waterfall';
 import { updateField, WIND_ON, wakeWater } from '../world/windField';
-import { installBench } from './bench';
 import { detectCapabilities } from './capabilities';
 import { createLoop } from './loop';
 import { readParams } from './params';
@@ -1681,8 +1679,11 @@ export async function boot(): Promise<App> {
     void joinLate();
   }
   void last;
-  installBench(app);
-  if (params.hud) installHud(app);
+  // the measuring tools (bench.ts: `window.__census`, `__benchFlight`, …) and the HUD: only for `?hud`, `?gpu` or a dev
+  // server, loaded on demand so they stay out of the visitor's bundle (C6)
+  if (params.hud || params.gpu || import.meta.env.DEV)
+    void import('./bench').then(({ installBench }) => installBench(app));
+  if (params.hud) void import('../overlay/hud').then(({ installHud }) => installHud(app));
   // the night cursor (plan M8 Task 8): a glow with a short trail in the night hours, mouse only
   const nightCursor = installNightCursor();
   if (nightCursor) app.onFrame.push((state, _now, dtMs) => nightCursor.update(state, dtMs));

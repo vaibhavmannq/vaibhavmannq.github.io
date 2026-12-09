@@ -37,7 +37,7 @@ export interface CensusRow {
 declare global {
   interface Window {
     /** Fly the whole night linearly over `seconds` at a tier, counting every rendered frame (s02's method). */
-    __flight(tier: (typeof TIER_NAMES)[number], seconds: number): Promise<FlightResult>;
+    __benchFlight(tier: (typeof TIER_NAMES)[number], seconds: number): Promise<FlightResult>;
     /** One frame at every stop: draws, triangles and distinct materials (spec §14). */
     __census(): Promise<CensusRow[]>;
     /** The part (and object) that draws with material `id` (a pipeline label's number), for first-build hunts. */
@@ -330,7 +330,7 @@ export function installBench(app: App): void {
     };
   };
 
-  window.__flight = async (tierName, seconds) => {
+  window.__benchFlight = async (tierName, seconds) => {
     const tier = TIER_NAMES.indexOf(tierName) as Tier;
     if (tier >= 0) app.setTier(tier);
     await app.stageB;
