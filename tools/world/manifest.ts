@@ -77,7 +77,6 @@ const manifest: Manifest = {
     ring: base.ring,
     dressing: base.dressing,
     aurora: base.aurora,
-    cave: base.cave,
     arch: base.arch,
     stacks: base.stacks,
     cliffs: base.cliffs,

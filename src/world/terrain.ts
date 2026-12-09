@@ -358,7 +358,6 @@ export function createTerrain(
   colour: Texture,
   meta: { heights: GridMeta; ring: RingMeta },
   sky: Sky,
-  cut?: { x: number; y: number; rx: number; ry: number },
   fresh?: FreshWater,
   light?: Pick<
     LightUniforms,
@@ -541,12 +540,6 @@ export function createTerrain(
   // No baked sky share on the ground (s30, R225): it barely read in any of the 90 views and cost the phone a tier's worth of
   // reads on every ground pixel at every hour. The plants keep theirs (one read gives both).
   material.metalnessNode = float(0);
-  if (cut) {
-    // The cave's own shell and floor stand here; the 8 m ground grid cannot hold its cut floor (the M0/M1 "pit").
-    const e = wxy.sub(vec2(cut.x, cut.y)).div(vec2(cut.rx, cut.ry)).length();
-    material.alphaTest = 0.5;
-    material.opacityNode = step(1, e);
-  }
 
   const group = new Group();
   // the base grid in 5 × 5 tiles the camera and the mirror can skip (s33, R252)

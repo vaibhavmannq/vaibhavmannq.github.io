@@ -40,7 +40,6 @@ export const PART_STOPS: Record<string, ReadonlySet<StopId>> = {
   pebbles: new Set(['golden', 'firstlight']),
   shallows: new Set(['firstlight', 'sunrise']),
   plankton: new Set(['bluehour']),
-  nearrocks: new Set(['bluehour']),
   caps: new Set(['bluehour']),
 };
 

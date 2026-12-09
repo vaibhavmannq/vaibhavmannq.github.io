@@ -14,7 +14,6 @@ import { blendHours, HOURS } from '../journey/hours';
 import { createLook, dragEnded, touchIntent } from '../journey/look';
 import { follow, LEAD_SCREENS, rideMs } from '../journey/pace';
 import { nearDistance, PARALLAX_RATE, parallaxOffset, parallaxWeight } from '../journey/parallax';
-import { canSwap } from '../journey/passages';
 import { REST_STILLS, REST_STOPS } from '../journey/scenes';
 import { SHOTS } from '../journey/shots';
 import { SPOT_WALK_MS, SPOTS, type SpotPath, sampleSpot, spotsAt, spotsOpen } from '../journey/spots';
@@ -22,7 +21,6 @@ import { STOPS, stopIndex } from '../journey/stops';
 import { loadThread, saveThread } from '../journey/thread';
 import { buildTrack, type FrameState, frameAt, nearestStop, type Track } from '../journey/timeline';
 import { STOP_IDS, type StopId, toThree, type Vec3 } from '../journey/types';
-import { createWalk } from '../journey/walk';
 import { WIND_DEFAULTS } from '../journey/wind';
 import { installLoadingScreen, LD_STALL_MS, type LoadingScreen, loadingOn, mayLeave, settled } from '../loading/screen';
 import { mountFlightUi } from '../overlay/flightUi';
@@ -50,8 +48,6 @@ import { type AuroraData, createAurora } from '../world/aurora';
 import { loadBakedMaps, nearTapsFor } from '../world/baked';
 import { BOWL, bowlPrisms, createBowl, fallsLayout, ledgePlants, rimTrees } from '../world/bowl';
 import { capInstances } from '../world/caps';
-import { CAVE_NEW, caveLightSliced, caveLure, createCave, decodeCave, fungiLightSliced } from '../world/cave';
-import { caveFloorSite, floorGeometry, fungiClusters, scatterFloor } from '../world/caveFloor';
 import { createCliffs, decodeCliffs } from '../world/cliffs';
 import { type CardMeta, cardAtlasTexture, cloudMapTexture, createCloudCards, fillCloudMap } from '../world/cloudCards';
 import { createCloudSea, DECK_OUTER } from '../world/cloudSea';
@@ -95,20 +91,9 @@ import {
 } from '../world/light';
 import { createMeadow, EYE_ONLY_LAYER, PLANT_STOPS } from '../world/meadow';
 import { createMist } from '../world/mist';
-import { createNearRocks, NEAR_ROCKS_ON } from '../world/nearRocks';
 import { createNightLife, NIGHT_REEDS_ON, nightLure, nightWeight } from '../world/nightlife';
 import type { WorldFrame, WorldPart } from '../world/part';
 import { joinedShare, missingOnTheWay, openingParts, PART_STOPS, partOrder } from '../world/partOrder';
-import {
-  buildPassage,
-  junctionVisible,
-  openShell,
-  PASSAGE_END,
-  passageFrame,
-  passageSite,
-  shellSampler,
-  WALK_DEPTH,
-} from '../world/passage';
 import { createPeaks } from '../world/peaks';
 import { createPebbles } from '../world/pebbles';
 import { createPlankton, planktonStirs, waterline } from '../world/plankton';
@@ -116,18 +101,14 @@ import { createProjectLanterns } from '../world/projectLanterns';
 import { createRidge, ridgeHeight, scatterRidge } from '../world/ridge';
 import { PLANT_STRIDE, scatterCoveSteps } from '../world/scatter';
 import { createSea, heightTexture, SEA_MODE } from '../world/sea';
-import { createSetStreamer, type SetStreamer } from '../world/setStreamer';
-import { SET_PARTS, wantedSets } from '../world/sets';
 import { createSky, type Sky } from '../world/sky';
 import type { SkyMode } from '../world/skyClouds';
-import { createSkylight, openRoof, roofAbove, SKYLIGHT } from '../world/skylight';
 import { createSpotGlints } from '../world/spotGlints';
 import { createStacks, decodeStacks, stacksMetaFor } from '../world/stacks';
 import { STIR_N, STIR_SPACING, stir, waterHit } from '../world/stir';
 import { loadSurfaces, scansFor } from '../world/surface';
 import { baseGeometrySteps, createTerrain } from '../world/terrain';
 import { scatterTussocks } from '../world/tussocks';
-import { createVines, vineLeaves } from '../world/vines';
 import { highSheetScale, loadVolHigh, loadVolNoise, volCloudsOn } from '../world/volClouds';
 import { shellGeometrySteps, shellLedgePlants, shellTop, wallKind } from '../world/wallShell';
 import { createWaterfall } from '../world/waterfall';
@@ -181,14 +162,6 @@ export interface App {
   /** The base's parts by name, once loadBase has built them (Go on waits for the next rest's). */
   baseNames: Set<string>;
   addPart(part: WorldPart, name: string): void;
-  /** Takes a part out of the scene and the loop (a released close-up set); the caller disposes it. */
-  removePart(part: WorldPart, name: string): void;
-  /** Each place's close-up set, built on demand (world-to-100 Task 4); registered by loadBase. */
-  readonly setBuilders: Map<StopId, () => Promise<[string, WorldPart][]>>;
-  /** loadBase calls this once the builders are registered (or the base failed). */
-  setsRegistered(): void;
-  /** The close-up set streamer, once the world runs (bench `__sets`). */
-  streamer: SetStreamer | null;
   /** Called after every rendered frame (HUD, overlay). */
   onFrame: ((frame: FrameState, nowMs: number, dtMs: number) => void)[];
   /** Show the renders at the stops (`?stills=off` and the HUD turn them off). */
@@ -208,8 +181,6 @@ const REVEAL_WAIT_MS = 3000;
 /** The hairline under the name (owner-sites: Originkit "Hairline Loader"): 0..1 of the first view loaded. */
 /** The first view's load share, 0..1, as last shown. */
 let loadShare = 0;
-/** A visitor rests this long at a place before the next place's set is fetched. */
-const REST_BEFORE_FETCH_MS = 1500;
 /** Resolves on the next animation frame. */
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 /**
@@ -311,19 +282,6 @@ async function compileFor(app: App, part: WorldPart, name: string): Promise<void
   }
 }
 
-/** Resolves once place `id`'s close-up set is shown (at once if it has none), or after `capMs`. */
-function setShown(app: App, id: StopId | undefined, capMs: number): Promise<void> {
-  if (!id || SET_PARTS[id].length === 0) return Promise.resolve();
-  const by = performance.now() + capMs;
-  return new Promise((resolve) => {
-    const check = () => {
-      if (app.streamer?.state(id) === 'shown' || performance.now() >= by) resolve();
-      else requestAnimationFrame(check);
-    };
-    check();
-  });
-}
-
 async function compileThenAdd(app: App, part: WorldPart, name: string): Promise<void> {
   try {
     await compileFor(app, part, name);
@@ -372,7 +330,6 @@ async function loadBase(
 ): Promise<void> {
   const dressingMeta = app.manifest.base.dressing;
   const auroraMeta = app.manifest.base.aurora;
-  const caveMeta = app.manifest.base.cave;
   const archMeta = app.manifest.base.arch;
   const stacksMeta = stacksMetaFor(app.manifest.base);
   const cliffsMeta = app.manifest.base.cliffs;
@@ -417,8 +374,6 @@ async function loadBase(
       () => undefined,
     ),
   ]);
-  // D78 (one flight, spec §2): the cave is removed: no set, no cut in the ground (its data stays until F6 deletes it)
-  const caveShot = undefined as typeof SHOTS.beforedawn.cave | undefined;
   const meta = app.manifest.base;
   const heights = new Uint16Array(heightsBuf);
   const patches = await patchesLoaded;
@@ -429,7 +384,6 @@ async function loadBase(
   app.nearM = STOPS.map((s) =>
     nearDistance(s.cam, s.landscape.yaw, s.landscape.pitch, fovFor(s.landscape.lens, 16 / 9), heightAt),
   );
-  const cut = caveShot && caveMeta ? { x: caveShot.x, y: caveShot.y, rx: 12.2, ry: 10.2 } : undefined;
   // Night's lagoon is fed by the falls, not the sea: no tide bands there (rock.ts). Its middle lies between the pool
   // and the camera; 120 m reaches the bowl's walls.
   // s18: the bowl's own middle (plan M5 Task 1); its walls stand 34-48 m out, the crater's 8 m slopes up to 70 m.
@@ -455,7 +409,6 @@ async function loadBase(
     colour,
     meta,
     sky,
-    cut,
     lagoon,
     light,
     baseGeo,
@@ -588,94 +541,6 @@ async function loadBase(
   // the falls in two tiers come from the bowl's alcove (plan M5 Task 2)
   if (night.falls) parts.push(['falls', createWaterfall(fallsLayout(), light)]);
   performance.mark('b:falls');
-  // Before dawn's cave is its place's close-up set (world-to-100 Task 4, R211): fetched while resting at Midnight,
-  // compiled off-screen, shown inside the ride's passage, released two places on.
-  if (caveShot && caveMeta)
-    app.setBuilders.set('beforedawn', async () => {
-      const parts: [string, WorldPart][] = [];
-      // built a step per frame (s28, phone: in one block it froze the arrival at Midnight for 552 ms)
-      const steps: [string, number][] = [];
-      let stepAt = performance.now();
-      const breathe = async (name: string) => {
-        steps.push([name, Math.round(performance.now() - stepAt)]);
-        await nextFrame();
-        stepAt = performance.now();
-      };
-      const caveBuf = await fetchBinary(caveMeta.file);
-      stepAt = performance.now();
-      const caveParts = decodeCave(caveBuf, caveMeta);
-      await breathe('decode');
-      // Before dawn starts deeper (plan M7 Task 1): a passage of columns behind the chamber, its back wall opened
-      const site = passageSite(caveShot, SHOTS.beforedawn);
-      const mouthOpen = caveParts.shell.open;
-      caveParts.shell.open = openShell(caveParts.shell.position, mouthOpen, site);
-      caveParts.shell.open = openRoof(caveParts.shell.position, caveParts.shell.open);
-      parts.push(['skylight', createSkylight(caveShot, sky, roofAbove(caveParts.shell.position, SKYLIGHT))]);
-      await breathe('shell');
-      const passage = buildPassage(
-        site,
-        shellSampler(caveParts.shell.position, site),
-        surface,
-        caveShot.floor,
-        caveShot,
-      );
-      await breathe('passage');
-      const frame = passageFrame(site);
-      const inPassage = (x: number, y: number) => {
-        const s = frame.along(x - caveShot.x, y - caveShot.y);
-        return s > 0 && s < PASSAGE_END + 1 && Math.abs(frame.lateral(x - caveShot.x, y - caveShot.y)) < 4;
-      };
-      // its floor: cobbles, boulders and column stumps (plan M7 Task 4)
-      const floorStones = scatterFloor(
-        caveFloorSite({
-          ...frame,
-          halfW: 2.6,
-          passageEnd: PASSAGE_END,
-          walkDepth: WALK_DEPTH,
-          pool: { x: caveShot.pool.x - caveShot.x, y: caveShot.pool.y - caveShot.y, r: CAVE_NEW ? 3.7 : 3.2 },
-        }),
-        [-9.5, -26, 9.5, 9.5],
-      );
-      await breathe('floor');
-      const stones = floorGeometry(floorStones);
-      await breathe('stones');
-      // the fungi in clusters (plan M7 Task 5), in place of cave.bin's ring along the floor's edge
-      caveParts.fungi = fungiClusters({
-        shell: caveParts.shell.position,
-        passage,
-        stones: floorStones,
-        along: frame.along,
-        lateral: frame.lateral,
-      });
-      await breathe('fungi');
-      // vines on the mouth's lip (plan M7 Task 6), their own small draw
-      parts.push(['vines', createVines(vineLeaves(caveParts.shell.position, mouthOpen, 2.9), caveShot, sky)]);
-      await breathe('vines');
-      const caveExtras = {
-        passage,
-        inPassage,
-        mouthOpen,
-        throughJunction: junctionVisible(site),
-        alongOf: frame.along,
-        stones,
-        skylight: SKYLIGHT,
-      };
-      // the mouth's light, a slice of vertices per frame (s28: 529 ms in one block on the phone)
-      const caveLit = await caveLightSliced(caveParts, caveExtras, nextFrame);
-      await breathe('light');
-      const fungiGlow = {
-        shell: await fungiLightSliced(caveParts.shell.position, caveParts.fungi, nextFrame),
-        floor: await fungiLightSliced(caveParts.floor.position, caveParts.fungi, nextFrame),
-        passage: await fungiLightSliced(passage.position, caveParts.fungi, nextFrame),
-        stones: await fungiLightSliced(stones.position, caveParts.fungi, nextFrame),
-      };
-      await breathe('glow');
-      parts.push(['cave', createCave(caveParts, caveShot, sky, light, { ...caveExtras, light: caveLit, fungiGlow })]);
-      await breathe('cave');
-      (window as unknown as { __caveSteps?: [string, number][] }).__caveSteps = steps;
-      return parts;
-    });
-  app.setsRegistered();
   const maps = await bakedMaps;
   if (maps) {
     light.baked.setMaps(maps.meta, maps.coarse, maps.fine);
@@ -763,10 +628,6 @@ async function loadBase(
       console.warn('the cove pack failed to load', error);
     }
   })();
-  // Blue hour's near rocks (plan world-to-100 Task 19g): off since s36's review (NEAR_ROCKS_ON); when on, made here with
-  // the rock material, so they join at once; their waterline sparks join the plankton below
-  const nearRocks = NEAR_ROCKS_ON ? createNearRocks(drawn, rock) : undefined;
-  const nearJoined = nearRocks ? compileThenAdd(app, nearRocks.part, 'nearrocks') : Promise.resolve();
   const rockReady = (async () => {
     try {
       const [archBuf, stacksBuf] = await Promise.all([
@@ -793,7 +654,7 @@ async function loadBase(
       capsFound(new Float32Array(caps.flatMap((c) => Array.from(c))));
       const all = new Float32Array(feet.reduce((n, a) => n + a.length, 0));
       feet.reduce((o, a) => (all.set(a, o), o + a.length), 0);
-      joins.push(compileThenAdd(app, createPlankton(all, reducedMotion, nearRocks?.ring), 'plankton'));
+      joins.push(compileThenAdd(app, createPlankton(all, reducedMotion), 'plankton'));
       await Promise.all(joins);
     } catch (error) {
       console.warn('the headland rock failed to load', error);
@@ -832,9 +693,6 @@ async function loadBase(
   };
   performance.mark('boot:built');
   await staggered(here);
-  // opening at a place with a close-up set, that set compiles before the rest of the world (R211: it competed with the
-  // second wave and missed the first view's 3 s cap at Before dawn)
-  await setShown(app, stop, REVEAL_WAIT_MS);
   // B2 (s54): the far wave starts once the loading screen has gone; started as the opening wave ended, its compiles kept
   // the world from running calm and froze the screen's exit (a 2-3 s frame as the aurora compiled)
   await farGate;
@@ -846,7 +704,7 @@ async function loadBase(
     order.filter((n) => !here.includes(n)),
     true,
   );
-  await Promise.all([rockReady, coveReady, nearJoined]);
+  await Promise.all([rockReady, coveReady]);
 }
 
 /** Starts the site: the name is already on screen (index.html); the world fades in under it when ready. */
@@ -985,10 +843,6 @@ export async function boot(): Promise<App> {
   }
 
   const parts: WorldPart[] = [];
-  let setsIn: () => void = () => undefined;
-  const setsRegisteredP = new Promise<void>((resolve) => {
-    setsIn = resolve;
-  });
   const named = new Map<string, WorldPart>();
   let tier: Tier = params.tier ?? bootTier(caps);
   /** The tier the visit started at: the loading screen hands it back (s45: behind it the governor read the load's stalls
@@ -1050,16 +904,6 @@ export async function boot(): Promise<App> {
       scene.add(part.object);
       part.setTier(settings(tier));
     },
-    removePart(part, name) {
-      const i = parts.indexOf(part);
-      if (i >= 0) parts.splice(i, 1);
-      if (named.get(name) === part) named.delete(name);
-      app.joined.delete(name);
-      scene.remove(part.object);
-    },
-    setBuilders: new Map(),
-    setsRegistered: () => setsIn(),
-    streamer: null,
     onFrame: [],
     stills: params.stills,
     stageB: Promise.resolve(),
@@ -1079,8 +923,7 @@ export async function boot(): Promise<App> {
     },
   });
   // With no GPU nothing shows the skies, so jumps never wait for them (review I5).
-  if (pipeline)
-    jumps.ready = (i) => Promise.all([skies.ready(i), setShown(app, STOP_IDS[i], 3000)]).then(() => undefined);
+  if (pipeline) jumps.ready = (i) => skies.ready(i);
   const mode: SkyMode = 'cards';
   // s43b: the volumetric clouds (`?sky=vol`): their noise arrives before the sky is built (8.5 MB; no cards with them)
   const volNoise = volCloudsOn() ? await loadVolNoise(`${WORLD}clouds/`).catch(() => null) : null;
@@ -1402,11 +1245,6 @@ export async function boot(): Promise<App> {
   );
   window.addEventListener('pointercancel', letGo, { passive: true });
 
-  // Before dawn walks from deep in the passage toward the mouth while resting (plan M7 Task 2); `?walk=0..1` holds it
-  // at one place for shots
-  const dawnIndex = stopIndex('beforedawn');
-  const stopWalk = createWalk(dawnIndex);
-  const lurePointer: [number, number] = [0, 0];
   // The four scenes (vision D79/D80; journey/flight.ts, flightPath.ts): the flight rests at each scene until the viewer
   // goes on (Go on, a click, Space, Enter, →), goes back (Back, ←) or pauses a move (Pause, P, Esc). During a move the
   // pointer (or a tilted phone, or a finger held down) steers a little; holding a button, a finger or Space slows it.
@@ -1732,8 +1570,7 @@ export async function boot(): Promise<App> {
     const state = holdHour(frameAt(track, u, caps.reducedMotion));
     setHourTint(state);
     const timeS = (nowMs - startedAt) / 1000;
-    const walkS = stopWalk.step(state, dtS, caps.reducedMotion);
-    const pose = poseAt(state, paths, camera.aspect, timeS, caps.reducedMotion, walkS);
+    const pose = poseAt(state, paths, camera.aspect, timeS, caps.reducedMotion);
     // A spot's walk (plan M2.5 Task 7): along its baked path at 1.2 m/s, eased at both ends; scrolling on leaves from
     // wherever you are, easing back to the journey's path.
     const here = walk && state.resting && state.a === stopIndex(walk.spot.stop);
@@ -1866,16 +1703,6 @@ export async function boot(): Promise<App> {
         }
       }
     }
-    // Before dawn's fungi brighten along the pointer's ray (plan M7 Task 5): up while it moves, fading over ~2 s
-    const atDawn = state.a === dawnIndex || state.b === dawnIndex;
-    const moved = pointerSeen && (pointer[0] !== lurePointer[0] || pointer[1] !== lurePointer[1]);
-    lurePointer[0] = pointer[0];
-    lurePointer[1] = pointer[1];
-    if (atDawn && moved && !caps.reducedMotion) {
-      const d = ray.set(pointer[0], pointer[1], 0.5).unproject(camera).sub(camera.position).normalize();
-      caveLure.dir = [d.x, d.y, d.z];
-      caveLure.energy += (1 - caveLure.energy) * (1 - Math.exp(-dtS / 0.3));
-    } else caveLure.energy *= Math.exp(-dtS / 2);
     last = state;
     return { state, hour, pose, timeS, dtS };
   };
@@ -1905,66 +1732,15 @@ export async function boot(): Promise<App> {
     // The first view waits for what the opening stop shows (plan M8 Task 5): the poster stays up while the ground, the
     // sea and that stop's packs join, so a first visit no longer sees the lantern over a bare plane and then the land
     // snap in. Capped, so a slow connection still gets the world; the hairline under the name shows the progress.
-    // with no near rocks at Blue hour the reveal does not wait for them
-    const wanted = openingParts(STOP_IDS[start.a] ?? 'golden').filter((n) => n !== 'nearrocks' || NEAR_ROCKS_ON);
+    const wanted = openingParts(STOP_IDS[start.a] ?? 'golden');
     const revealBy = performance.now() + REVEAL_WAIT_MS;
     showProgress(0.3);
-
-    // Close-up sets (world-to-100 Tasks 4–5): fetched ahead, compiled off-screen, shown and released in passages.
-    const setNames = new Map<WorldPart, string>();
-    const streamer = createSetStreamer({
-      async fetchSet(id) {
-        await setsRegisteredP;
-        const build = app.setBuilders.get(id);
-        if (!build) return [];
-        const built = await build();
-        for (const [n, p] of built) setNames.set(p, n);
-        return built.map(([, p]) => p);
-      },
-      async compile(ps) {
-        await Promise.all(ps.map((p) => compileFor(app, p, setNames.get(p) ?? 'set')));
-      },
-      add(ps) {
-        for (const p of ps) app.addPart(p, setNames.get(p) ?? 'set');
-      },
-      remove(ps) {
-        for (const p of ps) {
-          app.removePart(p, setNames.get(p) ?? 'set');
-          setNames.delete(p);
-        }
-      },
-    });
-    app.streamer = streamer;
-    // the next place's set is fetched only after a rest of REST_BEFORE_FETCH_MS (s28, phone: fetching on arrival froze
-    // the camera's last metres into Midnight)
-    let restSince = -1;
-    const updateSets = (state: FrameState) => {
-      const nowMs = performance.now();
-      if (!state.resting) restSince = -1;
-      else if (restSince < 0) restSince = nowMs;
-      const rested = state.resting && nowMs - restSince >= REST_BEFORE_FETCH_MS;
-      const here = STOP_IDS[state.a];
-      const own = state.kind === 'stop' && here !== undefined && SET_PARTS[here].length > 0;
-      streamer.update(
-        wantedSets(state, rested),
-        canSwap(state, {
-          reducedMotion: caps.reducedMotion,
-          firstShown: html.classList.contains('is-scene-ready'),
-          veil,
-          ownSetMissing: own && streamer.state(here) !== 'shown',
-        }),
-      );
-    };
-
-    // the opening place's set is asked for now, not on the loop's first frame (R211: that came after the reveal)
-    updateSets(start);
 
     const benchHeld = new Set<string>();
     let boostPrevT = 0.5;
     let boostPrevKind: FrameState['kind'] = 'stop';
     const loop = createLoop((nowMs, dtS) => {
       const f = frame(nowMs, dtS);
-      updateSets(f.state);
       for (const part of parts) part.update(f);
       sound.eye(f.pose.position, f.pose.yaw);
       sound.gust(gustAt(f.timeS, GUST_TIMES).amp * lifeWeight(f.state, SUNSET_INDEX));
@@ -2061,8 +1837,7 @@ export async function boot(): Promise<App> {
         performance.mark('gov:reset:base');
         governor.reset(app.tier, performance.now());
       })
-      .catch((error: unknown) => console.warn('world base failed to load', error))
-      .finally(() => app.setsRegistered());
+      .catch((error: unknown) => console.warn('world base failed to load', error));
     let lastWatch = performance.now();
     let lastStall = lastWatch;
     let wholeAt = -1;

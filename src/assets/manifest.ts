@@ -26,21 +26,6 @@ export interface DressingMeta {
   scrub: number;
 }
 
-/** The cave baked from the Blender scene (tools/world/blender/export_parts.py): the counts that lay out cave.bin. */
-export interface CaveMeta {
-  file: string;
-  shellVerts: number;
-  shellTris: number;
-  floorVerts: number;
-  floorTris: number;
-  fungi: number;
-  /** Int16 units per metre. */
-  scale: number;
-  /** The range the shell's `open` byte covers. */
-  openLo: number;
-  openHi: number;
-}
-
 /** The arch baked from the Blender scene (export_parts.py `export_arch`): the counts that lay out arch.bin. */
 export interface ArchMeta {
   file: string;
@@ -83,7 +68,6 @@ export interface Manifest {
     ring: RingMeta;
     dressing?: DressingMeta;
     aurora?: { file: string };
-    cave?: CaveMeta;
     arch?: ArchMeta;
     stacks?: StacksMeta;
     cliffs?: CliffsMeta;

@@ -39,9 +39,9 @@ export function shadowCascades(strong: boolean): number {
 }
 /** the parts that cast a live shadow (the bake has the land's, the rock's and the crowns') */
 export const LIVE_CASTERS =
-  /^(meadow|scrub|lantern|lanterns|projectLanterns|pebbles|dressing|nearrocks|crags-.*|vines|lonetree|rimtrees)$/;
+  /^(meadow|scrub|lantern|lanterns|projectLanterns|pebbles|dressing|crags-.*|lonetree|rimtrees)$/;
 /** the parts that take one (three's lit materials only) */
-export const LIVE_RECEIVERS = /^(terrain|arch|stacks|cliffs|nearrocks|crags-.*|pebbles|dressing|bowl|caps)$/;
+export const LIVE_RECEIVERS = /^(terrain|arch|stacks|cliffs|crags-.*|pebbles|dressing|bowl|caps)$/;
 
 /**
  * How much of an aurora a moon of this phase leaves (reference book §1: a bright moon washes an aurora out). A
