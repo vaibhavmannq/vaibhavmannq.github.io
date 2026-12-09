@@ -1,8 +1,177 @@
-import { float, mx_noise_float } from 'three/tsl';
+import {
+  Data3DTexture,
+  DataTexture,
+  DataUtils,
+  HalfFloatType,
+  LinearFilter,
+  NearestFilter,
+  RedFormat,
+  RepeatWrapping,
+  RGBAFormat,
+  RGFormat,
+} from 'three';
+import {
+  dot,
+  Fn,
+  float,
+  floor,
+  int,
+  ivec2,
+  mix,
+  mx_noise_float,
+  mx_noise_vec3,
+  texture3D,
+  textureLoad,
+  uint,
+  vec2,
+  vec3,
+} from 'three/tsl';
 import type { Node } from 'three/webgpu';
+import { grad2Table, grad3Table, LATTICE, valueTable3 } from '../shared/latticeNoise';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
+type V3 = Node<'vec3'>;
+
+/**
+ * Stage B3 (s59, temporary switch `?nz`): which noise the moved files read. Absent: three's MaterialX Perlin (today's
+ * look). `l`: the same gradient noise with its hash read from a 256² table (`shared/latticeNoise.ts`). `v`: the
+ * noise baked into a 64³ periodic texture (16 cells), trilinear. Compile seconds decide (spec §3); the owner judges.
+ */
+export type NoiseWay = 'mx' | 'l' | 'v';
+export const NOISE_WAY: NoiseWay = (() => {
+  if (typeof location === 'undefined') return 'mx';
+  const v = new URLSearchParams(location.search).get('nz');
+  return v === 'l' || v === 'v' ? v : 'mx';
+})();
+
+function halfTexture(data: Float32Array, w: number, h: number, channels: 1 | 2 | 4): DataTexture {
+  const half = new Uint16Array(data.length);
+  for (let i = 0; i < data.length; i++) half[i] = DataUtils.toHalfFloat(data[i] as number);
+  const t = new DataTexture(
+    half,
+    w,
+    h,
+    channels === 4 ? RGBAFormat : channels === 2 ? RGFormat : RedFormat,
+    HalfFloatType,
+  );
+  t.minFilter = t.magFilter = NearestFilter;
+  t.generateMipmaps = false;
+  t.needsUpdate = true;
+  return t;
+}
+
+let tex2: DataTexture | null = null;
+let tex3: DataTexture | null = null;
+let vol: Data3DTexture | null = null;
+const VOL = 64;
+const VOL_CELLS = 16;
+
+const fade3 = (t: V3): V3 =>
+  t
+    .mul(t)
+    .mul(t)
+    .mul(t.mul(t.mul(6).sub(15)).add(10));
+
+/**
+ * the lattice way, 3D: the corners' gradients from the table, slice z shifted by a hashed offset. Inlined, no
+ * `setLayout`: three r186 does not declare a texture read inside a laid-out function (`unresolved value
+ * 'nodeUniform0'`); the D3D compiler inlines functions anyway.
+ */
+const lattice3 = Fn(([p]: [V3]) => {
+  if (!tex3) tex3 = halfTexture(grad3Table(), LATTICE, LATTICE, 4);
+  const t = tex3;
+  const i = floor(p).toVar();
+  const f = p.sub(i).toVar();
+  const ix = int(i.x).toVar();
+  const iy = int(i.y).toVar();
+  const iz = int(i.z).toVar();
+  const offset = (z: Node<'int'>) => {
+    const h = uint(z).mul(uint(0x9e3779b1)).toVar();
+    return ivec2(int(h.shiftRight(uint(16)).bitAnd(uint(255))), int(h.shiftRight(uint(24)))).toVar();
+  };
+  const o = [offset(iz), offset(iz.add(1))];
+  const g = (dx: number, dy: number, dz: number): F => {
+    const oz = o[dz] as Node<'ivec2'>;
+    const at = ivec2(
+      ix
+        .add(dx)
+        .add(oz.x)
+        .bitAnd(LATTICE - 1),
+      iy
+        .add(dy)
+        .add(oz.y)
+        .bitAnd(LATTICE - 1),
+    );
+    return dot(textureLoad(t, at).xyz, f.sub(vec3(dx, dy, dz)));
+  };
+  const u = fade3(f).toVar();
+  return mix(
+    mix(mix(g(0, 0, 0), g(1, 0, 0), u.x), mix(g(0, 1, 0), g(1, 1, 0), u.x), u.y),
+    mix(mix(g(0, 0, 1), g(1, 0, 1), u.x), mix(g(0, 1, 1), g(1, 1, 1), u.x), u.y),
+    u.z,
+  ).mul(0.982);
+});
+
+/** the lattice way, 2D: mx's 2D gradients, the same values as mx for 0 ≤ x, y < 255 */
+const lattice2 = Fn(([p]: [V2]) => {
+  if (!tex2) tex2 = halfTexture(grad2Table(), LATTICE, LATTICE, 2);
+  const t = tex2;
+  const i = floor(p).toVar();
+  const f = p.sub(i).toVar();
+  const ix = int(i.x).toVar();
+  const iy = int(i.y).toVar();
+  const g = (dx: number, dy: number): F =>
+    dot(textureLoad(t, ivec2(ix.add(dx).bitAnd(LATTICE - 1), iy.add(dy).bitAnd(LATTICE - 1))).xy, f.sub(vec2(dx, dy)));
+  const u = f
+    .mul(f)
+    .mul(f)
+    .mul(f.mul(f.mul(6).sub(15)).add(10))
+    .toVar();
+  return mix(mix(g(0, 0), g(1, 0), u.x), mix(g(0, 1), g(1, 1), u.x), u.y).mul(0.6616);
+});
+
+function volume(): Data3DTexture {
+  if (vol) return vol;
+  const data = valueTable3(VOL, VOL_CELLS);
+  const half = new Uint16Array(data.length);
+  for (let i = 0; i < data.length; i++) half[i] = DataUtils.toHalfFloat(data[i] as number);
+  vol = new Data3DTexture(half, VOL, VOL, VOL);
+  vol.format = RedFormat;
+  vol.type = HalfFloatType;
+  vol.wrapS = vol.wrapT = vol.wrapR = RepeatWrapping;
+  vol.minFilter = vol.magFilter = LinearFilter;
+  vol.generateMipmaps = false;
+  vol.unpackAlignment = 1;
+  vol.needsUpdate = true;
+  return vol;
+}
+
+/** the value way: one trilinear read (level 0: also legal in branches and vertex shaders) */
+const value3 = (p: V3): F =>
+  texture3D(volume(), p.div(VOL_CELLS).add(0.5 / VOL))
+    .level(float(0))
+    .x.toFloat() as unknown as F;
+
+/** Perlin noise of a 3D point, about -1..1 (mx's range), by the way `?nz` picks */
+export function noise3(p: V3): F {
+  if (NOISE_WAY === 'l') return lattice3(p);
+  if (NOISE_WAY === 'v') return value3(p);
+  return mx_noise_float(p);
+}
+
+/** Perlin noise of a 2D point, about -1..1 */
+export function noise2(p: V2): F {
+  if (NOISE_WAY === 'l') return lattice2(p);
+  if (NOISE_WAY === 'v') return value3(vec3(p, 0.37));
+  return mx_noise_float(p);
+}
+
+/** three Perlin noises of a 3D point (mx_noise_vec3's range); the textured ways read three far-apart points */
+export function noise3v(p: V3): V3 {
+  if (NOISE_WAY === 'mx') return mx_noise_vec3(p);
+  return vec3(noise3(p), noise3(p.add(vec3(31.4, 47.2, 11.9))), noise3(p.add(vec3(73.1, 19.6, 53.3))));
+}
 
 /**
  * Layered noise in 0..1, centred on 0.5, like the `Fac` output of Blender's noise texture (which coast.py's
