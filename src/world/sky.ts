@@ -162,7 +162,7 @@ export function createSky(
   u: LightUniforms,
   skies: SkyStore,
   first: Texture,
-  /** s43b: the volumetric clouds' noise (`?sky=vol`), null for the cards */
+  /** the high cloud sheet's weather texture (volClouds.ts); null: no sheet */
   vol: VolNoise | null = null,
 ): Sky {
   // each slot its own binding, so the shaders built at a stop (one texture in both) serve the flights (R121)
@@ -599,7 +599,7 @@ export function createSky(
     return stars;
   });
   col = col.add(starField());
-  // s43b: the volumetric clouds over everything above (sun, moon, stars), `?sky=vol`
+  // the high cloud sheet over everything above (sun, moon, stars)
   const vc = vol
     ? createVolClouds(
         vol,

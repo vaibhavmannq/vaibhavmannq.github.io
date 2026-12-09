@@ -1,4 +1,4 @@
-import { cameraPosition, densityFogFactor, dot, fog, mix, normalize, positionWorld, smoothstep, vec3 } from 'three/tsl';
+import { cameraPosition, densityFogFactor, dot, fog, normalize, positionWorld, smoothstep, vec3 } from 'three/tsl';
 import { PerspectiveCamera, Scene, TextureLoader, Vector3 } from 'three/webgpu';
 import { fetchBinary, fetchJson, loadManifest } from '../assets/loader';
 import type { Manifest } from '../assets/manifest';
@@ -109,7 +109,7 @@ import { STIR_N, STIR_SPACING, stir, waterHit } from '../world/stir';
 import { loadSurfaces, scansFor } from '../world/surface';
 import { baseGeometrySteps, createTerrain } from '../world/terrain';
 import { scatterTussocks } from '../world/tussocks';
-import { highSheetScale, loadVolHigh, loadVolNoise, volCloudsOn } from '../world/volClouds';
+import { highSheetScale, loadVolHigh } from '../world/volClouds';
 import { shellGeometrySteps, shellLedgePlants, shellTop, wallKind } from '../world/wallShell';
 import { createWaterfall } from '../world/waterfall';
 import { updateField, WIND_ON, wakeWater } from '../world/windField';
@@ -181,8 +181,6 @@ const REVEAL_WAIT_MS = 3000;
 /** The hairline under the name (owner-sites: Originkit "Hairline Loader"): 0..1 of the first view loaded. */
 /** The first view's load share, 0..1, as last shown. */
 let loadShare = 0;
-/** Resolves on the next animation frame. */
-const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 /**
  * Lets the browser run a due frame (the lantern room) without waiting for one: a frame wait serialised the GPU's shader
  * builds and doubled the load (R216: terrain joined at 12.8 s, not 5.9).
@@ -752,12 +750,7 @@ export async function boot(): Promise<App> {
   // The overlay runs from the first frame, GPU or not: labels, stills, rail, links, touch snap (spec §2).
   let appRef: App | null = null;
   const stage = createStage(STOPS);
-  // the jump veil's opacity: close-up sets may swap behind it (passages.ts)
-  let veil = 0;
-  const jumps = createJumps(scroll, track, (opacity) => {
-    veil = opacity;
-    stage.setVeil(opacity);
-  });
+  const jumps = createJumps(scroll, track, (opacity) => stage.setVeil(opacity));
   const rail = createRail(document.getElementById('rail') as HTMLElement, STOPS, (i) => void jumps.go(i));
   /** Set by look-around when a touch turns the head; such a touch never snaps the scroll. */
   const gesture = { turned: false };
@@ -925,11 +918,9 @@ export async function boot(): Promise<App> {
   // With no GPU nothing shows the skies, so jumps never wait for them (review I5).
   if (pipeline) jumps.ready = (i) => skies.ready(i);
   const mode: SkyMode = 'cards';
-  // s43b: the volumetric clouds (`?sky=vol`): their noise arrives before the sky is built (8.5 MB; no cards with them)
-  const volNoise = volCloudsOn() ? await loadVolNoise(`${WORLD}clouds/`).catch(() => null) : null;
-  // s49: the volumetric high sheet alone over the cards (`?hs=`): its weather texture only (1 MB)
-  const highNoise = !volNoise && highSheetScale() > 0 ? await loadVolHigh(`${WORLD}clouds/`).catch(() => null) : null;
-  const sky = createSky(light, skies, blank, volNoise ?? highNoise);
+  // the high cloud sheet over the cards: its weather texture (1 MB) arrives before the sky is built
+  const highNoise = highSheetScale() > 0 ? await loadVolHigh(`${WORLD}clouds/`).catch(() => null) : null;
+  const sky = createSky(light, skies, blank, highNoise);
   // Distance fades into the sky's own horizon colour, not a separate fog colour (see sky.ts horizonAt).
   // First light's mist (plan M3 Task 3) is height fog in the same colour, folded into the one fog: no draw, and the
   // mirror pass shows it because it renders this scene. Zero at every hour but First light and Sunrise.
@@ -957,7 +948,7 @@ export async function boot(): Promise<App> {
   app.addPart(sky, 'sky');
   // Task 12 (s32, D58): the clouds, real cumulus cut from photos, standing in the world, lit by our sun; both textures
   // are built empty and filled when their files arrive (no shader rebuild), the cards fading in over a second
-  if (mode === 'cards' && !volNoise) {
+  if (mode === 'cards') {
     const atlas = cardAtlasTexture();
     const cloudMap = cloudMapTexture();
     const cards = createCloudCards(light, atlas, (d, dark) => sky.colorAt(d, dark), cloudMap);
