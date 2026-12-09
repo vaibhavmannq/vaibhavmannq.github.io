@@ -10,6 +10,7 @@ import {
 } from 'three/webgpu';
 import { toThree, type Vec3 } from '../journey/types';
 import type { Tier } from '../quality/tiers';
+import type { BakedDecodeReply, BakedDecodeRequest } from './bakedDecode.worker';
 import { slotTexture } from './slotTexture';
 
 /**
@@ -458,8 +459,44 @@ export function createBakedLight() {
 
 export type BakedLight = ReturnType<typeof createBakedLight>;
 
-/** Reads a PNG's pixels exactly (no colour management, no premultiplying). */
-async function pixels(url: string): Promise<{ data: Uint8ClampedArray; width: number; height: number }> {
+type Decoded = { data: Uint8ClampedArray; width: number; height: number };
+
+/** The decoding worker (bakedDecode.worker.ts), made on first use; null where workers are missing (then the page decodes). */
+let decoder: Worker | null | undefined;
+const decoding = new Map<number, { resolve: (d: Decoded) => void; reject: (e: Error) => void }>();
+let decodeId = 0;
+
+function decodeWorker(): Worker | null {
+  if (decoder !== undefined) return decoder;
+  try {
+    decoder = new Worker(new URL('./bakedDecode.worker.ts', import.meta.url), { type: 'module' });
+    decoder.onmessage = (event: MessageEvent<BakedDecodeReply>) => {
+      const r = event.data;
+      const job = decoding.get(r.id);
+      decoding.delete(r.id);
+      if (!job) return;
+      if ('error' in r) job.reject(new Error(r.error));
+      else job.resolve({ data: r.data, width: r.width, height: r.height });
+    };
+  } catch {
+    decoder = null;
+  }
+  return decoder;
+}
+
+/** Reads a map's pixels exactly (no colour management, no premultiplying), in a worker where there is one. */
+function pixels(url: string): Promise<Decoded> {
+  const w = decodeWorker();
+  if (!w) return pixelsHere(url);
+  const id = ++decodeId;
+  return new Promise<Decoded>((resolve, reject) => {
+    decoding.set(id, { resolve, reject });
+    w.postMessage({ id, url: new URL(url, location.href).href } satisfies BakedDecodeRequest);
+  });
+}
+
+/** The same on the main thread (its canvas read-back waits for the GPU: a 0.3-1.6 s frame while the world draws). */
+async function pixelsHere(url: string): Promise<Decoded> {
   const blob = await (await fetch(url)).blob();
   const bmp = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const canvas = new OffscreenCanvas(bmp.width, bmp.height);
