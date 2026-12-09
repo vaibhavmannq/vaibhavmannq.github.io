@@ -18,7 +18,7 @@ import { loadThread, saveThread } from '../journey/thread';
 import { buildTrack, type FrameState, frameAt, stopCentre, type Track } from '../journey/timeline';
 import { STOP_IDS, type StopId, toThree, type Vec3 } from '../journey/types';
 import { WIND_DEFAULTS } from '../journey/wind';
-import { installLoadingScreen, LD_STALL_MS, type LoadingScreen, loadingOn, mayLeave, settled } from '../loading/screen';
+import { installLoadingScreen, type LoadingScreen, loadingOn } from '../loading/screen';
 import { mountFlightUi } from '../overlay/flightUi';
 import { targetFromLocation } from '../overlay/links';
 import { installNightCursor } from '../overlay/nightCursor';
@@ -44,7 +44,7 @@ import { EYE_ONLY_LAYER } from '../world/meadow';
 import { createMist } from '../world/mist';
 import { nightLure, nightWeight } from '../world/nightlife';
 import type { WorldFrame, WorldPart } from '../world/part';
-import { joinedShare, missingOnTheWay, openingParts } from '../world/partOrder';
+import { missingOnTheWay, openingParts } from '../world/partOrder';
 import { planktonStirs } from '../world/plankton';
 import { createProjectLanterns } from '../world/projectLanterns';
 import { createSky } from '../world/sky';
@@ -54,6 +54,7 @@ import { updateField, WIND_ON, wakeWater } from '../world/windField';
 import { detectCapabilities } from './capabilities';
 import { createLoop } from './loop';
 import { readParams } from './params';
+import { watchReveal } from './reveal';
 
 /** Sunset's place in the night (its near-field defocus, Task 16j). */
 const SUNSET_INDEX = STOP_IDS.indexOf('sunset');
@@ -1086,53 +1087,27 @@ export async function boot(): Promise<App> {
         governor.reset(app.tier, performance.now());
       })
       .catch((error: unknown) => console.warn('world base failed to load', error));
-    let lastWatch = performance.now();
-    let lastStall = lastWatch;
-    let wholeAt = -1;
-    let calmMarked = false;
-    const watchReveal = () => {
-      const share = joinedShare(new Set(app.joined.keys()), wanted);
-      showProgress(0.3 + 0.7 * share);
-      // the loading screen waits for the whole opening stop (capped), then for the world to run calm, then plays its
-      // exit over the world
-      if (loadingScreen) {
-        const now = performance.now();
-        if (now - lastWatch > LD_STALL_MS) lastStall = now;
-        lastWatch = now;
-        if (share >= 1 && wholeAt < 0) {
-          wholeAt = now;
-          performance.mark('ld:whole');
-          // s51: the audio device opens here, behind the screen, not in the first Go on (a 220 ms frame in move 1)
-          sound.prepare();
+    watchReveal({
+      joined: app.joined,
+      wanted,
+      showProgress,
+      loadingScreen,
+      pendingBuilds: () => pipeline?.pendingBuilds() ?? 0,
+      // s51: the audio device opens behind the screen, not in the first Go on (a 220 ms frame in move 1)
+      onWhole: () => sound.prepare(),
+      onShown: () => {
+        html.classList.add('is-scene-ready');
+        if (!loadingScreen) return;
+        openGate();
+        // the load's stalls say nothing about the device: start judging it now, from the tier the visit began at
+        if (params.tier === undefined) {
+          if (app.tier < startTier) applyTier(startTier);
+          performance.mark('gov:reset:whole');
+          governor.reset(app.tier, performance.now());
         }
-        // calm: no stall lately and no pipeline still building off the frame (nothing pops in after the exit)
-        if ((pipeline?.pendingBuilds() ?? 0) > 0) lastStall = now;
-        const calm = wholeAt >= 0 && settled(now, lastStall, wholeAt);
-        if (calm && !calmMarked) {
-          calmMarked = true;
-          performance.mark('ld:calm');
-        }
-        if (mayLeave(now, share) && (calm || share < 1)) {
-          performance.mark('ld:leave');
-          // the work that waits for the first view (the other hours' light maps) starts once the screen has gone, so
-          // its uploads do not stall the hand-off (s45: a 2.6 s freeze as the exit began)
-          void loadingScreen.leave().then(() => {
-            html.classList.add('is-scene-ready');
-            openGate();
-            // the load's stalls say nothing about the device: start judging it now, from the tier the visit began at
-            if (params.tier === undefined) {
-              if (app.tier < startTier) applyTier(startTier);
-              performance.mark('gov:reset:whole');
-              governor.reset(app.tier, performance.now());
-            }
-          });
-        } else requestAnimationFrame(watchReveal);
-        return;
-      }
-      if (share >= 1 || performance.now() >= revealBy) html.classList.add('is-scene-ready');
-      else requestAnimationFrame(watchReveal);
-    };
-    watchReveal();
+      },
+      revealBy,
+    });
   } else {
     void joinNear();
     void joinLate();
