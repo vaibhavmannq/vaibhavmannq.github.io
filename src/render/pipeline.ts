@@ -158,11 +158,21 @@ export async function createPipeline(
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
   }
-  const pipeline = new RenderPipeline(renderer);
-  pipeline.outputColorTransform = false;
-
+  /**
+   * B2 (s58): one RenderPipeline per output (edge smoothing x bloom), each built once at warm-up and kept. With one
+   * pipeline whose outputNode was swapped, three released the old output's programs and rebuilt the output and its RTT
+   * passes in the frame at every tier change (~35-50 ms frames in a move; s58 postsync.mjs).
+   */
+  const makeOutput = (node: Node<'vec4'>): RenderPipeline => {
+    const rp = new RenderPipeline(renderer);
+    rp.outputColorTransform = false;
+    rp.outputNode = node;
+    return rp;
+  };
   /** the graded output per edge-smoothing mode, without and with bloom */
-  const outputs = new Map<AaMode, { plain: Node<'vec4'>; glow: Node<'vec4'> }>();
+  const outputs = new Map<AaMode, { plain: RenderPipeline; glow: RenderPipeline }>();
+  /** the output drawn now (`select`) */
+  let pipeline: RenderPipeline | null = null;
   let aaNow: AaMode = aaModes[0] ?? 'off';
   let bloomOn = false;
   let view: { scene: Scene; camera: Camera } | null = null;
@@ -204,9 +214,7 @@ export async function createPipeline(
   const select = () => {
     const o = outputs.get(aaNow);
     const next = o ? (bloomOn ? o.glow : o.plain) : null;
-    if (!next) return;
-    pipeline.outputNode = next;
-    pipeline.needsUpdate = true;
+    if (next) pipeline = next;
   };
 
   return {
@@ -359,12 +367,16 @@ export async function createPipeline(
       const capped = vec4((raw as unknown as Node<'vec4'>).rgb.min(BLOOM_CAP), 1) as unknown as typeof raw;
       bloomNode = bloom(capped, 0.22, 0.45, 1.6);
       applyScale();
+      for (const o of outputs.values()) {
+        o.plain.dispose();
+        o.glow.dispose();
+      }
       outputs.clear();
       for (const mode of aaModes) {
         const color = mode === 'taau' ? temporal : direct;
         outputs.set(mode, {
-          plain: smooth(mode, grade(color as unknown as Node<'vec4'>)),
-          glow: smooth(mode, grade(color.add(bloomNode) as Node<'vec4'>)),
+          plain: makeOutput(smooth(mode, grade(color as unknown as Node<'vec4'>))),
+          glow: makeOutput(smooth(mode, grade(color.add(bloomNode) as Node<'vec4'>))),
         });
       }
       select();
@@ -409,13 +421,13 @@ export async function createPipeline(
           return get.call(contexts, r, m, d);
         };
         try {
-          pipeline.render();
+          pipeline?.render();
         } finally {
           contexts.get = get;
         }
         return;
       }
-      pipeline.render();
+      pipeline?.render();
     },
     setNearBlur(k) {
       near.on.value = nb.radius > 0 ? k : 0; // `?nb=…,0`: off (s34 phone test)
@@ -496,14 +508,17 @@ export async function createPipeline(
       // context, keyed apart from the scene pass by r186, so it was built twice (4.2 s of a fresh load)
       await (this as Pipeline).compile(view.scene, { mirror: false });
       performance.mark('warm:scene');
-      // every output this visit may switch to (the tiers' edge smoothing, bloom on and off) drawn once, hidden
+      // every output this visit may switch to (the tiers' edge smoothing, bloom on and off) drawn once, hidden; the
+      // wanted one last, since the passes the outputs share (bloom, RTTs) are set up again by each build and would be
+      // rebuilt at the first frame of any other (B2, s58)
       const [wantedBloom, wantedAa] = [bloomOn, aaNow];
-      for (const mode of aaModes)
-        for (const b of [false, true]) {
+      const modes = [...aaModes.filter((m) => m !== wantedAa), wantedAa];
+      for (const mode of modes)
+        for (const b of [!wantedBloom, wantedBloom]) {
           aaNow = mode;
           bloomOn = b;
           select();
-          pipeline.render();
+          pipeline?.render();
         }
       bloomOn = wantedBloom;
       aaNow = wantedAa;
