@@ -232,8 +232,8 @@ export interface LanternOptions {
   /** its brightness in this frame (default 1) */
   level?: (s: FrameState) => number;
   /**
-   * A soft shadow decal on the sand in front of it, for GPUs without the live shadow cascades (quality/gpu.ts): the
-   * fake shadow of the three.js manual ("Shadows"), so it stays grounded without a shadow pass.
+   * A soft shadow decal on the sand, laid away from the hour's key light, for GPUs without the live shadow cascades
+   * (quality/gpu.ts): the fake shadow of the three.js manual ("Shadows"), so it stays grounded without a shadow pass.
    */
   blob?: boolean;
 }
@@ -277,6 +277,8 @@ export function createLantern(opts: LanternOptions = {}): Lantern {
   const pivot = new Group();
   pivot.add(streak);
   let blob: Mesh | null = null;
+  /** turns the decal away from the key light, as the live shadow fell (not toward the camera, as the streak) */
+  const awayFromKey = new Group();
   if (opts.blob) {
     // A multiply decal drawn with the opaque parts, just after the sand (renderOrder 1): it darkens the sand as the
     // live shadow did, and the sea's sheet of water in the swash is drawn over it as it was over the shadow. (Drawn
@@ -293,8 +295,8 @@ export function createLantern(opts: LanternOptions = {}): Lantern {
       polygonOffsetUnits: -4,
     });
     blobMat.name = 'lantern.blobMat';
-    // long and lantern-wide toward the camera, as the low sun behind the lantern cast it: darkest at the float's
-    // front foot (uv.y 1), gone ~1 m out and at the sides
+    // long and lantern-wide, as a low sun casts it: darkest at the float's foot (uv.y 1), gone ~1 m out and at the
+    // sides
     const along = uv().y;
     const across = abs(uv().x.sub(0.5)).mul(2);
     const shade = float(1)
@@ -306,13 +308,13 @@ export function createLantern(opts: LanternOptions = {}): Lantern {
     blob.rotation.x = -Math.PI / 2;
     blob.position.set(0, 0.01, 0.55);
     blob.renderOrder = 1;
-    pivot.add(blob);
+    awayFromKey.add(blob);
   }
 
   const group = new Group();
   const body = new Group();
   body.add(paper, floatMesh);
-  group.add(body, pivot);
+  group.add(body, pivot, awayFromKey);
   const [x, h, z] = toThree(at);
   group.position.set(x, h + 0.004, z);
   group.visible = false;
@@ -345,6 +347,10 @@ export function createLantern(opts: LanternOptions = {}): Lantern {
       body.rotation.y = 0.5 + 0.04 * Math.sin(0.05 * f.timeS);
       // the streak lies between the lantern and the camera, pointing at it
       pivot.rotation.y = Math.atan2(f.pose.position[0] - group.position.x, f.pose.position[2] - group.position.z);
+      if (blob) {
+        const [kx, , kz] = toThree(f.hour.key.dir);
+        awayFromKey.rotation.y = Math.atan2(-kx, -kz);
+      }
     },
     setTier() {},
     dispose() {
