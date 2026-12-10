@@ -31,7 +31,10 @@ describe('liveShadowsFor', () => {
     expect(liveShadowsFor(hints({ vendor: 'qualcomm', coarsePointer: true }))).toBe(true);
     expect(liveShadowsFor(hints({ vendor: 'apple' }))).toBe(true);
     expect(liveShadowsFor(hints({ vendor: '' }))).toBe(true);
-    expect(liveShadowsFor(hints({ backend: 'webgl2' }))).toBe(true);
+  });
+  it('leaves them out on the WebGL2 path, whatever the GPU (owner s61: 8-12 ms a frame there, no adapter info)', () => {
+    expect(liveShadowsFor(hints({ backend: 'webgl2' }))).toBe(false);
+    expect(liveShadowsFor(hints({ backend: 'webgl2', vendor: 'nvidia' }))).toBe(false);
   });
   it('is off with no GPU path', () => {
     expect(liveShadowsFor(null)).toBe(false);
