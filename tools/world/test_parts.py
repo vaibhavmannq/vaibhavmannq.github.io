@@ -1,4 +1,4 @@
-"""Check the parts baked from the Blender scene (aurora.json, cave.bin, arch.bin) against shots.json and coast.py's
+"""Check the parts baked from the Blender scene (aurora.json, arch.bin, stacks, cliffs, grove) against shots.json and coast.py's
 pure data, without Blender."""
 import json, math, os, sys
 import numpy as np
@@ -9,12 +9,6 @@ ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 BASE = os.path.join(ROOT, "public", "world", "base")
 shots = json.load(open(os.path.join(ROOT, "src", "journey", "shots.json"), encoding="utf-8"))
 meta = json.load(open(os.path.join(BASE, "base.json"), encoding="utf-8"))
-
-
-def canonical_order(T):
-    sys.path.insert(0, os.path.join(HERE, "blender"))
-    from export_parts import canonical_tris
-    return canonical_tris(np.asarray(T, np.int64))
 
 
 def need(path):
@@ -40,29 +34,6 @@ def test_aurora():
     assert meta["aurora"]["file"] == "base/aurora.json"
 
 
-def read_cave():
-    m = meta["cave"]; cave = shots["beforedawn"]["cave"]
-    buf = open(need(os.path.join(BASE, "cave.bin")), "rb").read()
-    off = 0
-    def take(dtype, count, pad=False):
-        nonlocal off
-        a = np.frombuffer(buf, dtype, count, off); off += a.nbytes
-        if pad: off += off % 2
-        return a
-    sv, fv, nf = m["shellVerts"], m["floorVerts"], m["fungi"]
-    shell = take("<i2", sv * 3).reshape(-1, 3) / m["scale"]
-    opn = take(np.uint8, sv, True) / 255 * (m["openHi"] - m["openLo"]) + m["openLo"]
-    light = take(np.uint8, sv, True)
-    floor = take("<i2", fv * 3).reshape(-1, 3) / m["scale"]
-    flight = take(np.uint8, fv, True)
-    fungi = take("<i2", nf * 3).reshape(-1, 3) / m["scale"]
-    frad = take(np.uint8, nf, True)
-    stris = take("<u2", m["shellTris"] * 3).reshape(-1, 3)
-    ftris = take("<u2", m["floorTris"] * 3).reshape(-1, 3)
-    assert off == len(buf), (off, len(buf))
-    return m, cave, shell, opn, light, floor, flight, fungi, frad, stris, ftris
-
-
 def test_canonical_tris():
     """Blender hands out an evaluated mesh's triangles in a different order on every run; the files list them in one
     order (each from its smallest corner, winding kept, then sorted), so a re-export with no change is byte-identical."""
@@ -77,26 +48,6 @@ def test_canonical_tris():
     tri = lambda t: {tuple(np.roll(t, k)) for k in range(3)}          # the same triangle, same winding
     got = {tuple(t) for t in C}
     assert all(got & tri(t) for t in T)
-
-
-def test_cave():
-    m, cave, shell, opn, light, floor, flight, fungi, frad, stris, ftris = read_cave()
-    assert (stris == canonical_order(stris)).all(), "cave.bin's shell triangles are not in canonical order: re-export"
-    centre = np.array([0.0, 0.0, cave["centreZ"] - cave["floor"]])
-    assert np.linalg.norm(shell - centre, axis=1).max() < 13.5
-    assert stris.max() < len(shell) and ftris.max() < len(floor)
-    d = (shell[opn > 0] - centre).mean(0)
-    az = math.degrees(math.atan2(d[0], d[1]))
-    assert abs(az - cave["az"]) < 12, az                               # the mouth faces the cove
-    assert np.abs(floor[:, 2]).max() < 0.3, np.abs(floor[:, 2]).max()  # the floor sits at the cave's floor height
-    assert 150 <= len(fungi) <= 700, len(fungi)
-    assert light.min() == 0 and light.max() > 200, (light.min(), light.max())
-    # the back wall faces the mouth and is lit by it; the rock beside the mouth faces inward, away from the light
-    front = (shell - centre) @ np.array([math.sin(math.radians(cave["az"])), math.cos(math.radians(cave["az"])), 0.0])
-    solid = opn < -0.5
-    back, beside = light[solid & (front < -6)].mean(), light[solid & (front > 6)].mean()
-    assert back > 2 * beside, (back, beside)
-    assert frad.min() >= 1
 
 
 def read_arch():
@@ -486,13 +437,11 @@ def test_grove():
 if __name__ == "__main__":
     test_canonical_tris()
     test_aurora()
-    test_cave()
     test_arch()
     stacks = test_stacks()
     test_leaf_cards()
     test_cove_cliffs()
     test_grove()
-    print("ok parts: aurora", meta["aurora"], "cave", {k: meta["cave"][k] for k in ("shellVerts", "shellTris", "floorVerts", "fungi")},
-          "arch", {k: meta["arch"][k] for k in ("verts", "tris")}, "stacks", {k: meta["stacks"][k] for k in ("verts", "tris")}, stacks,
+    print("ok parts: aurora", meta["aurora"], "arch", {k: meta["arch"][k] for k in ("verts", "tris")}, "stacks", {k: meta["stacks"][k] for k in ("verts", "tris")}, stacks,
           "cliffs", {k: meta["cliffs"][k] for k in ("verts", "tris")},
           "grove", [(p["kind"], p["woodTris"], p["cards"]) for p in meta["grove"]["protos"]], "cove pack", cove_pack_bytes())
