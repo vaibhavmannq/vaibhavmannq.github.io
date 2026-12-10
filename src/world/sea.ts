@@ -96,6 +96,10 @@ const FOAM_DUSK = 0.6;
  * before. `?shk=period s,reach (m of depth, at most),line m,lace m` while tuning.
  */
 export const SH = true;
+/** TEMP s62: `?fs=1` gates the swash sheet's lace on flat shelves (see foam0). */
+const FS = new URLSearchParams(globalThis.location?.search ?? '').get('fs') === '1';
+/** TEMP s62: `?fk=1` scales the key's share of the foam's light by its strength (see the foam's colour). */
+const FK = new URLSearchParams(globalThis.location?.search ?? '').get('fk') === '1';
 const SHK: number[] = [11, 0.22, 0.35, 3];
 /** Dusk's wind heading (shots.json dusk world.windAz): the ripples run with it. */
 const DUSK_WIND_AZ = 305;
@@ -577,7 +581,15 @@ export function createSea(
           .mul(edgeKeep)
           .max(max(behind, trail).mul(shelving.mul(0.85).add(0.15)).mul(laceKeep))
           .mul(foamEdge)
-          .add(sheet.mul(foamSheet).mul(0.25).mul(laceThreads));
+          // TEMP s62 (`?fs=1`, hour sheet v2 fault 4): the swash sheet's lace gated like the others on a flat shelf (the
+          // arch's 0.15-1 m shelf netted over with threads at every hour with wind once the hour left its place)
+          .add(
+            sheet
+              .mul(foamSheet)
+              .mul(0.25)
+              .mul(laceThreads)
+              .mul(FS ? shelving.mul(0.85).add(0.15) : float(1)),
+          );
       }
       f.assign(foam0);
     });
@@ -585,7 +597,10 @@ export function createSea(
   })();
   const foamShore = foam0.mul(smoothstep(160.0, 40.0, dist));
   const foam = foamShore.max(wakeFoam);
-  col = mix(col, u.ambSky.mul(1.8).add(u.keyColor.mul(0.45)), foam.clamp(0, 1));
+  // TEMP s62 (`?fk=1`, hour sheet v2 fault 2): the key's share of the foam's light scaled by its strength (a set sun's
+  // colour lit the foam at Dusk/Before dawn, the moon's full colour at Night; the day hours, strength >= 1.8, keep 1)
+  const keyShare = FK ? smoothstep(0.0, 1.5, u.keyStrength) : float(1);
+  col = mix(col, u.ambSky.mul(1.8).add(u.keyColor.mul(0.45).mul(keyShare)), foam.clamp(0, 1));
 
   const material = new MeshBasicNodeMaterial({ transparent: true });
   material.name = 'sea.material';
