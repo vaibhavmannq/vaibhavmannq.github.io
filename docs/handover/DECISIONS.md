@@ -787,5 +787,6 @@ owner (WebGL2 always got the live cascades: no adapter info, vendor blank): meas
 **"Baked only on WebGL2"** (2ac880f). The subagent's tests found the project lanterns' keyboard twins hidden by an old
 test-flight CSS rule since s47 (fixed, 71a24de) and the cove over the draw budget on WebGL2 (to re-measure on
 WebGPU). A second side note (the two fixes waited behind B4): **"Ship both now"**: `world` e445913 and /coast/
-(coast-deploy 3152563) carry them without B4; CI green on e445913. Log:
+(coast-deploy 3152563) carry them without B4; CI green on e445913. Then, shown the re-measure (B4: −6 programs, no speed you would notice):
+**"go ahead"**: `world` b9e91e7 (all of s61) and /coast/ coast-deploy bf5f143 (`index-G8TpHoZG.js`), live checked. Log:
 `docs/handover/sessions/2026-12-10-s61-webgl-ci-b4.md`.

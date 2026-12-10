@@ -7,11 +7,11 @@ whole system first, known patterns before inventing, root fixes, say what was no
 not required reading; dig into them only when a decision needs its context.
 
 Last updated: 2026-12-10, **s61: WebGL2 shows the world again; /coast/ redeployed twice; CI green; B4 built and held
-(D98).** Log: `docs/handover/sessions/2026-12-10-s61-webgl-ci-b4.md` (read its "Carried to s62" first). `world` =
-e445913 on origin (the fixes without B4; CI ran on it), `s61` holds everything and fast-forwards `world`. Shipped: the
+(D98).** Log: `docs/handover/sessions/2026-12-10-s61-webgl-ci-b4.md` (read its "Carried to s62" first). **`world` =
+`s61` on origin, /coast/ redeployed with all of it, B4 included (owner: "go ahead").** Shipped: the
 WebGL2 fix (three r186 dropped a depth read's `.x`), then the project lanterns' keyboard twins (an old test-flight CSS
 rule hid them since s47) and WebGL2's baked-only shadows (8-12 ms a frame less there). B4 (the lanterns one material
-family): programs 78 → 72, no speed change you would notice; owner: hold until re-measured, then ask. three r187 rolled
+family): programs 78 → 72, no speed change you would notice; shipped after the re-measure. three r187 rolled
 back (its `compileAsync` race; wait for r188). The measuring hooks drive the flight again; the census on WebGPU: live
 shadows (phones) put Golden and the cove at ~100 draws. Phone not measured (not plugged in). Next: prompt
 `.superpowers/coord/PROMPT-s62.md`.
