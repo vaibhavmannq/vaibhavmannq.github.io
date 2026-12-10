@@ -8,7 +8,6 @@ import {
   max,
   min,
   mix,
-  mx_noise_float,
   normalize,
   positionLocal,
   positionWorld,
@@ -35,7 +34,7 @@ import { windVector } from '../journey/hours';
 import type { CloudShot } from '../journey/shots';
 import type { GridMeta } from './heights';
 import type { LightUniforms } from './light';
-import { fbm2 } from './noise';
+import { fbm2, noise2 } from './noise';
 import type { WorldPart } from './part';
 import { peakPresence } from './peaks';
 
@@ -164,10 +163,10 @@ export function createCloudSea(
       .clamp(-0.5, 0.5);
     // Billows: rounded tops with creases between them (|noise|), 70 m across with a finer set riding on them.
     const q = p.mul(0.014).add(vec2(1, 5));
-    const puff = mx_noise_float(q)
+    const puff = noise2(q)
       .abs()
       .add(
-        mx_noise_float(q.mul(2.3).add(vec2(7.1, 3.3)))
+        noise2(q.mul(2.3).add(vec2(7.1, 3.3)))
           .abs()
           .mul(0.4),
       );
@@ -216,9 +215,9 @@ export function createCloudSea(
   const [bigM, smallM, smallW] = soft ? [20, 8, 0.25] : [10, 4, 0.35];
   const lumpAt = (p: V2): F =>
     // s19 (plan M6 Task 5; owner cloud-sea 3: lumps much smaller and more numerous): 10 m and 4 m (were 16 and 6.7)
-    mx_noise_float(p.mul(1 / bigM))
+    noise2(p.mul(1 / bigM))
       .mul(1 - smallW)
-      .add(mx_noise_float(p.mul(1 / smallM).add(vec2(5.2, 1.3))).mul(smallW))
+      .add(noise2(p.mul(1 / smallM).add(vec2(5.2, 1.3))).mul(smallW))
       .mul(0.5)
       .add(0.5);
   const lp = wxy.sub(carried);
@@ -247,7 +246,7 @@ export function createCloudSea(
         const b = float(0.5).toVar();
         If(detail.greaterThan(0.5), () => {
           b.assign(
-            mx_noise_float(lp.mul(1 / 90).add(vec2(2.3, 8.1)))
+            noise2(lp.mul(1 / 90).add(vec2(2.3, 8.1)))
               .mul(0.5)
               .add(0.5),
           );
@@ -316,7 +315,7 @@ export function createCloudSea(
   const thick = positionWorld.y.sub(ground).div(feather).clamp(0, 1).pow(0.7);
   // M8.5 #10 (owner: "cloud lines"): from the rides, high over the deck, its straight box edge read as a cut. Away from
   // Midnight's eye the edge fades over up to 700 m and wanders by noise, so the deck ends in broken banks.
-  const ragged = mx_noise_float(lp.mul(1 / 260))
+  const ragged = noise2(lp.mul(1 / 260))
     .mul(0.5)
     .add(0.5)
     .mul(edgeWidth.sub(eyeEdge));

@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, type Camera, Mesh, Scene } from 'three';
-import { mx_noise_float, mx_noise_vec3, mx_worley_noise_vec2, positionLocal, vec3 } from 'three/tsl';
+import { mx_worley_noise_vec2, positionLocal, vec3 } from 'three/tsl';
 import { MeshBasicNodeMaterial, Node, type NodeBuilder, type WebGPURenderer } from 'three/webgpu';
 
 /** Passes its input through and calls `done` once its code is written (the build's last stage reached it). */
@@ -18,7 +18,7 @@ class Written extends Node {
 }
 
 /**
- * Stage B1 (s58): three r186 caches each TSL library function the first time any material builds it
+ * Stage B1 (s58; since s60 only the sea's Worley is still a library noise: the Perlin is a baked texture, `world/noise.ts`): three r186 caches each TSL library function the first time any material builds it
  * (NodeBuilder.buildFunctionNode, one cache per backend). That first build writes the function's helpers in one order,
  * every later build in another, so the first material to use a noise function, drawn in two passes (the aurora: the
  * eye and the mirror; Golden's lantern and its copy in the shallows), gets two different WGSL texts for one graph and
@@ -34,11 +34,8 @@ export function primeLibraryFunctions(renderer: WebGPURenderer, camera: Camera):
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(9), 3));
   const material = new MeshBasicNodeMaterial();
   const p = positionLocal;
-  const noise = vec3(mx_noise_float(p).add(mx_noise_float(p.xy)))
-    .add(mx_noise_vec3(p))
-    .add(mx_noise_vec3(p.xy))
-    .add(vec3(mx_worley_noise_vec2(p.xy), 0))
-    .add(vec3(mx_worley_noise_vec2(p), 0));
+  // s60 (B3): the Perlin noise is a baked texture now (`world/noise.ts`); only the sea's Worley is still three's
+  const noise = vec3(mx_worley_noise_vec2(p.xy), 0).add(vec3(mx_worley_noise_vec2(p), 0));
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false; // compileAsync culls like a frame; the throwaway is one degenerate triangle
   const scene = new Scene();

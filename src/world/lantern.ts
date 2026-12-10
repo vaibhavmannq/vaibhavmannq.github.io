@@ -32,11 +32,8 @@ import {
 import type { FrameState } from '../journey/timeline';
 import { toThree, type Vec3 } from '../journey/types';
 import { mulberry32 } from '../shared/random';
-import { noise3, wayOf } from './noise';
+import { noise3 } from './noise';
 import type { WorldPart } from './part';
-
-/** the papers' noise: the baked picture, tilted so a face's fibres do not repeat every 16 cells (B3; owner s60) */
-const PAPER_NOISE = wayOf('lantern');
 
 /**
  * Golden's paper lantern (Amendment 1 §4 I; owner `lanterns` video 4; reference book §7), the first near layer.
@@ -109,11 +106,11 @@ export function paperLook(p: N3, w: number, h: number, glow: N1 | number): N3 {
     .add(smoothstep(0.955, 0.99, y).mul(0.35)); // the cut rim at the open top catches the candle
   const fibres = LP
     ? // L6: thicker and thinner paper (cloudy, a few cm across) and long fibres, both seen as light let through
-      noise3(p.mul(28), PAPER_NOISE, true)
+      noise3(p.mul(28))
         .mul(0.14)
-        .add(noise3(p.mul(vec3(160, 22, 160)), PAPER_NOISE, true).mul(0.08))
+        .add(noise3(p.mul(vec3(160, 22, 160))).mul(0.08))
         .add(1)
-    : noise3(p.mul(vec3(90, 14, 90)), PAPER_NOISE, true)
+    : noise3(p.mul(vec3(90, 14, 90)))
         .mul(0.06)
         .add(1);
   const core = LP ? spot.pow(1.6).mul(0.85).add(0.64) : spot.mul(0.65).add(0.55);
@@ -178,8 +175,8 @@ export function paperLit(p: N3, w: number, h: number, glow: N1 | number): N3 {
   // the paper only
   const ink = float(1).sub(
     float(1)
-      .sub(smoothstep(0.0, 0.018, noise3(p.mul(26), PAPER_NOISE, true).abs()))
-      .mul(smoothstep(0.3, 0.45, noise3(p.mul(4).add(3.1), PAPER_NOISE, true)))
+      .sub(smoothstep(0.0, 0.018, noise3(p.mul(26)).abs()))
+      .mul(smoothstep(0.3, 0.45, noise3(p.mul(4).add(3.1))))
       .mul(0.3),
   );
   const outside = paperLook(p, w, h, glow).mul(facet).mul(ink);
@@ -208,18 +205,18 @@ export function goldenPaper(p: N3, w: number, h: number, glow: N1 | number): N3 
   const written = mix(step(0, p.x), step(0, p.z), onZ); // two of the four walls
   // L6: lines 2.6 cm apart (was 1.6) with longer, looser strokes and fewer words, as a hand writes on a lantern
   const LH = LP ? 0.026 : 0.016;
-  const line = p.y.div(LH).add(noise3(vec3(u.mul(9), p.y.mul(3), 1.7), PAPER_NOISE, true).mul(LP ? 0.4 : 0.25));
+  const line = p.y.div(LH).add(noise3(vec3(u.mul(9), p.y.mul(3), 1.7)).mul(LP ? 0.4 : 0.25));
   const inLine = LP
     ? smoothstep(0.22, 0.06, abs(fract(line).sub(0.5)))
     : smoothstep(0.32, 0.12, abs(fract(line).sub(0.5)));
   const strokes = smoothstep(
     0.1,
     0.32,
-    noise3(vec3(u.mul(LP ? 45 : 260), line.floor().mul(7.3), 0.3), PAPER_NOISE, true).abs(),
+    noise3(vec3(u.mul(LP ? 45 : 260), line.floor().mul(7.3), 0.3)).abs(),
   ).oneMinus();
   const words = LP
-    ? smoothstep(0.05, 0.2, noise3(vec3(u.mul(16), line.floor().mul(3.1), 5.1), PAPER_NOISE, true))
-    : smoothstep(-0.15, 0.05, noise3(vec3(u.mul(28), line.floor().mul(3.1), 5.1), PAPER_NOISE, true));
+    ? smoothstep(0.05, 0.2, noise3(vec3(u.mul(16), line.floor().mul(3.1), 5.1)))
+    : smoothstep(-0.15, 0.05, noise3(vec3(u.mul(28), line.floor().mul(3.1), 5.1)));
   const margin = smoothstep(w * 0.5, w * 0.36, abs(u))
     .mul(smoothstep(0.1, 0.18, y))
     .mul(smoothstep(0.9, 0.82, y));

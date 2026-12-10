@@ -8,7 +8,6 @@ import {
   fwidth,
   If,
   mix,
-  mx_noise_float,
   normalize,
   normalWorld,
   positionWorld,
@@ -27,6 +26,7 @@ import { BLUE_SILHOUETTE, NIGHT_WALL_LOOK } from '../journey/hours';
 import type { FrameState } from '../journey/timeline';
 import { STOP_IDS } from '../journey/types';
 import { ARCH_SEEN_FROM, ARCH_SEEN_ON } from './headland';
+import { noise3 } from './noise';
 import type { WorldPart } from './part';
 import { type FreshWater, seaWetNode, tideBands } from './rock';
 import { mixSurface, surfaceAt, surfaces, toViewNormal, W2 } from './surface';
@@ -323,10 +323,10 @@ export function createRockMaterial(
   const wxy = vec2(positionWorld.x, positionWorld.z.negate());
   const z = positionWorld.y;
   const p3 = vec3(wxy, z);
-  const mottle = mx_noise_float(p3.mul(0.3)).mul(0.5).add(0.5);
-  const patches = mx_noise_float(p3.mul(0.07).add(3.1))
+  const mottle = noise3(p3.mul(0.3)).mul(0.5).add(0.5);
+  const patches = noise3(p3.mul(0.07).add(3.1))
     .mul(0.35)
-    .add(mx_noise_float(p3.mul(0.19).add(7.7)).mul(0.15))
+    .add(noise3(p3.mul(0.19).add(7.7)).mul(0.15))
     .add(0.5);
   const up = normalWorld.y;
   const lichen = smoothstep(0.56, 0.68, patches)

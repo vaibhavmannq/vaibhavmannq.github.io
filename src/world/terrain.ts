@@ -7,7 +7,6 @@ import {
   If,
   max,
   mix,
-  mx_noise_float,
   normalize,
   normalWorld,
   positionWorld,
@@ -44,6 +43,7 @@ import { groundWeightsNode } from './ground';
 import type { GridMeta, RingMeta } from './heights';
 import type { LightUniforms } from './light';
 import { EYE_ONLY_LAYER } from './meadow';
+import { noise3 } from './noise';
 import type { WorldPart } from './part';
 import { type FreshWater, seaWetNode, tideBands } from './rock';
 import type { Sky } from './sky';
@@ -484,7 +484,7 @@ export function createTerrain(
     const out = float(0).toVar();
     If(glowW.greaterThan(0.002), () => {
       out.assign(
-        mx_noise_float(vec3(wxy.mul(0.09), 4.0))
+        noise3(vec3(wxy.mul(0.09), 4.0))
           .mul(0.45)
           .add(0.8),
       ); // denser and thinner patches

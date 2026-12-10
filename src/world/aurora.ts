@@ -15,11 +15,8 @@ import { STOP_IDS, toThree } from '../journey/types';
 import { smoothstep } from '../shared/math';
 import { mulberry32 } from '../shared/random';
 import { auroraDim } from './light';
-import { fbm2, remap, wayOf } from './noise';
+import { fbm2, remap } from './noise';
 import type { WorldPart } from './part';
-
-/** the curtains' noise: the baked picture (B3; owner s60) */
-const AURORA = wayOf('aurora');
 
 type F = Node<'float'>;
 
@@ -185,7 +182,6 @@ export function createAurora(data: AuroraData, night: AuroraShot, midnight: Auro
       vec2(u.mul(span.mul(scaleU)).add(seed.add(off)), v.mul(scaleV).add(seed.add(off).mul(0.7)).add(clock.mul(drift))),
       octaves,
       rough,
-      AURORA,
     );
 
   // s09 cost table (Midnight at mid: 4.3 ms): what varies slowly along a band is worked out per vertex (131 per band)
