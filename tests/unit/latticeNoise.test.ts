@@ -9,6 +9,7 @@ import {
   mxNoise3Periodic,
   valueNoise2,
   valueNoise3,
+  valueNoise3t,
   valueTable3,
   zOffset,
 } from '../../src/shared/latticeNoise';
@@ -151,6 +152,28 @@ describe('value noise (?nz=v, the spec’s bake)', () => {
         ),
       ).toBeLessThan(0.8);
     }
+  });
+  it('3D tilted has no period on the planes along its axes (a lantern’s faces); the plain way does', () => {
+    const tl = (x: number, y: number, z: number) => valueNoise3t(t, size, cells, x, y, z);
+    const plain = (x: number, y: number) => valueNoise3(t, size, cells, x, y, 2.3);
+    expect(corr(line(plain, 3, 1.7), line(plain, 3 + 16, 1.7))).toBeGreaterThan(0.999);
+    const faces: ((a: number, b: number) => number)[] = [
+      (a, b) => tl(a, b, 2.3),
+      (a, b) => tl(b, a, 2.3),
+      (a, b) => tl(2.3, b, a),
+      (a, b) => tl(a, 2.3, b),
+    ];
+    for (const f of faces)
+      for (const shift of [16, 32, 48, 64, 128])
+        expect(corr(line(f, 3, 1.7), line(f, 3 + shift, 1.7))).toBeLessThan(0.8);
+  });
+  it('3D tilted has mx 3D noise’s contrast and mean', () => {
+    const pts = points(6000, 400, 9);
+    const v = stats((x, y, z) => valueNoise3t(t, size, cells, x, y, z), pts);
+    const m = stats((x, y, z) => mxNoise3(x, y, z), pts);
+    expect(Math.abs(v.mean)).toBeLessThan(0.03);
+    expect(v.sd / m.sd).toBeGreaterThan(0.94);
+    expect(v.sd / m.sd).toBeLessThan(1.06);
   });
   it('2D has mx 2D noise’s contrast and mean', () => {
     const pts = points(6000, 400, 7);

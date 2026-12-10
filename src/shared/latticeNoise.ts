@@ -172,3 +172,19 @@ export function valueNoise2(t: Float32Array, size: number, cells: number, px: nu
   const c = (k: 0 | 1 | 2) => (SLICE_U[k] as number) * px + (SLICE_V[k] as number) * py + (SLICE_O[k] as number);
   return valueNoise3(t, size, cells, c(0), c(1), c(2)) * V2_GAIN;
 }
+
+/**
+ * The value way in 3D, tilted (s60, for surfaces whose planes run along local axes: the lantern papers' faces): the
+ * point turned into the frame (`SLICE_U`, `SLICE_V`, `SLICE_W`) first, so an axis plane of the caller is a tilted
+ * plane of the picture and has no period. The gain brings it to mx 3D's contrast (s.d. ~0.239 → ~0.264). The sea uses
+ * the plain way (owner-approved as it was).
+ */
+export const SLICE_W = [-0.41508, 0.06332, 0.90758] as const;
+export const V3_GAIN = 1.105;
+
+/** what the shader's tilted 3D value noise gives at p, on the CPU */
+export function valueNoise3t(t: Float32Array, size: number, cells: number, px: number, py: number, pz: number): number {
+  const c = (k: 0 | 1 | 2) =>
+    (SLICE_U[k] as number) * px + (SLICE_V[k] as number) * py + (SLICE_W[k] as number) * pz + (SLICE_O[k] as number);
+  return valueNoise3(t, size, cells, c(0), c(1), c(2)) * V3_GAIN;
+}

@@ -18,7 +18,7 @@ import { auroraDim } from './light';
 import { fbm2, remap, wayOf } from './noise';
 import type { WorldPart } from './part';
 
-/** the curtains' noise (B3, being judged: `?nz`) */
+/** the curtains' noise: the baked picture (B3; owner s60) */
 const AURORA = wayOf('aurora');
 
 type F = Node<'float'>;

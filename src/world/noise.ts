@@ -34,7 +34,9 @@ import {
   SLICE_O,
   SLICE_U,
   SLICE_V,
+  SLICE_W,
   V2_GAIN,
+  V3_GAIN,
   valueTable3,
 } from '../shared/latticeNoise';
 
@@ -49,9 +51,10 @@ type V3 = Node<'vec3'>;
  * file being judged reads the temporary switch `?nz` (absent = mx); the rest stay mx until their turn.
  */
 export type NoiseWay = 'mx' | 'l' | 'v';
-export type NoiseFile = 'sea' | 'aurora' | 'falls' | 'cloudSea';
-const DECIDED: Partial<Record<NoiseFile, NoiseWay>> = { sea: 'v' }; // sea: owner s60, "reduces the time the most"
-const JUDGING: readonly NoiseFile[] = ['aurora'];
+export type NoiseFile = 'sea' | 'aurora' | 'lantern' | 'falls' | 'cloudSea';
+// owner s60: sea "reduces the time the most"; aurora "go with recommendation" (v, rays a little softer)
+const DECIDED: Partial<Record<NoiseFile, NoiseWay>> = { sea: 'v', aurora: 'v' };
+const JUDGING: readonly NoiseFile[] = ['lantern'];
 const QUERY_WAY: NoiseWay = (() => {
   if (typeof location === 'undefined') return 'mx';
   const v = new URLSearchParams(location.search).get('nz');
@@ -169,12 +172,25 @@ const value3 = (p: V3): F =>
     .level(float(0))
     .x.toFloat() as unknown as F;
 
-/** Perlin noise of a 3D point, about -1..1 (mx's range) */
-export function noise3(p: V3, way: NoiseWay): F {
+/**
+ * Perlin noise of a 3D point, about -1..1 (mx's range). `tilted` (the value way only): the point turned into an
+ * irrational frame first, so planes along the caller's axes (a lantern's faces) do not repeat every 16 cells, with
+ * mx 3D's contrast; constants and CPU reference in `shared/latticeNoise.ts` (`valueNoise3t`).
+ */
+export function noise3(p: V3, way: NoiseWay, tilted = false): F {
   if (way === 'l') return lattice3(p);
-  if (way === 'v') return value3(p);
+  if (way === 'v') return tilted ? value3t(p) : value3(p);
   return mx_noise_float(p);
 }
+
+const value3t = (p: V3): F =>
+  value3(
+    vec3(...SLICE_U)
+      .mul(p.x)
+      .add(vec3(...SLICE_V).mul(p.y))
+      .add(vec3(...SLICE_W).mul(p.z))
+      .add(vec3(...SLICE_O)),
+  ).mul(V3_GAIN);
 
 /**
  * The value way in 2D: a slice of the 64³ picture tilted at irrational angles (unit vectors `SLICE_U`, `SLICE_V`).
