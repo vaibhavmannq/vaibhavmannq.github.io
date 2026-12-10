@@ -6,13 +6,13 @@ const joined = (page: Page) =>
   page.evaluate(() => (window as unknown as { __joined(): Record<string, number> }).__joined());
 
 async function openAtNight(page: Page) {
-  await page.goto('/?stills=off&stop=night&tier=low');
+  await page.goto('/?stills=off&stop=night&tier=low&webgl&gpu');
   await page.waitForFunction(() => document.documentElement.classList.contains('is-scene-ready'), undefined, {
     timeout: 180_000,
   });
 }
 
-test.describe('the headland pack', () => {
+test.describe('the headland pack', { tag: '@gpu' }, () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'one engine is enough for a loading-order check');
   test.setTimeout(240_000);
 

@@ -8,10 +8,10 @@ interface CensusRow {
 }
 
 // Spec §14: at most 60 draws per frame (mirror and glow included) and at most 14 materials, at every stop.
-test('every stop stays inside the draw and material budgets', async ({ page, browserName }) => {
+test('every stop stays inside the draw and material budgets', { tag: '@gpu' }, async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', "the census needs one engine; Chromium matches the owner's phone");
   test.setTimeout(240_000);
-  await page.goto('/?stills=off&tier=low');
+  await page.goto('/?stills=off&tier=low&webgl&gpu');
   await page.waitForFunction(() => document.documentElement.classList.contains('is-scene-ready'), undefined, {
     timeout: 180_000,
   });

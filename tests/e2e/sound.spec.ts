@@ -2,13 +2,16 @@ import { expect, test } from '@playwright/test';
 
 // plan M8 Task 9; design 2026-11-20-sound-design.md §1: silent and nothing fetched until the visitor asks; a button
 // always in view that works from the keyboard; the place in view is fetched first.
-test('sound waits for the visitor, then plays the place in view first', async ({ page, browserName }) => {
+test('sound waits for the visitor, then plays the place in view first', { tag: '@gpu' }, async ({
+  page,
+  browserName,
+}) => {
   test.skip(browserName !== 'chromium', 'one engine is enough');
   const audio: string[] = [];
   page.on('request', (r) => {
     if (r.url().includes('/world/sound/')) audio.push(r.url().split('/').pop() ?? '');
   });
-  await page.goto('/?stills=off#bluehour');
+  await page.goto('/?stills=off&webgl&tier=low#bluehour');
   await page.waitForFunction(() => document.documentElement.classList.contains('is-scene-ready'), undefined, {
     timeout: 90_000,
   });

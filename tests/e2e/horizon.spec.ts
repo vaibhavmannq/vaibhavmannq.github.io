@@ -36,7 +36,7 @@ async function largestRowStep(page: import('@playwright/test').Page): Promise<nu
 }
 
 async function checkHorizon(page: import('@playwright/test').Page, label: string): Promise<void> {
-  await page.goto('/?stills=off&tier=low');
+  await page.goto('/?stills=off&tier=low&webgl&gpu');
   await page.waitForFunction(() => document.documentElement.classList.contains('is-scene-ready'), undefined, {
     timeout: 90_000,
   });
@@ -54,14 +54,14 @@ async function checkHorizon(page: import('@playwright/test').Page, label: string
 
 // M0 look note (deferred minor M11): on high flights a hard line showed where the sea's far edge met the sky. Distance
 // now fades into the sky's own soft horizon colour. Checked over open sea, Dusk → Blue hour.
-test('no hard line at the horizon on a high flight over the sea', async ({ page, browserName }) => {
+test('no hard line at the horizon on a high flight over the sea', { tag: '@gpu' }, async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'one engine is enough');
   await checkHorizon(page, 'worker');
 });
 
 // Final review: browsers without OffscreenCanvas (Safari before 16.4) decode skies on the main thread; that path must
 // give the same soft horizon, not the photo's dark nadir.
-test('no hard line at the horizon without OffscreenCanvas either', async ({ page, browserName }) => {
+test('no hard line at the horizon without OffscreenCanvas either', { tag: '@gpu' }, async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'one engine is enough');
   await page.addInitScript(() => {
     delete (window as unknown as { OffscreenCanvas?: unknown }).OffscreenCanvas;

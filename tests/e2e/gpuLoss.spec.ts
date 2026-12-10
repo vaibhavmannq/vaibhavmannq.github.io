@@ -6,7 +6,7 @@ test('a lost GPU hands the view to the stills', async ({ page, browserName }) =>
   test.skip(browserName !== 'chromium', 'one engine is enough');
   await page.goto('/?webgl&stills=off');
   await page.waitForFunction(() => document.documentElement.classList.contains('is-scene-ready'), undefined, {
-    timeout: 90_000,
+    timeout: 180_000,
   });
   await expect(page.locator('html')).not.toHaveClass(/is-stills/);
   await page.evaluate(() => {
@@ -24,9 +24,9 @@ test('the manifest is fetched once', async ({ page, browserName }) => {
   page.on('request', (r) => {
     if (r.url().endsWith('/world/manifest.json')) hits.push(r.url());
   });
-  await page.goto('/');
+  await page.goto('/?webgl&tier=low');
   await page.waitForFunction(() => document.documentElement.classList.contains('is-scene-ready'), undefined, {
-    timeout: 90_000,
+    timeout: 180_000,
   });
   expect(hits).toHaveLength(1);
 });

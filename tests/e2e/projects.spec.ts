@@ -3,8 +3,8 @@ import { projects } from '../../src/content/projects';
 
 // Plan M5 Task 5 (spec §10): at Night each project has a lantern and an HTML twin; the twin opens the project's card,
 // Esc closes it. The 3D hover and click are checked on a real GPU by .superpowers/m5/lanterns.mjs.
-test('each project lantern has a keyboard twin that opens its card', async ({ page }) => {
-  await page.goto('/?stop=night&stills=off&tier=low');
+test('each project lantern has a keyboard twin that opens its card', { tag: '@gpu' }, async ({ page }) => {
+  await page.goto('/?stop=night&stills=off&tier=low&webgl');
   await page.waitForFunction(() => document.documentElement.classList.contains('is-scene-ready'), undefined, {
     timeout: 90_000,
   });
