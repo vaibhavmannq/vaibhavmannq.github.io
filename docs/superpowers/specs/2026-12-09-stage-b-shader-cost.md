@@ -200,6 +200,18 @@ composite's), a B1-like duplicate in three: carried. Load not measured (B2 does 
 
 `noise.ts` (`noise2`/`noise3`/`noise3v`, temporary `?nz`): `l` = mx's gradients with the hash read from a 256² table (period 256 cells, mx's grain; 8 loads per 3D call), `v` = the plan's baked 64³ value texture (16 cells, trilinear). Sea cold compile, serial: mx 8.0/4.2 s (s58 6.6/7.3), `l` 2.2/2.4 s, `v` 1.3/1.1 s. Whole-load sums inside run-to-run noise (untouched shaders ±30-60 %). D47 at `?tier=low`: no visible difference beyond the clock; motion clips for the owner. Log: `docs/handover/sessions/2026-12-09-s59-b3-noise-sea.md`.
 
+### 4d. B3 done (s60, D97)
+
+Owner per place: sea, aurora, lanterns `v` from stills and clips, then "v for all remaining parts". Every Perlin call
+(sea, aurora, lantern papers, falls, rock family, terrain, cloud sea) reads the 64³ picture through a frame tilted at
+irrational angles (a straight read repeats every 16 cells: correlation 1.00 at 16/32/48 cells), gains 1.33 (2D) and
+1.105 (3D) to mx's contrast; the sea's Worley stays three's. `?nz` and the lattice way removed. Measured: serial cold
+compile 38.2/32.1 → 14.9/16.4 s (aurora 4.3/5.4 → 0.1/0.3, Golden's paper 3.0/2.8 → 0.3/0.3, Dusk and project
+lanterns ~1.8 → ~0.3 each, sea ~7 → ~1); hurried visits (5 pairs, clean): `ui:ready` median 20.9 → 16.2 s (5/5),
+`ld:whole` < 15 s in all new runs; frames > 300 ms in moves 2/5 → 3/5 (no clear change). Programs 78 → 78. Look
+proof: only the noisy parts' values. Not checked: phone, WebGL2, frame rate in moves. Log:
+`docs/handover/sessions/2026-12-10-s60-b3-noise-done.md`.
+
 ## 5. Not checked
 
 - The synchronous post builds' cost (B2): counted, not timed.

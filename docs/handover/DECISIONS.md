@@ -763,3 +763,13 @@ change in a move no longer rebuilds (it cost one ~35-50 ms frame: small, said so
 look: the patterns move, only their character stays; the owner judges each place and may keep today's noise where
 it matters. Spec: `docs/superpowers/specs/2026-12-09-stage-b-shader-cost.md`. Log:
 `docs/handover/sessions/2026-12-09-s58-stage-b-measured.md`.
+
+**D97 · 2026-12-10 · (owner, s60) B3: the baked noise everywhere.** Shown the sea three ways (today, `l` lookup table,
+`v` baked picture) with the seconds: "i would suggest V as all 3 look similar and it reduces the time the most". The
+aurora (today over v, clip; the thinnest rays a little softer): "go with recommendation" (v). The lantern papers:
+"go with v". Asked what all-v would give (~20 s less compile, Go on estimated 12-16 s): "go with v for all remaining
+parts" (falls, rock, terrain; Midnight's cloud sea and peaks with them). A side agent's note relayed by the owner
+(the sea alone read the picture straight, 16-cell period) was taken: every read is tilted, with gains to mx's
+contrast; the approved straight sea had shown a speck grid. Then "do the load test again" once qBittorrent finished:
+Go on median 20.9 → 16.2 s (5 pairs, new faster in all), world whole < 15 s, serial compile 38/32 → 15/16 s;
+freezes no clear change. `?nz` removed. Push: not asked. Log: `docs/handover/sessions/2026-12-10-s60-b3-noise-done.md`.
