@@ -786,4 +786,6 @@ crashed the load: **"Stay on r186, wait for r188"**; B4: **"Hold until re-measur
 owner (WebGL2 always got the live cascades: no adapter info, vendor blank): measured 8-12 ms of GPU time a frame;
 **"Baked only on WebGL2"** (2ac880f). The subagent's tests found the project lanterns' keyboard twins hidden by an old
 test-flight CSS rule since s47 (fixed, 71a24de) and the cove over the draw budget on WebGL2 (to re-measure on
-WebGPU). Log: `docs/handover/sessions/2026-12-10-s61-webgl-ci-b4.md`.
+WebGPU). A second side note (the two fixes waited behind B4): **"Ship both now"**: `world` e445913 and /coast/
+(coast-deploy 3152563) carry them without B4; CI green on e445913. Log:
+`docs/handover/sessions/2026-12-10-s61-webgl-ci-b4.md`.
