@@ -412,13 +412,14 @@ export async function createPipeline(
       const target = scenePass?.renderTarget;
       if (!eyeDepthSeen && contexts && typeof get === 'function' && target) {
         // watch which depth the scene pass's target is drawn at, once
-        contexts.get = (r: unknown, m: unknown, d: unknown) => {
+        // every argument forwarded: r187 added a fourth (the camera, ortho vs perspective) that keys the context
+        contexts.get = (r: unknown, m: unknown, d: unknown, ...rest: unknown[]) => {
           if (r === target && typeof d === 'number' && !eyeDepthSeen) {
             eyeDepth = d;
             eyeDepthSeen = true;
             performance.mark(`eye:depth:${d}`);
           }
-          return get.call(contexts, r, m, d);
+          return get.call(contexts, r, m, d, ...rest);
         };
         try {
           pipeline?.render();
@@ -461,7 +462,7 @@ export async function createPipeline(
       if (!view || !target) return;
       // compileAsync picks its render context before its first await, at nesting depth 0, but the scene pass draws at
       // `eyeDepth` and the sea's mirror inside it one deeper; so the target and the depth are set only around each call.
-      // r186 internals: Renderer._renderContexts.get(target, mrt, callDepth).
+      // r186/r187 internals: Renderer._renderContexts.get(target, mrt, callDepth[, camera] (r187)).
       const contexts = (renderer as unknown as { _renderContexts?: { get?: (...a: unknown[]) => unknown } })
         ._renderContexts;
       const get = contexts?.get;
@@ -469,7 +470,8 @@ export async function createPipeline(
       if (!contexts || typeof get !== 'function') return renderer.compileAsync(object, view.camera, view.scene);
       const at = (depth: number, rt: typeof target, camera: Camera) => {
         const previous = renderer.getRenderTarget();
-        contexts.get = (r: unknown, m: unknown) => get.call(contexts, r, m, depth);
+        contexts.get = (r: unknown, m: unknown, _d: unknown, ...rest: unknown[]) =>
+          get.call(contexts, r, m, depth, ...rest);
         renderer.setRenderTarget(rt);
         try {
           return renderer.compileAsync(object, camera, (view as { scene: Scene }).scene);
