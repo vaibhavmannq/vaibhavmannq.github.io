@@ -790,3 +790,16 @@ WebGPU). A second side note (the two fixes waited behind B4): **"Ship both now"*
 (coast-deploy 3152563) carry them without B4; CI green on e445913. Then, shown the re-measure (B4: −6 programs, no speed you would notice):
 **"go ahead"**: `world` b9e91e7 (all of s61) and /coast/ coast-deploy bf5f143 (`index-G8TpHoZG.js`), live checked. Log:
 `docs/handover/sessions/2026-12-10-s61-webgl-ci-b4.md`.
+
+**D99 · 2026-12-10 · (owner, s61 late) Stages 1, 2 and 3 in parallel; both specs approved with every default; his
+own tests in one batch at the end.** "cover 1 2 3 at the same time" (asked which: "Stages 1, 2, 3 in parallel"; how:
+"3 lanes, specs first"). Two helpers wrote the specs (`docs/superpowers/specs/2026-12-10-stage2-wind-whole.md` on
+`s62-wind`, `2026-12-10-stage3-hour-in-hand.md` on `s62-hour`); owner: "Approve both, all defaults": the wind on for
+every visitor in all four moves (it was still behind `?wind`, move 1 only), Stage 2 split into 2a (the wind
+everywhere, ~2 sessions) and 2b (the ground, ~3), the lantern ahead for everyone, plankton under the pointer in move 3,
+a one-time hint, 73 programs accepted (+1, the GPU wake field); Stage 3: the hour bar plus the wheel, only hours he
+calls fine (unbroken ranges, no drag under 3 hours), the project lanterns at every hour, stay ~6 min, the postcard
+(to Stage 4 if Stage 3 runs long), the invisible place/hour split first. "to not make this tedious we will do it at
+the end ... i meant the tests on laptop and phone": every look/feel choice waits behind a `?param` for one end batch
+(`.superpowers/coord/END-TESTS-s62.md`). Lanes, ports, ownership and the browser lock:
+`.superpowers/coord/BOARD-s62.md`; the main agent owns Stage 1 and every speed number and integrates.
