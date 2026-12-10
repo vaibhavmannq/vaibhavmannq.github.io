@@ -26,7 +26,7 @@ import {
 import { BackSide, Mesh, MeshBasicNodeMaterial, type Node, SphereGeometry, type Texture } from 'three/webgpu';
 import type { SkyStore } from '../assets/skies';
 import { SHOTS } from '../journey/shots';
-import { type LightUniforms, MIN_MOON_RADIUS } from './light';
+import { type LightUniforms, MIN_MOON_RADIUS, MOON_SHOWN } from './light';
 import type { WorldPart } from './part';
 import { slotTexture } from './slotTexture';
 import { createVolClouds, highSheetScale, type VolNoise } from './volClouds';
@@ -554,8 +554,10 @@ export function createSky(
   // s49 (s50's ask; owner night-sky 3): a crescent's halo is small and faint; the old e-fold of 4 radii (~3°) with the
   // bloom read as a full moon's glow. Now 1.8 radii, and weaker the thinner the crescent.
   const halo = toMoon.max(0).sqrt().div(radius.mul(1.8)).negate().exp().mul(u.moonLit.mul(0.8).add(0.2)).mul(0.16);
-  col = col.add(vec3(1.0, 0.98, 0.94).mul(moonLitPart.add(earthshine)).mul(u.moonStrength).mul(0.1));
-  col = col.add(vec3(0.75, 0.82, 1.0).mul(halo).mul(u.moonStrength).mul(0.1));
+  if (MOON_SHOWN) {
+    col = col.add(vec3(1.0, 0.98, 0.94).mul(moonLitPart.add(earthshine)).mul(u.moonStrength).mul(0.1));
+    col = col.add(vec3(0.75, 0.82, 1.0).mul(halo).mul(u.moonStrength).mul(0.1));
+  }
 
   // Stars (plan M4 Task 2; reference book §1; research/m4-blue-hour-references.md; owner night-sky-and-moon 1, 2, 7).
   // One candidate star per cell of a fine grid on the sky. Each has a magnitude from its hash, drawn so every step

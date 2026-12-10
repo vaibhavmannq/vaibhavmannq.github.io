@@ -102,6 +102,8 @@ export function floorFor(hour: HourPreset, mode: Blacks): RGB {
  * 4, 5, 8: a small sharp disc with a soft halo).
  */
 export const MOON_SIZE_DEG = 1.6;
+/** owner (s62): "remove the moon from everywhere": no disc, halo or roads; night keeps the moon's light on the land. */
+export const MOON_SHOWN = false;
 
 /**
  * Pure twin of the sky's moon test: 1 inside a disc of angular radius `r` (radians), 0 outside, for d = cos(angle to

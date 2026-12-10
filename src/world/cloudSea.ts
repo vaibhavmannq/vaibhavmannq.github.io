@@ -33,7 +33,7 @@ import {
 import { windVector } from '../journey/hours';
 import type { CloudShot } from '../journey/shots';
 import type { GridMeta } from './heights';
-import type { LightUniforms } from './light';
+import { type LightUniforms, MOON_SHOWN } from './light';
 import { fbm2, noise2 } from './noise';
 import type { WorldPart } from './part';
 import { peakPresence } from './peaks';
@@ -294,10 +294,11 @@ export function createCloudSea(
     .mul(facing.mul(0.4).add(1));
   material.colorNode = base
     .mul(skyLight.mul(SKY_GAIN).add(moonlight.mul(wrap).mul(MOON_GAIN)))
-    .add(moonlight.mul(rim).mul(0.5))
+    .add(moonlight.mul(rim).mul(MOON_SHOWN ? 0.5 : 0))
     .add(
       moonlight
         .mul(road)
+        .mul(MOON_SHOWN ? 1 : 0)
         .mul(ROAD_GAIN)
         .mul(vec3(0.92, 0.96, 1.0)),
     );

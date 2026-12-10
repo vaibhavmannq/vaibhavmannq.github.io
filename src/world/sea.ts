@@ -41,7 +41,7 @@ import type { TierSettings } from '../quality/tiers';
 import { BOWL } from './bowl';
 import type { GridMeta } from './heights';
 import { fishRing, RING_SPEED } from './life';
-import { GOLDEN_WATER, glitterCarry, glitterPower, type LightUniforms } from './light';
+import { GOLDEN_WATER, glitterCarry, glitterPower, type LightUniforms, MOON_SHOWN } from './light';
 import { EYE_ONLY_LAYER } from './meadow';
 import { mirrorCubic } from './mirrorSample';
 import { noise3, noise3v } from './noise';
@@ -455,7 +455,9 @@ export function createSea(
     .mul(6.0)
     .mul(smoothstep(0.0, 0.05, u.keyStrength))
     // and none while the key light swings from one light to another (M8.5 #3b: a blob on Blue hour → Night's water)
-    .mul(u.road);
+    .mul(u.road)
+    // owner (s62): no moon, so no moon road: the key at night is the moon's (moonStrength > 0 only at the moon's hours)
+    .mul(MOON_SHOWN ? float(1) : float(1).sub(step(0.001, u.moonStrength)));
   // the mirror read smooth (mirrorSample.ts): one bilinear tap stair-stepped its edges at 3–8× magnification (s22)
   const mirrored = reflection.uvNode ? mirrorCubic(reflection, reflection.uvNode as Node<'vec2'>) : reflection.rgb;
   // Golden's water (s35; the Golden render: darker violet water under a bright sky, the clouds and the sun's white

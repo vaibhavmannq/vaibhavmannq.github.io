@@ -341,7 +341,8 @@ export async function loadBase(
   performance.mark('b:meadow');
   await yieldTask(); // the lantern room may draw between build steps (R216)
   // Crags on the bare faces a look-around reveals (M8.5 #2): basalt columns on the ground as drawn (D32), made here.
-  const cragSites = STOPS.filter((s) => COVE_SEEN_FROM.has(s.id)).map((s) => ({
+  // owner (s62): no crags for First light (seen on the way into the inlet, gone on arriving: "remove those stones")
+  const cragSites = STOPS.filter((s) => COVE_SEEN_FROM.has(s.id) && s.id !== 'firstlight').map((s) => ({
     id: s.id,
     x: s.cam[0],
     y: s.cam[1],
