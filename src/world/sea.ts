@@ -98,6 +98,9 @@ const FOAM_DUSK = 0.6;
 export const SH = true;
 /** TEMP s62: `?fk=1` scales the key's share of the foam's light by its strength (see the foam's colour). */
 const FK = new URLSearchParams(globalThis.location?.search ?? '').get('fk') === '1';
+/** s62: the swash sheet's lace held to the swash, metres from the waterline (see foam0); on by default (A/B: the
+ * arch's cell net at Midnight gone, Golden/Sunset/Sunrise/Dusk/Midnight/Before dawn beaches unchanged); TEMP `?sw=0`. */
+const SW = new URLSearchParams(globalThis.location?.search ?? '').get('sw') !== '0';
 const SHK: number[] = [11, 0.22, 0.35, 3];
 /** Dusk's wind heading (shots.json dusk world.windAz): the ripples run with it. */
 const DUSK_WIND_AZ = 305;
@@ -574,12 +577,16 @@ export function createSea(
         // across them and they break into rows of white dots at a grazing angle. The inlet is still water at sunrise
         // (the vision): they fade to a trace in its light
         const edgeKeep = float(1).sub(u.sunrise.mul(0.85));
+        // s62 (`?sw=0` = before, hour sheet v2 fault 4, found by dropping each term): the sheet's lace held to the swash,
+        // ~3-6 m of beach from the waterline (metres wide, not depth wide, as the run above): on the arch's gentle
+        // shelf 0.15-1 m of depth spans the whole view and netted it with threads at every hour with wind
+        const swash = SW ? smoothstep(slope.mul(6.0), slope.mul(3.0), depth) : float(1);
         foam0 = max(line, rim)
           .mul(shelving)
           .mul(edgeKeep)
           .max(max(behind, trail).mul(shelving.mul(0.85).add(0.15)).mul(laceKeep))
           .mul(foamEdge)
-          .add(sheet.mul(foamSheet).mul(0.25).mul(laceThreads));
+          .add(sheet.mul(foamSheet).mul(0.25).mul(laceThreads).mul(swash));
       }
       f.assign(foam0);
     });
