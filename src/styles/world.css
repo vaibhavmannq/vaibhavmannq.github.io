@@ -534,11 +534,6 @@ html[data-ld].is-ld-out .stage {
   }
 }
 
-/* The test flight (`?flight=1`, review after s45): nothing on screen while flying but the sound toggle */
-html.is-flight .spots {
-  display: none !important;
-}
-
 /* nothing scrolls in the flight (s47: a restored or key-driven scroll slid the world up under a dark band) */
 html.is-flight {
   overflow: hidden;
