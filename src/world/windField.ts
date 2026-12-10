@@ -1,5 +1,5 @@
 /**
- * The wake field (north star §4.2, Stage 0 prototype behind `?wind`): one small texture in world space around the
+ * The wake field (north star §4.2; on for every visitor since Stage 2a, spec 2026-12-10 T3): one small texture in world space around the
  * camera, 256² cells about half a metre each. Each frame the wind's footprint (a soft disc under the camera, strongest
  * low and fast) is stamped in along the way it came, and the whole field decays (~2 s). Parts read it by world x, z:
  * the meadow bends away from it, the sea takes it as a wake.
@@ -19,9 +19,6 @@ import {
   Vector2,
 } from 'three/webgpu';
 
-const Q = typeof location === 'undefined' ? new URLSearchParams() : new URLSearchParams(location.search);
-/** `?wind` turns the wind on (Stage 0: move 1 only). Off, no part builds any node of it: the look is unchanged. */
-export const WIND_ON = Q.has('wind');
 /** the field: window (m), decay (s), the footprint's radius (m), strength, height fade (m), most lead (m) */
 const [SIZE, DECAY, RADIUS, STRENGTH, HFADE, LEAD_MAX] = [120, 2, 7, 1, 16, 34];
 

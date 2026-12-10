@@ -165,7 +165,7 @@ describe("the wind's corridor (spec 2026-12-10 §2.2)", () => {
       () => 0,
     );
     for (const gust of [false, true]) {
-      const f = createFlight(t, { wind: { opts: o, moves: [0], ground: () => -5 } });
+      const f = createFlight(t, { wind: { opts: o, ground: () => -5 } });
       f.goOn();
       const dt = 1 / 60;
       let lastX = 0;
@@ -186,5 +186,47 @@ describe("the wind's corridor (spec 2026-12-10 §2.2)", () => {
       expect(fastest).toBeLessThanOrEqual(o.latMax * 1.01);
       expect(fastest).toBeGreaterThan(o.latMax * 0.5);
     }
+  });
+
+  it('random steering over the whole route (all four moves) keeps clear of the ground and lands on every rest', () => {
+    const heightAt = loadWorldHeights();
+    const track = buildTrack(STOPS);
+    const t = buildTable(flightKeys(), heightAt, (at) => uOfAt(track, at), 0.5, lightFlow(track));
+    let seed = 11;
+    const rnd = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed / 2147483647) * 2 - 1;
+    };
+    const dt = 1 / 30;
+    let worst = Number.POSITIVE_INFINITY;
+    let where = '';
+    let worstHeld = Number.POSITIVE_INFINITY;
+    let whereHeld = '';
+    for (let run = 0; run < 6; run++) {
+      const f = createFlight(t, { wind: { opts: o, ground: heightAt } });
+      for (let m = 0; m < t.rests.length - 1; m++) {
+        f.goOn();
+        let input: [number, number] = [rnd(), rnd()];
+        let gust = false;
+        let fr = f.step(0, input, gust, 16 / 9, 0);
+        for (let k = 0; k < 120 / dt && fr.phase !== 'resting'; k++) {
+          if (rnd() > 0.95) input = [Math.sign(rnd()), rnd()];
+          if (rnd() > 0.97) gust = !gust;
+          fr = f.step(dt, input, gust, 16 / 9, k * dt);
+          // three.js (x, y up, z = −north) → coast
+          const [x, z, ny] = fr.pose.position;
+          const above = z - Math.max(0, heightAt(x, -ny));
+          const at = `move ${m + 1} s ${fr.s.toFixed(0)} w ${fr.wind?.w.toFixed(2)}`;
+          if (above < worst) [worst, where] = [above, at];
+          if ((fr.wind?.w ?? 0) > 0.5 && above < worstHeld) [worstHeld, whereHeld] = [above, at];
+        }
+        expect(fr.phase, `move ${m + 1} lands`).toBe('resting');
+        expect(f.rest).toBe(m + 1);
+      }
+    }
+    // where the wind holds the camera, its clearance; near a rest the rails' own floor (0.45 m, less the rests'
+    // parallax dip of 0.4: Golden's approved camera is 0.7 m over the sand)
+    expect(worstHeld, whereHeld).toBeGreaterThanOrEqual(o.clear - 1e-6);
+    expect(worst, where).toBeGreaterThan(0);
   });
 });

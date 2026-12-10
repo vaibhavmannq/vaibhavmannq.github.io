@@ -1,5 +1,5 @@
 /**
- * The wind (north star §4.1, prototype behind `?wind`): in a move the visitor steers. The pointer (or arrow keys, a
+ * The wind (north star §4.1; every visitor's, every move, since Stage 2a): in a move the visitor steers. The pointer (or arrow keys, a
  * finger, a tilt) sets a target across the path and a height over the ground; the camera follows on a slow critically
  * damped spring whose sideways speed is capped, so it drifts rather than darts. Holding (Space, a press, two fingers)
  * gusts. The cruise follows the route's own pace (fast over open water, slow near a place) within `vMin`..`vOpen`.

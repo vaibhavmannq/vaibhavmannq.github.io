@@ -52,7 +52,7 @@ import { createProjectLanterns } from '../world/projectLanterns';
 import { createSky } from '../world/sky';
 import { STIR_N, STIR_SPACING, stir, waterHit } from '../world/stir';
 import { highSheetScale, loadVolHigh } from '../world/volClouds';
-import { updateField, WIND_ON, wakeWater } from '../world/windField';
+import { updateField, wakeWater } from '../world/windField';
 import { detectCapabilities } from './capabilities';
 import { createLoop } from './loop';
 import { readParams } from './params';
@@ -582,7 +582,7 @@ export async function boot(): Promise<App> {
   let flightFrame: FlightFrame | null = null;
   let fadeSeen = 0;
   let holding = false;
-  // the wind (`?wind`): arrow keys steer in its moves; each held key drifts its axis, released it stays
+  // the wind (north star §4.1, every move): arrow keys steer; each held key drifts its axis, released it stays
   const windKeys = { left: false, right: false, up: false, down: false };
   const windAxis: [number, number] = [0, 0];
   // the wind's steer as last set: kept when its source goes away (the pointer leaves, a finger lifts) and eased home
@@ -592,15 +592,9 @@ export async function boot(): Promise<App> {
   // a tilted phone steers by how far it turns from where it was when the move began (or the finger last lifted)
   let gamma: number | null = null;
   let gammaBase: number | null = null;
-  // fingers down now: in the wind's moves one finger steers, two gust
+  // fingers down now: one finger steers, two gust
   const touches = new Set<number>();
-  /** TEMP `?wm=1,2`: which moves the wind steers (1 = Golden → the cove, 2 = across the water to the arch) */
-  const windMoves = (new URLSearchParams(location.search).get('wm') ?? '1')
-    .split(',')
-    .map((m) => Number(m) - 1)
-    .filter((m) => m >= 0);
   let finger: [number, number] | null = null;
-  let tilt: number | null = null;
   let soundStarted = false;
   const flightUi = mountFlightUi();
   const openAt = Number(new URLSearchParams(location.search).get('rest') ?? '');
@@ -712,8 +706,8 @@ export async function boot(): Promise<App> {
     window.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch') touches.add(e.pointerId);
       if (isControl(e) || flight?.phase !== 'moving') return;
-      holding = !WIND_ON || e.pointerType !== 'touch' || touches.size >= 2;
-      if (e.pointerType === 'touch' && (!WIND_ON || !finger))
+      holding = e.pointerType !== 'touch' || touches.size >= 2;
+      if (e.pointerType === 'touch' && !finger)
         finger = [(e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2];
     });
     window.addEventListener('pointermove', (e) => {
@@ -723,7 +717,7 @@ export async function boot(): Promise<App> {
     for (const type of ['pointerup', 'pointercancel'] as const)
       window.addEventListener(type, (e) => {
         touches.delete(e.pointerId);
-        if (WIND_ON && e.pointerType === 'touch' && touches.size > 0) {
+        if (e.pointerType === 'touch' && touches.size > 0) {
           holding = false;
           return;
         }
@@ -736,8 +730,8 @@ export async function boot(): Promise<App> {
       if (!flight && !stillsWalk) return;
       // a focused control takes its own Enter and Space (Enter on the end card's link restarted the flight)
       if ((e.code === 'Enter' || e.code === 'Space') && isControl(e)) return;
-      // the wind's moves: the arrows steer
-      if (WIND_ON && flight?.phase === 'moving' && e.code.startsWith('Arrow')) {
+      // in a move the arrows steer
+      if (flight?.phase === 'moving' && e.code.startsWith('Arrow')) {
         e.preventDefault();
         if (e.code === 'ArrowLeft') windKeys.left = true;
         if (e.code === 'ArrowRight') windKeys.right = true;
@@ -771,7 +765,6 @@ export async function boot(): Promise<App> {
       if (e.code === 'ArrowDown') windKeys.down = false;
     });
     window.addEventListener('deviceorientation', (e) => {
-      if (e.gamma !== null) tilt = Math.max(-1, Math.min(1, e.gamma / 30));
       gamma = e.gamma;
     });
   }
@@ -796,51 +789,35 @@ export async function boot(): Promise<App> {
     }
   };
   const flightSteer = (dtS = 0): [number, number] => {
-    if (WIND_ON) {
-      const kx = (windKeys.right ? 1 : 0) - (windKeys.left ? 1 : 0);
-      const ky = (windKeys.up ? 1 : 0) - (windKeys.down ? 1 : 0);
-      let src: [number, number] | null = null;
-      if (kx || ky) {
-        windAxis[0] = Math.max(-1, Math.min(1, windHeld[0] + kx * 0.8 * dtS));
-        windAxis[1] = Math.max(-1, Math.min(1, windHeld[1] + ky * 0.8 * dtS));
-        src = [windAxis[0], windAxis[1]];
-      } else if (finger) src = [finger[0], finger[1]];
-      else if (pointerSeen) src = [pointer[0], pointer[1]];
-      else if (gamma !== null) {
-        if (gammaBase === null) gammaBase = gamma;
-        const dg = gamma - gammaBase;
-        // a hand's tremble (~5°) steers nothing
-        if (Math.abs(dg) > 5) src = [Math.sign(dg) * Math.min(1, (Math.abs(dg) - 5) / 25), windHeld[1]];
-      }
-      if (src) {
-        windHeld[0] = src[0];
-        windHeld[1] = src[1];
-      } else {
-        const k = Math.exp(-dtS / WIND_HOME_S);
-        windHeld[0] *= k;
-        windHeld[1] *= k;
-      }
-      return [windHeld[0], windHeld[1]];
+    const kx = (windKeys.right ? 1 : 0) - (windKeys.left ? 1 : 0);
+    const ky = (windKeys.up ? 1 : 0) - (windKeys.down ? 1 : 0);
+    let src: [number, number] | null = null;
+    if (kx || ky) {
+      windAxis[0] = Math.max(-1, Math.min(1, windHeld[0] + kx * 0.8 * dtS));
+      windAxis[1] = Math.max(-1, Math.min(1, windHeld[1] + ky * 0.8 * dtS));
+      src = [windAxis[0], windAxis[1]];
+    } else if (finger) src = [finger[0], finger[1]];
+    else if (pointerSeen) src = [pointer[0], pointer[1]];
+    else if (gamma !== null) {
+      if (gammaBase === null) gammaBase = gamma;
+      const dg = gamma - gammaBase;
+      // a hand's tremble (~5°) steers nothing
+      if (Math.abs(dg) > 5) src = [Math.sign(dg) * Math.min(1, (Math.abs(dg) - 5) / 25), windHeld[1]];
     }
-    if (finger) return [finger[0], finger[1] * 0.6];
-    if (tilt !== null) return [tilt, 0];
-    return pointerSeen ? [pointer[0], pointer[1] * 0.6] : [0, 0];
+    if (src) {
+      windHeld[0] = src[0];
+      windHeld[1] = src[1];
+    } else {
+      const k = Math.exp(-dtS / WIND_HOME_S);
+      windHeld[0] *= k;
+      windHeld[1] *= k;
+    }
+    return [windHeld[0], windHeld[1]];
   };
   const frame = (nowMs: number, dtS: number): WorldFrame => {
     if (!flight && app.heightAt) {
       const table = buildTable(flightKeys(), app.heightAt, (at) => uOfAt(track, at), 0.5, lightFlow(track));
-      flight = createFlight(
-        table,
-        WIND_ON && app.heightAt
-          ? {
-              wind: {
-                opts: WIND_DEFAULTS,
-                moves: windMoves,
-                ground: app.heightAt,
-              },
-            }
-          : {},
-      );
+      flight = createFlight(table, { wind: { opts: WIND_DEFAULTS, ground: app.heightAt } });
       // tools only (shots): hold the flight at s metres; where the rests are
       const w = window as unknown as { __flightHold?: (s: number) => void; __rests?: number[] };
       w.__flightHold = (to) => flight?.holdAt(to);
@@ -873,18 +850,16 @@ export async function boot(): Promise<App> {
         }
       }
       flightFrame = flight.step(dtS, flightSteer(dtS), holding, camera.aspect, (nowMs - startedAt) / 1000);
-      if (WIND_ON) {
-        if (flightFrame.phase === 'resting') {
-          windAxis.splice(0, 2, 0, 0);
-          windHeld.splice(0, 2, 0, 0);
-          gammaBase = null;
-        }
-        const [px, py, pz] = flightFrame.pose.position;
-        const agl = py - Math.max(0, app.heightAt?.(px, -pz) ?? 0);
-        const ms = updateField(px, pz, agl, flightFrame.v, dtS, (flightFrame.pose.yaw * Math.PI) / 180);
-        const w = window as unknown as { __wind?: { ms: number; agl: number } };
-        w.__wind = { ms: w.__wind ? w.__wind.ms * 0.95 + ms * 0.05 : ms, agl };
+      if (flightFrame.phase === 'resting') {
+        windAxis.splice(0, 2, 0, 0);
+        windHeld.splice(0, 2, 0, 0);
+        gammaBase = null;
       }
+      const [px, py, pz] = flightFrame.pose.position;
+      const agl = py - Math.max(0, app.heightAt?.(px, -pz) ?? 0);
+      const ms = updateField(px, pz, agl, flightFrame.v, dtS, (flightFrame.pose.yaw * Math.PI) / 180);
+      const w = window as unknown as { __wind?: { ms: number; agl: number } };
+      w.__wind = { ms: w.__wind ? w.__wind.ms * 0.95 + ms * 0.05 : ms, agl };
       app.override = flightFrame.u;
       (window as unknown as { __flight?: FlightFrame }).__flight = flightFrame;
       app.flying = flightFrame.phase === 'moving';
@@ -935,11 +910,10 @@ export async function boot(): Promise<App> {
     const ambB = ambients[when.b] ?? ambients[0];
     if (ambA && ambB) light.apply(lightValues(hour, ambA, ambB, when.skyWeight), camera.position);
     light.baked.uniforms.nearTaps.value = nearTapsFor(app.tier);
-    // the wind's wake on night water (`?wind`): no foam where the plankton lights; the pointer that steers stirs it
-    // (owner, s55: the plankton answers the pointer, not the wind's wake)
-    const windHere =
-      WIND_ON && flightFrame !== null && flightFrame.phase === 'moving' && windMoves.includes(flightFrame.rest);
-    if (WIND_ON) wakeWater.value = 1 - Math.min(1, hour.plankton / 0.25);
+    // the wind's wake on night water: no foam where the plankton lights; the pointer that steers stirs it (owner, s55:
+    // the plankton answers the pointer, not the wind's wake)
+    const windHere = flightFrame !== null && flightFrame.phase === 'moving';
+    wakeWater.value = 1 - Math.min(1, hour.plankton / 0.25);
     // Sea sparkle answers the pointer and a wading visitor's feet (plan M4 Task 1): stir where they meet the water.
     if (hour.plankton > 0.01) {
       // the pointer's (or a finger's) stroke on the water

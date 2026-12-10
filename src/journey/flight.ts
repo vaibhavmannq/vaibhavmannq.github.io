@@ -366,8 +366,8 @@ export function brakeCap(d: number): number {
  * within ~0.3 s. `step` runs once per frame.
  */
 export interface FlightOpts {
-  /** the wind (north star §4.1; Stage 0 prototype): steer across the path and over the ground in these moves */
-  wind?: { opts: WindOpts; moves: readonly number[]; ground: HeightAt };
+  /** the wind (north star §4.1): steer across the path and over the ground in every move */
+  wind?: { opts: WindOpts; ground: HeightAt };
 }
 
 export function createFlight(table: Table, fopts: FlightOpts = {}) {
@@ -544,7 +544,7 @@ export function createFlight(table: Table, fopts: FlightOpts = {}) {
       }
       const here = sampleTable(table, s);
       // the wind steers this move (holding gusts instead of slowing)
-      const windOn = !!wind && at < last && wind.moves.includes(at) && phase !== 'resting' && phase !== 'done';
+      const windOn = !!wind && at < last && phase !== 'resting' && phase !== 'done';
       if (windOn && !ws && wind) {
         ws = windState(wind.opts);
         lastWz = Number.NaN;
