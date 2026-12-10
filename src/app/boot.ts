@@ -83,6 +83,16 @@ export interface App {
   readonly camera: PerspectiveCamera;
   /** Journey position in screens: the flight's, or the benchmark's; null before the flight exists. */
   override: number | null;
+  /**
+   * s61: the flight's own controls, for the measuring tools (bench.ts): the flight places the camera from its path, so
+   * `override` alone moves nothing while it runs. Rests and length in metres; null before the flight exists.
+   */
+  flightCtl: {
+    readonly rests: readonly number[];
+    readonly length: number;
+    holdAt(s: number): void;
+    jumpTo(i: number): void;
+  } | null;
   tier: Tier;
   setTier(t: Tier): void;
   /** Temporary (M8.5 #17, s24): settings laid over the tier's, to find the GPU's limit. `{}` restores the tier. */
@@ -240,6 +250,7 @@ export async function boot(): Promise<App> {
     scene,
     camera,
     override: null,
+    flightCtl: null,
     tier,
     /** A tier picked by hand (HUD, benchmark): the governor takes it as its own (review I3). */
     setTier(t) {
@@ -840,6 +851,12 @@ export async function boot(): Promise<App> {
       const w = window as unknown as { __flightHold?: (s: number) => void; __rests?: number[] };
       w.__flightHold = (to) => flight?.holdAt(to);
       w.__rests = table.rests;
+      app.flightCtl = {
+        rests: table.rests,
+        length: table.length,
+        holdAt: (to) => flight?.holdAt(to),
+        jumpTo: (i) => flight?.jumpTo(i),
+      };
       // `?rest=N` opens on rest N (shots and checks)
       if (Number.isInteger(openAt) && openAt > 0) flight.jumpTo(openAt);
       flightUi.ready();

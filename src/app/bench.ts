@@ -9,8 +9,8 @@ import {
   SRGBColorSpace,
   Vector3,
 } from 'three/webgpu';
+import { REST_STOPS } from '../journey/scenes';
 import { STOPS } from '../journey/stops';
-import { stopCentre } from '../journey/timeline';
 import { STOP_IDS, type StopId, toThree } from '../journey/types';
 import { TIER_NAMES, type Tier } from '../quality/tiers';
 import { EYE_ONLY_LAYER } from '../world/meadow';
@@ -24,11 +24,14 @@ export interface FlightResult {
   over20: number;
   over50: number;
   /** Where on the journey (screens) each frame over 50 ms happened, and how long it took. */
-  slow: { u: number; ms: number }[];
+  /** frames over 50 ms and where: metres along the flight's path */
+  slow: { s: number; ms: number }[];
 }
 
 export interface CensusRow {
-  stop: StopId;
+  /** the flight's rest (0-4) and the stops it shows */
+  rest: number;
+  stops: string;
   draws: number;
   triangles: number;
   materials: number;
@@ -36,14 +39,14 @@ export interface CensusRow {
 
 declare global {
   interface Window {
-    /** Fly the whole night linearly over `seconds` at a tier, counting every rendered frame (s02's method). */
+    /** Sweep the flight's whole path linearly over `seconds` at a tier (held, no rests), counting every rendered frame. */
     __benchFlight(tier: (typeof TIER_NAMES)[number], seconds: number): Promise<FlightResult>;
-    /** One frame at every stop: draws, triangles and distinct materials (spec §14). */
+    /** Rest at each of the flight's rests in turn: draws, triangles and distinct materials (spec §14). */
     __census(): Promise<CensusRow[]>;
     /** The part (and object) that draws with material `id` (a pipeline label's number), for first-build hunts. */
     __whoIs(id: number): string[];
-    /** Hold the camera on flight `flight` (from stop `flight`) at fraction `t`; resolves after three rendered frames. */
-    __flightPose(flight: number, t: number): Promise<void>;
+    /** Hold the flight in move `move` (1 = rest 0 to rest 1) at fraction `t` of its metres; after three rendered frames. */
+    __flightPose(move: number, t: number): Promise<void>;
     /** When each part joined the scene, ms after navigation start, and when the scene was first shown. */
     __joined(): Record<string, number>;
     /** Resolves once stage B (the world base and every part in it) is in the scene. */
@@ -54,7 +57,7 @@ declare global {
     __parts(off: string[]): void;
     /** Keep the named parts out of the sea's mirror (s27 R203 cost probe); [] restores. */
     __mirrorOff(names: string[]): void;
-    /** Rest at a stop (or at track position `u`) for `seconds` at a tier: frame times, and the GPU's own ms per frame when `?gpu` is on. */
+    /** Rest at the flight's rest that shows `stop` (or at rest number `stop`) for `seconds` at a tier: frame times, and the GPU's own ms per frame when `?gpu` is on. */
     __hold(stop: StopId | number, seconds: number, tier: (typeof TIER_NAMES)[number]): Promise<HoldResult>;
     /** The head's look-around turn now, degrees (plan M2.5 Task 6). */
     __look(): { yaw: number; pitch: number };
@@ -146,6 +149,10 @@ function noiseTexture(seed: number): DataTexture {
 }
 
 export function installBench(app: App): void {
+  const flightCtl = () => {
+    if (!app.flightCtl) throw new Error('the flight is not there yet');
+    return app.flightCtl;
+  };
   let load: { group: Group; dispose(): void } | null = null;
   window.__load = async (opts) => {
     if (load) {
@@ -295,7 +302,9 @@ export function installBench(app: App): void {
     const tier = TIER_NAMES.indexOf(tierName) as Tier;
     if (tier >= 0) app.setTier(tier);
     await app.stageB;
-    app.override = typeof stop === 'number' ? stop : stopCentre(app.track, STOP_IDS.indexOf(stop));
+    const rest = typeof stop === 'number' ? stop : REST_STOPS.findIndex((r) => r.includes(stop));
+    if (rest < 0) throw new Error(`no rest shows ${stop}`);
+    flightCtl().jumpTo(rest);
     for (let i = 0; i < 30; i++) await nextFrame();
     const intervals: number[] = [];
     const gpu: number[] = [];
@@ -318,7 +327,6 @@ export function installBench(app: App): void {
       await nextFrame();
     }
     app.onFrame.splice(app.onFrame.indexOf(collect), 1);
-    app.override = null;
     const total = intervals.reduce((s, x) => s + x, 0);
     return {
       frames: intervals.length,
@@ -335,19 +343,22 @@ export function installBench(app: App): void {
     if (tier >= 0) app.setTier(tier);
     await app.stageB;
     const intervals: number[] = [];
-    const slow: { u: number; ms: number }[] = [];
+    const ctl = flightCtl();
+    let at = 0;
+    const slow: { s: number; ms: number }[] = [];
     const collect = (_: unknown, __: number, dtMs: number) => {
       intervals.push(dtMs);
-      if (dtMs > 50) slow.push({ u: Math.round((app.override ?? 0) * 100) / 100, ms: Math.round(dtMs) });
+      if (dtMs > 50) slow.push({ s: Math.round(at), ms: Math.round(dtMs) });
     };
-    app.override = 0;
+    ctl.holdAt(0);
     for (let i = 0; i < 10; i++) await nextFrame();
     app.onFrame.push(collect);
     const start = performance.now();
     await new Promise<void>((resolve) => {
       const step = (now: number) => {
         const t = (now - start) / (seconds * 1000);
-        app.override = Math.min(1, t) * app.track.total;
+        at = Math.min(1, t) * ctl.length;
+        ctl.holdAt(at);
         // A visitor flying the night is scrolling; without input the loop drops to its idle half rate after 8 s.
         window.dispatchEvent(new PointerEvent('pointermove'));
         if (t >= 1) resolve();
@@ -356,7 +367,6 @@ export function installBench(app: App): void {
       requestAnimationFrame(step);
     });
     app.onFrame.splice(app.onFrame.indexOf(collect), 1);
-    app.override = null;
     const sorted = [...intervals].sort((a, b) => a - b);
     const total = intervals.reduce((s, x) => s + x, 0);
     return {
@@ -370,11 +380,12 @@ export function installBench(app: App): void {
     };
   };
 
-  window.__flightPose = async (flight, t) => {
+  window.__flightPose = async (move, t) => {
     await app.stageB;
-    const seg = app.track.segments.find((s) => s.kind === 'flight' && s.from === flight);
-    if (!seg) throw new Error(`no flight ${flight}`);
-    app.override = seg.start + (seg.end - seg.start) * t;
+    const { rests, holdAt } = flightCtl();
+    const [a, b] = [rests[move - 1], rests[move]];
+    if (a === undefined || b === undefined) throw new Error(`no move ${move}`);
+    holdAt(a + (b - a) * t);
     await afterRenders(app, 3);
   };
 
@@ -392,12 +403,14 @@ export function installBench(app: App): void {
   window.__census = async () => {
     await app.stageB;
     const rows: CensusRow[] = [];
-    for (let i = 0; i < STOP_IDS.length; i++) {
-      app.override = stopCentre(app.track, i);
+    const ctl = flightCtl();
+    for (let i = 0; i < ctl.rests.length; i++) {
+      // resting there, as a visitor is (the rest's own boost included); a second for its parts to settle
+      ctl.jumpTo(i);
+      for (let k = 0; k < 60; k++) await nextFrame();
       const { draws, triangles } = await afterRenders(app, 3);
-      rows.push({ stop: STOP_IDS[i] as StopId, draws, triangles, materials: countMaterials(app) });
+      rows.push({ rest: i, stops: (REST_STOPS[i] ?? []).join('+'), draws, triangles, materials: countMaterials(app) });
     }
-    app.override = null;
     return rows;
   };
 }

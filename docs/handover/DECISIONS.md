@@ -775,3 +775,15 @@ Go on median 20.9 → 16.2 s (5 pairs, new faster in all), world whole < 15 s, s
 freezes no clear change. `?nz` removed. Push: not asked. Log: `docs/handover/sessions/2026-12-10-s60-b3-noise-done.md`. Viewed afterwards on the laptop (production build, WebGPU): "it felt good on laptop". Found
 then, pre-existing (s59 too): on WebGL2 the near-field defocus pass does not compile (depth `.r` dropped) and the
 screen stays dark: first item for s61. Then "push them": `s58`, `s59`, `s60` pushed as branches; `world` not moved, /coast/ not redeployed.
+
+**D98 · 2026-12-10 · (owner, s61) WebGL2 fixed and shipped; CI green; JS guard 410 kB; r187 waits for r188; live
+shadows WebGPU-only; B4 held until re-measured.** The WebGL2 dark screen (three r186 drops the `.x` of a depth read
+with a level) fixed by reading without a level (ab0be6c); "push the latest build with all the updates": /coast/
+redeployed (coast-deploy 03c94fe) and `world` fast-forwarded to s61; "check ci too": CI red on `world` since s57 for
+stacked causes, fixed, green on 80043b0. Asked (s61): JS size guard: **"Keep 410 for good"** (407.7 kB gz, almost all
+three.js); three r187: **"This session"**, then after r187's `compileAsync` race (three.js #35315, fixed in r188)
+crashed the load: **"Stay on r186, wait for r188"**; B4: **"Hold until re-measured"**. A side note relayed by the
+owner (WebGL2 always got the live cascades: no adapter info, vendor blank): measured 8-12 ms of GPU time a frame;
+**"Baked only on WebGL2"** (2ac880f). The subagent's tests found the project lanterns' keyboard twins hidden by an old
+test-flight CSS rule since s47 (fixed, 71a24de) and the cove over the draw budget on WebGL2 (to re-measure on
+WebGPU). Log: `docs/handover/sessions/2026-12-10-s61-webgl-ci-b4.md`.
