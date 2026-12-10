@@ -35,7 +35,7 @@ import { mulberry32 } from '../shared/random';
 import { noise3, wayOf } from './noise';
 import type { WorldPart } from './part';
 
-/** the papers' noise (B3, being judged: `?nz`): tilted, so a face's fibres do not repeat every 16 cells */
+/** the papers' noise: the baked picture, tilted so a face's fibres do not repeat every 16 cells (B3; owner s60) */
 const PAPER_NOISE = wayOf('lantern');
 
 /**

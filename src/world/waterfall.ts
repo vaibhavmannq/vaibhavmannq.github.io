@@ -31,8 +31,11 @@ import { windVector } from '../journey/hours';
 import { mulberry32 } from '../shared/random';
 import { FALL_ROWS, type FallsLayout, nightFalls } from './bowl';
 import type { LightUniforms } from './light';
-import { fbm2, remap } from './noise';
+import { fbm2, remap, wayOf } from './noise';
 import type { WorldPart } from './part';
+
+/** the falls' noise (B3, being judged: `?nz`) */
+const FALLS = wayOf('falls');
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -285,10 +288,10 @@ export function createWaterfall(f: FallsLayout, u: LightUniforms): WorldPart {
   // the sheet: streaks that move at the speed of falling water: the rows carry the seconds fallen (sqrt(2 d / g) in free
   // fall, restarted slow below a strike), so the pattern accelerates down and slows where the water lands on rock
   const fallen = info.y.sub(clock);
-  const coarse = fbm2(vec2(metres.mul(0.75), fallen.mul(1.1)), 3, 0.55);
-  const fine = fbm2(vec2(metres.mul(2.0).add(9), fallen.mul(2.6)), 2, 0.5);
+  const coarse = fbm2(vec2(metres.mul(0.75), fallen.mul(1.1)), 3, 0.55, FALLS);
+  const fine = fbm2(vec2(metres.mul(2.0).add(9), fallen.mul(2.6)), 2, 0.5, FALLS);
   const streaks = remap(coarse.mul(0.65).add(fine.mul(0.35)), 0.36, 0.6, 0.3, 0.95);
-  const streams = remap(fbm2(vec2(metres.mul(0.3).add(4.2), clock.mul(0.03)), 1), 0.38, 0.6, 0.75, 1);
+  const streams = remap(fbm2(vec2(metres.mul(0.3).add(4.2), clock.mul(0.03)), 1, 0.5, FALLS), 0.38, 0.6, 0.75, 1);
   // ragged edges (s26 look: straight ones read as a curtain): the coarse streaks eat into each side a little (a fifth
   // made the ropes braid apart with dark gaps)
   const edge = coarse.mul(0.09);
@@ -297,14 +300,14 @@ export function createWaterfall(f: FallsLayout, u: LightUniforms): WorldPart {
   // how white (bowl.ts fallsLayout)
   const broken = uv().y;
   // Surges: thicker water follows thinner down the fall, a few seconds apart, travelling at the water's own speed.
-  const surge = remap(fbm2(vec2(across.mul(1.3), fallen.mul(0.32)), 1), 0.3, 0.7, 0.86, 1.1);
+  const surge = remap(fbm2(vec2(across.mul(1.3), fallen.mul(0.32)), 1, 0.5, FALLS), 0.3, 0.7, 0.86, 1.1);
   const sheet = streaks.mul(broken).add(float(0.7).mul(broken.oneMinus())).mul(streams).mul(sides).mul(surge);
 
   // the foam: churning outward from where the water lands, gone by the disc's rim
   const p = uv();
   const r = p.length();
   const out = normalize(p.add(vec2(0.0001, 0)));
-  const churn = fbm2(p.mul(f.pool.r * 2).sub(out.mul(clock.mul(0.5))), 3, 0.7);
+  const churn = fbm2(p.mul(f.pool.r * 2).sub(out.mul(clock.mul(0.5))), 3, 0.7, FALLS);
   let foam = remap(churn, 0.42, 0.6)
     .mul(remap(r, 0.95, 0.25))
     .max(remap(r, 0.3, 0.1));
@@ -333,7 +336,12 @@ export function createWaterfall(f: FallsLayout, u: LightUniforms): WorldPart {
   if (f.wide) {
     // `?nf` round 2: every puff's edge eaten by noise that climbs through it as it lives (a cloud billowing, no disc),
     // denser low in the puff; faded out near the eye (each class its own distance)
-    const ero = fbm2(vec2(q.x.mul(1.3).add(seed.mul(31)), q.y.mul(1.3).sub(life.mul(1.6)).add(seed.mul(17))), 2, 0.6);
+    const ero = fbm2(
+      vec2(q.x.mul(1.3).add(seed.mul(31)), q.y.mul(1.3).sub(life.mul(1.6)).add(seed.mul(17))),
+      2,
+      0.6,
+      FALLS,
+    );
     const shape = remap(q.length().add(ero.sub(0.5).mul(1.5)), 1, 0.1)
       .pow(1.4)
       .mul(remap(q.y, 1, -0.6, 0.55, 1));
@@ -348,7 +356,7 @@ export function createWaterfall(f: FallsLayout, u: LightUniforms): WorldPart {
 
   // the skirt: spray rising slowly from the foot (force 0: ~0.4 m/s), densest low and in the middle
   const sv = uv().y;
-  const lift = fbm2(vec2(uv().x.mul(5), sv.mul(1.6).sub(clock.mul(0.05))), 2, 0.6);
+  const lift = fbm2(vec2(uv().x.mul(5), sv.mul(1.6).sub(clock.mul(0.05))), 2, 0.6, FALLS);
   const skirt = remap(lift, 0.38, 0.72)
     .mul(sv.oneMinus().pow(1.6))
     .mul(sin(uv().x.mul(Math.PI)))

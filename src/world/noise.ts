@@ -52,9 +52,9 @@ type V3 = Node<'vec3'>;
  */
 export type NoiseWay = 'mx' | 'l' | 'v';
 export type NoiseFile = 'sea' | 'aurora' | 'lantern' | 'falls' | 'cloudSea';
-// owner s60: sea "reduces the time the most"; aurora "go with recommendation" (v, rays a little softer)
-const DECIDED: Partial<Record<NoiseFile, NoiseWay>> = { sea: 'v', aurora: 'v' };
-const JUDGING: readonly NoiseFile[] = ['lantern'];
+// owner s60: sea "reduces the time the most"; aurora "go with recommendation" (v, rays a little softer); lantern "go with v"
+const DECIDED: Partial<Record<NoiseFile, NoiseWay>> = { sea: 'v', aurora: 'v', lantern: 'v' };
+const JUDGING: readonly NoiseFile[] = ['falls'];
 const QUERY_WAY: NoiseWay = (() => {
   if (typeof location === 'undefined') return 'mx';
   const v = new URLSearchParams(location.search).get('nz');
