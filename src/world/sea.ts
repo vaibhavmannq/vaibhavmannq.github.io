@@ -96,8 +96,6 @@ const FOAM_DUSK = 0.6;
  * before. `?shk=period s,reach (m of depth, at most),line m,lace m` while tuning.
  */
 export const SH = true;
-/** TEMP s62: `?fs=1` gates the swash sheet's lace on flat shelves (see foam0). */
-const FS = new URLSearchParams(globalThis.location?.search ?? '').get('fs') === '1';
 /** TEMP s62: `?fk=1` scales the key's share of the foam's light by its strength (see the foam's colour). */
 const FK = new URLSearchParams(globalThis.location?.search ?? '').get('fk') === '1';
 const SHK: number[] = [11, 0.22, 0.35, 3];
@@ -581,15 +579,7 @@ export function createSea(
           .mul(edgeKeep)
           .max(max(behind, trail).mul(shelving.mul(0.85).add(0.15)).mul(laceKeep))
           .mul(foamEdge)
-          // TEMP s62 (`?fs=1`, hour sheet v2 fault 4): the swash sheet's lace gated like the others on a flat shelf (the
-          // arch's 0.15-1 m shelf netted over with threads at every hour with wind once the hour left its place)
-          .add(
-            sheet
-              .mul(foamSheet)
-              .mul(0.25)
-              .mul(laceThreads)
-              .mul(FS ? shelving.mul(0.85).add(0.15) : float(1)),
-          );
+          .add(sheet.mul(foamSheet).mul(0.25).mul(laceThreads));
       }
       f.assign(foam0);
     });
