@@ -9,7 +9,8 @@ import {
   Vector3,
 } from 'three/webgpu';
 import { SHOTS } from '../journey/shots';
-import { toThree } from '../journey/types';
+import { type StopId, toThree } from '../journey/types';
+import { relativeHour } from '../journey/when';
 import { createLanternFamily, FLOAT_IN, LIFT, PROJECT_SCALE, waterQuads } from './lanternFamily';
 import { DUSK_LANTERNS, lanternShape } from './lanterns';
 import { EYE_ONLY_LAYER } from './meadow';
@@ -66,6 +67,21 @@ export function projectLanternField(n: number): ProjectLanternAt[] {
   });
 }
 
+/**
+ * s62 (Stage 3 spec §4.6): how lit the project lanterns are at each hour, relative to Night's: soft paper by day, lit
+ * in the dark. A first guess for hour sheet v2 (only off Night's own hour does it show).
+ */
+export const PROJECT_GLOW: Partial<Record<StopId, number>> = {
+  golden: 0.3,
+  sunset: 0.4,
+  dusk: 0.6,
+  bluehour: 0.8,
+  night: 1,
+  midnight: 1,
+  beforedawn: 0.8,
+  firstlight: 0.45,
+  sunrise: 0.3,
+};
 /** Pure: how far a lantern has wandered from its place at time t (coast metres): a slow loop, about a width a minute. */
 export function wander(t: number, phase: number): [number, number] {
   return [0.45 * Math.sin(t * 0.05 + phase), 0.35 * Math.sin(t * 0.037 + phase * 1.7)];
@@ -156,9 +172,11 @@ export function createProjectLanterns(reduced: boolean): ProjectLanterns {
     },
     update(f) {
       nowS = f.timeS;
-      const w = nightWeight(f.state);
-      weight.value = w;
-      group.visible = w > 0.001 && count > 0;
+      // s62 (Stage 3 spec §4.6): drawn by the place (the falls), so the projects can be opened at any hour; their
+      // glow follows the hour's dark (exactly today's with the hour at home)
+      const place = nightWeight(f.state);
+      weight.value = place > 0 ? place * relativeHour(PROJECT_GLOW, f.state, f.when) : 0;
+      group.visible = place > 0.001 && count > 0;
       const dt = Math.min(0.1, Math.max(0, f.timeS - lastS));
       lastS = f.timeS;
       // the lift eases in and out over about a third of a second (reduced motion: at once)

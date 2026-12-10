@@ -30,7 +30,8 @@ import {
   ZeroFactor,
 } from 'three/webgpu';
 import type { FrameState } from '../journey/timeline';
-import { toThree, type Vec3 } from '../journey/types';
+import { type StopId, toThree, type Vec3 } from '../journey/types';
+import { relativeHour } from '../journey/when';
 import { mulberry32 } from '../shared/random';
 import { noise3 } from './noise';
 import type { WorldPart } from './part';
@@ -238,6 +239,22 @@ export interface LanternOptions {
   blob?: boolean;
 }
 
+/**
+ * s62 (Stage 3 spec §4.6): the visitor's lantern glows brighter as the hour darkens, relative to its place's own hour (so
+ * at home it is exactly as before). A first guess for hour sheet v2.
+ */
+export const LANTERN_GLOW: Partial<Record<StopId, number>> = {
+  golden: 1,
+  sunset: 1.1,
+  dusk: 1.25,
+  bluehour: 1.35,
+  night: 1.5,
+  midnight: 1.5,
+  beforedawn: 1.35,
+  firstlight: 1.2,
+  sunrise: 1,
+};
+
 const atGolden = (s: FrameState) => s.a === 0 && (s.kind === 'stop' || s.t < 0.6);
 
 export function createLantern(opts: LanternOptions = {}): Lantern {
@@ -340,7 +357,11 @@ export function createLantern(opts: LanternOptions = {}): Lantern {
       group.visible = inPlay(s);
       if (!group.visible) return;
       hover += ((wantHover || claimed ? 1 : 0) - hover) * (1 - Math.exp(-6 * f.dtS));
-      glow.value = lanternFlicker(f.timeS, f.hour.world.beaufort) * (1 + 0.6 * hover) * level(s);
+      glow.value =
+        lanternFlicker(f.timeS, f.hour.world.beaufort) *
+        (1 + 0.6 * hover) *
+        level(s) *
+        relativeHour(LANTERN_GLOW, s, f.when);
       // stranded on the wet sand: it rocks a little as the film of water moves under it, and turns very slowly
       body.rotation.z = 0.012 * Math.sin(2 * Math.PI * 0.23 * f.timeS);
       body.rotation.x = 0.008 * Math.sin(2 * Math.PI * 0.31 * f.timeS + 1.1);

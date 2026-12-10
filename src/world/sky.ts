@@ -629,11 +629,12 @@ export function createSky(
     colorAt: (dir: V3, darkTops?: boolean) => colorAt(dir, undefined, false, darkTops),
     horizonAt,
     update(f) {
-      skies.update(f.state);
-      texA.value = skies.get(f.state.a);
-      texB.value = skies.get(f.state.b);
+      // the sky is the hour's (s62): its photos follow `when`, not the place
+      skies.update(f.when);
+      texA.value = skies.get(f.when.a);
+      texB.value = skies.get(f.when.b);
       mesh.position.set(...f.pose.position);
-      vc?.update(f.state, f.dtS);
+      vc?.update(f.when, f.dtS);
     },
     setTier() {},
     dispose() {

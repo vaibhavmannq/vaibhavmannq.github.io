@@ -33,6 +33,8 @@ export interface FrameIn {
   a: number;
   b: number;
   hourWeight: number;
+  /** s62: the hour shown (STOP_IDS indices), when the world draws one; absent: the place's own (a, b, hourWeight) */
+  when?: { a: number; b: number; hourWeight: number };
 }
 
 export interface Sound {
@@ -120,9 +122,14 @@ export function createSound(base = `${WORLD}sound/`): Sound {
     const a = STOP_IDS[current.a] ?? 'golden';
     const b = STOP_IDS[current.b] ?? a;
     const w = current.hourWeight;
-    const beaufort = HOURS[a].world.beaufort * (1 - w) + HOURS[b].world.beaufort * w;
+    // the wind's force is the hour's (s62); the place's eye and bed stay the place's
+    const when = current.when ?? current;
+    const ha = STOP_IDS[when.a] ?? a;
+    const hb = STOP_IDS[when.b] ?? ha;
+    const hw = when.hourWeight;
+    const beaufort = HOURS[ha].world.beaufort * (1 - hw) + HOURS[hb].world.beaufort * hw;
     const eye = eyeAt?.position ?? (w < 0.5 ? stopEye(a) : stopEye(b));
-    return mix({ a, b, w, beaufort, eye, gust: gustNow, speed });
+    return mix({ a, b, w, hour: { a: ha, b: hb, w: hw }, beaufort, eye, gust: gustNow, speed });
   };
 
   return {

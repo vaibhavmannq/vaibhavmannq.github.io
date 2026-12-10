@@ -800,8 +800,8 @@ export function createCloudCards(
       shown = Math.min(1, shown + f.dtS);
       const [cx, cy, cz] = f.pose.position;
       const w = blendWeather(
-        CLOUD_WEATHER[STOP_IDS[f.state.a] ?? 'golden'],
-        CLOUD_WEATHER[STOP_IDS[f.state.b] ?? 'golden'],
+        CLOUD_WEATHER[STOP_IDS[f.when.a] ?? 'golden'],
+        CLOUD_WEATHER[STOP_IDS[f.when.b] ?? 'golden'],
         u.skyWeight.value,
       );
       // the share of the cards out: Night and Midnight a few, the overcast hours nearly all

@@ -12,6 +12,7 @@ import {
 import { SHOTS } from '../journey/shots';
 import type { FrameState } from '../journey/timeline';
 import { STOP_IDS, toThree, type Vec3 } from '../journey/types';
+import { hourPos, type When } from '../journey/when';
 import { smoothstep as smoothstepJS } from '../shared/math';
 import { mulberry32 } from '../shared/random';
 import { paperShape } from './lantern';
@@ -146,6 +147,16 @@ export function duskLitSince(s: Pick<FrameState, 'kind' | 'a' | 'b' | 't'>): num
   if (s.kind === 'stop') return s.a === STOP_IDS.indexOf('sunset') ? 0 : 999;
   if (s.b !== dusk) return 999;
   return Math.max(0, Math.min(1, (s.t - 0.05) / 0.5)) * (LIGHT_SPAN + LIGHT_EACH);
+}
+
+/**
+ * Pure (s62, Stage 3 spec §4.1, the scrubbable-timeline rule): the lighting clock while the hour is in the visitor's
+ * hand, from the hour alone: none lit up to Sunset, lighting one by one through the turn to Dusk, all lit from Dusk on.
+ * Dragging back and forth never leaves them half-lit by an old clock.
+ */
+export function duskLitByHour(when: Pick<When, 'a' | 'b' | 'hourWeight'>): number {
+  const h = hourPos(when) - STOP_IDS.indexOf('sunset');
+  return h <= 0 ? 0 : h >= 1 ? 999 : h * (LIGHT_SPAN + LIGHT_EACH);
 }
 
 /**
@@ -313,8 +324,9 @@ export function createDuskLanterns(reducedMotion = false): DuskLanterns {
       const arriving = st.kind === 'stop' || (st.b === dusk && st.t > 0.85) || st.a === dusk;
       if (arriving && started === null) started = f.timeS;
       // lit at once at a stop (LIT_AT_ONCE), and on the way in by the flight's progress, not the clock (duskLitSince)
-      since.value =
-        st.kind === 'flight' || st.a !== dusk
+      since.value = f.when.held
+        ? duskLitByHour(f.when)
+        : st.kind === 'flight' || st.a !== dusk
           ? duskLitSince(st)
           : LIT_AT_ONCE
             ? 999
