@@ -263,13 +263,13 @@ export async function createPipeline(
       // blurred its own point is, so a near blade spreads over the view behind it (a lens's foreground bokeh) and the view
       // never smears onto the blade. The share it covers is the near taps' share, or its own blur. Behind a uniform
       // branch: a stop without it pays one empty half-size quad.
+      // The depth read takes no explicit level (s61): three r186's WebGL2 builder drops the `.x` of a depth texture read
+      // with a level (`textureLod(…)` into a float), the program does not link and no world shows on WebGL2; fixed
+      // upstream in r187 (three.js #35136). The depth texture is nearest-filtered, so WebGPU reads it with textureLoad
+      // at level 0 either way.
       const sceneDepthN = scenePass.getTextureNode('depth');
       const cocAt = (at: Node<'vec2'>) =>
-        smoothstep(
-          nb.none,
-          nb.full,
-          perspectiveDepthToViewZ(sceneDepthN.sample(at).level(float(0)).r, near.zNear, near.zFar).negate(),
-        );
+        smoothstep(nb.none, nb.full, perspectiveDepthToViewZ(sceneDepthN.sample(at).r, near.zNear, near.zFar).negate());
       const rings: [number, number, number][] = [];
       for (let k = 0; k < 6; k++)
         rings.push([0.5 * Math.cos((k + 0.25) * (Math.PI / 3)), 0.5 * Math.sin((k + 0.25) * (Math.PI / 3)), 0.6]);
