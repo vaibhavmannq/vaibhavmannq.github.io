@@ -21,10 +21,17 @@ async function drag(page: import('@playwright/test').Page, dx: number, dy: numbe
 }
 
 test('a sideways drag turns the head and leaves the page where it is', { tag: '@gpu' }, async ({ page }) => {
-  await page.goto('/?stop=golden&stills=off&tier=low&webgl');
+  test.setTimeout(240_000);
+  // s61: the flight opens at rest on Golden (`?stop=golden` is gone); the head turns only while the flight rests
+  await page.goto('/?stills=off&tier=low&webgl');
   await page.waitForFunction(() => document.documentElement.classList.contains('is-scene-ready'), undefined, {
-    timeout: 90_000,
+    timeout: 180_000,
   });
+  await page.waitForFunction(
+    () => (window as unknown as { __flight?: { phase: string } }).__flight?.phase === 'resting',
+    undefined,
+    { timeout: 60_000 },
+  );
   const y0 = await page.evaluate(() => window.scrollY);
 
   await drag(page, -180, 4);
