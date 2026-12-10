@@ -772,4 +772,6 @@ parts" (falls, rock, terrain; Midnight's cloud sea and peaks with them). A side 
 (the sea alone read the picture straight, 16-cell period) was taken: every read is tilted, with gains to mx's
 contrast; the approved straight sea had shown a speck grid. Then "do the load test again" once qBittorrent finished:
 Go on median 20.9 → 16.2 s (5 pairs, new faster in all), world whole < 15 s, serial compile 38/32 → 15/16 s;
-freezes no clear change. `?nz` removed. Push: not asked. Log: `docs/handover/sessions/2026-12-10-s60-b3-noise-done.md`.
+freezes no clear change. `?nz` removed. Push: not asked. Log: `docs/handover/sessions/2026-12-10-s60-b3-noise-done.md`. Viewed afterwards on the laptop (production build, WebGPU): "it felt good on laptop". Found
+then, pre-existing (s59 too): on WebGL2 the near-field defocus pass does not compile (depth `.r` dropped) and the
+screen stays dark: first item for s61.
