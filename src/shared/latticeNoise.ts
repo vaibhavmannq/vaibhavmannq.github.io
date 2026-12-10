@@ -156,3 +156,19 @@ export function valueNoise3(t: Float32Array, size: number, cells: number, px: nu
     z - Z,
   );
 }
+
+/**
+ * The value way in 2D (s60): a plane through the periodic picture tilted at irrational angles, so the 2D noise has no
+ * period (an axis-aligned slice repeats every `cells` cells). `SLICE_U` = (1, φ-1, √2-1) normalised; `SLICE_V` =
+ * (-0.3, 0.9, -0.2) made orthogonal to it, normalised. The gain brings it to mx 2D's contrast (s.d. ~0.24 → ~0.32).
+ */
+export const SLICE_U = [0.8023, 0.49585, 0.33233] as const;
+export const SLICE_V = [-0.42898, 0.8661, -0.25662] as const;
+export const SLICE_O = [5.3, 2.9, 0.37] as const;
+export const V2_GAIN = 1.33;
+
+/** what the shader's 2D value noise gives at (x, y), on the CPU */
+export function valueNoise2(t: Float32Array, size: number, cells: number, px: number, py: number): number {
+  const c = (k: 0 | 1 | 2) => (SLICE_U[k] as number) * px + (SLICE_V[k] as number) * py + (SLICE_O[k] as number);
+  return valueNoise3(t, size, cells, c(0), c(1), c(2)) * V2_GAIN;
+}

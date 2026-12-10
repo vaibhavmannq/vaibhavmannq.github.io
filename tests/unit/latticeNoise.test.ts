@@ -7,6 +7,7 @@ import {
   latticeNoise2,
   latticeNoise3,
   mxNoise3Periodic,
+  valueNoise2,
   valueNoise3,
   valueTable3,
   zOffset,
@@ -113,6 +114,53 @@ describe('value noise (?nz=v, the spec’s bake)', () => {
   });
   it('periodic mx is mx inside the period', () => {
     expect(mxNoise3Periodic(3.3, 4.4, 5.5, 16)).toBe(mxNoise3(3.3, 4.4, 5.5));
+  });
+  // s60: an axis-aligned 2D slice repeated exactly every 16 cells along an aurora ray line; the tilted slice must not
+  const corr = (a: number[], b: number[]) => {
+    const m = (v: number[]) => v.reduce((s, x) => s + x, 0) / v.length;
+    const ma = m(a);
+    const mb = m(b);
+    let c = 0;
+    let va = 0;
+    let vb = 0;
+    for (let i = 0; i < a.length; i++) {
+      c += ((a[i] as number) - ma) * ((b[i] as number) - mb);
+      va += ((a[i] as number) - ma) ** 2;
+      vb += ((b[i] as number) - mb) ** 2;
+    }
+    return c / Math.sqrt(va * vb);
+  };
+  const line = (f: (x: number, y: number) => number, x0: number, y: number) =>
+    Array.from({ length: 400 }, (_, i) => f(x0 + i * 0.04, y));
+  it('2D (tilted slice) has no period along x, y or the diagonal; an axis slice would', () => {
+    const v2 = (x: number, y: number) => valueNoise2(t, size, cells, x, y);
+    const axis = (x: number, y: number) => valueNoise3(t, size, cells, x, y, 0.37);
+    expect(corr(line(axis, 3, 1.7), line(axis, 3 + 16, 1.7))).toBeGreaterThan(0.999);
+    for (const shift of [16, 32, 48, 64, 128]) {
+      expect(corr(line(v2, 3, 1.7), line(v2, 3 + shift, 1.7))).toBeLessThan(0.8);
+      expect(
+        corr(
+          line((x, y) => v2(y, x), 3, 1.7),
+          line((x, y) => v2(y, x), 3 + shift, 1.7),
+        ),
+      ).toBeLessThan(0.8);
+      expect(
+        corr(
+          line((x, y) => v2(x + y, x - y), 3, 1.7),
+          line((x, y) => v2(x + y, x - y), 3 + shift, 1.7),
+        ),
+      ).toBeLessThan(0.8);
+    }
+  });
+  it('2D has mx 2D noise’s contrast and mean', () => {
+    const pts = points(6000, 400, 7);
+    const v = stats((x, y) => valueNoise2(t, size, cells, x, y), pts);
+    const m = stats((x, y) => mxNoise2(x, y), pts);
+    expect(Math.abs(v.mean)).toBeLessThan(0.03);
+    expect(v.sd / m.sd).toBeGreaterThan(0.93);
+    expect(v.sd / m.sd).toBeLessThan(1.07);
+    // the gain lifts the peaks a little past mx's: fine where the result is remapped and clamped (aurora, falls)
+    expect(Math.max(-v.min, v.max) / Math.max(-m.min, m.max)).toBeLessThan(1.4);
   });
 });
 

@@ -44,9 +44,12 @@ import { fishRing, RING_SPEED } from './life';
 import { GOLDEN_WATER, glitterCarry, glitterPower, type LightUniforms } from './light';
 import { EYE_ONLY_LAYER } from './meadow';
 import { mirrorCubic } from './mirrorSample';
-import { noise3, noise3v } from './noise';
+import { noise3, noise3v, wayOf } from './noise';
 import type { WorldPart } from './part';
 import { fieldAt, fieldGrad, WIND_ON, wakeWater } from './windField';
+
+/** the sea's noise: the baked picture (B3; owner s60) */
+const SEA = wayOf('sea');
 
 /** Six analytic ripples: direction x, direction z, amplitude, frequency (the slice's). */
 const WAVES: [number, number, number, number][] = [
@@ -381,7 +384,7 @@ export function createSea(
         smoothstep(
           0.45,
           0.85,
-          noise3(vec3(p.mul(0.9), time.mul(0.4)))
+          noise3(vec3(p.mul(0.9), time.mul(0.4)), SEA)
             .mul(0.5)
             .add(0.5),
         ),
@@ -420,7 +423,7 @@ export function createSea(
   const sunF = normalize(vec2(u.keyDir.x, u.keyDir.z).add(vec2(0.0001, 0)));
   const along = dot(p, sunF);
   const across = dot(p, vec2(sunF.y.negate(), sunF.x));
-  const dn = noise3(vec3(across.mul(0.04), along.mul(0.25), time.mul(0.35)))
+  const dn = noise3(vec3(across.mul(0.04), along.mul(0.25), time.mul(0.35)), SEA)
     .mul(0.5)
     .add(0.5);
   const roadDashes = mix(float(1), smoothstep(0.35, 0.75, dn).mul(1.9).add(0.15), ssk.mul(SSR[3] ?? 1).min(1));
@@ -432,7 +435,7 @@ export function createSea(
     .mul(roadDashes);
   const facetGlint = (freq: number, seed: number, steady: Node<'float'> = float(1)) => {
     const q = p.add(carried);
-    const t = noise3v(vec3(q.mul(freq), time.mul(0.6).add(seed)));
+    const t = noise3v(vec3(q.mul(freq), time.mul(0.6).add(seed)), SEA);
     const nf = normalize(n.add(vec3(t.x, 0, t.y).mul(sigma.mul(2.2))));
     const hit = max(dot(reflect(v.negate(), nf), u.keyDir), 0)
       .pow(1800)
@@ -495,7 +498,7 @@ export function createSea(
       const lace = smoothstep(
         0.05,
         0.5,
-        noise3(vec3(p.mul(1.6), time.mul(0.25)))
+        noise3(vec3(p.mul(1.6), time.mul(0.25)), SEA)
           .mul(0.5)
           .add(0.5),
       );
@@ -506,7 +509,7 @@ export function createSea(
       let foam0 = max(edge.mul(foamEdge), sheet.mul(foamSheet)).mul(lace);
       if (SH) {
         // L4: the swash. Where the run is (0 back, 1 up the beach): up fast, back slow; its phase drifts along the shore
-        const drift = noise3(vec3(p.mul(0.035), 0.0));
+        const drift = noise3(vec3(p.mul(0.035), 0.0), SEA);
         const phase = time.div(SHK[0]).add(drift.mul(0.9)).fract();
         const run = smoothstep(0.0, 0.22, phase).mul(float(1).sub(smoothstep(0.3, 1.0, phase)));
         // the beach's slope, so the run and the lace are metres wide, not depth wide:
@@ -521,13 +524,13 @@ export function createSea(
         // the line's width in depth, never under a pixel's worth (a thin line far off would crawl)
         const w = wS;
         // foam cells: the gaps between Worley cells are the foam's threads (the lace of a spent wave)
-        const warp = noise3v(vec3(p.mul(0.6), time.mul(0.05))).xy.mul(0.5);
+        const warp = noise3v(vec3(p.mul(0.6), time.mul(0.05)), SEA).xy.mul(0.5);
         const cells = mx_worley_noise_vec2(vec3(p.add(warp).mul(3.0), time.mul(0.12)));
         // threads in patches, not one net: lace has holes and clots
         const clots = smoothstep(
           0.35,
           0.75,
-          noise3(vec3(p.mul(0.9), time.mul(0.07)))
+          noise3(vec3(p.mul(0.9), time.mul(0.07)), SEA)
             .mul(0.5)
             .add(0.5),
         );
@@ -536,7 +539,7 @@ export function createSea(
         const threads = mix(float(1).sub(smoothstep(0.0, 0.1, cells.y.sub(cells.x))), float(0.18), tiny).mul(
           clots.mul(0.85).add(0.15),
         );
-        const fine = noise3(vec3(p.mul(7.0), time.mul(0.3)))
+        const fine = noise3(vec3(p.mul(7.0), time.mul(0.3)), SEA)
           .mul(0.5)
           .add(0.5);
         const line = float(1)

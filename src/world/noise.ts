@@ -27,23 +27,39 @@ import {
   vec3,
 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
-import { grad2Table, grad3Table, LATTICE, valueTable3 } from '../shared/latticeNoise';
+import {
+  grad2Table,
+  grad3Table,
+  LATTICE,
+  SLICE_O,
+  SLICE_U,
+  SLICE_V,
+  V2_GAIN,
+  valueTable3,
+} from '../shared/latticeNoise';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
 type V3 = Node<'vec3'>;
 
 /**
- * Stage B3 (s59, temporary switch `?nz`): which noise the moved files read. Absent: three's MaterialX Perlin (today's
- * look). `l`: the same gradient noise with its hash read from a 256² table (`shared/latticeNoise.ts`). `v`: the
- * noise baked into a 64³ periodic texture (16 cells), trilinear. Compile seconds decide (spec §3); the owner judges.
+ * Stage B3 (s59-s60): which noise each file reads. `mx`: three's MaterialX Perlin (the old look, slow to compile).
+ * `l`: the same gradient noise with its hash read from a 256² table (`shared/latticeNoise.ts`). `v`: the noise baked
+ * into a 64³ periodic texture (16 cells), trilinear. Decided files are fixed here (the owner's verdict per place); the
+ * file being judged reads the temporary switch `?nz` (absent = mx); the rest stay mx until their turn.
  */
 export type NoiseWay = 'mx' | 'l' | 'v';
-export const NOISE_WAY: NoiseWay = (() => {
+export type NoiseFile = 'sea' | 'aurora' | 'falls' | 'cloudSea';
+const DECIDED: Partial<Record<NoiseFile, NoiseWay>> = { sea: 'v' }; // sea: owner s60, "reduces the time the most"
+const JUDGING: readonly NoiseFile[] = ['aurora'];
+const QUERY_WAY: NoiseWay = (() => {
   if (typeof location === 'undefined') return 'mx';
   const v = new URLSearchParams(location.search).get('nz');
   return v === 'l' || v === 'v' ? v : 'mx';
 })();
+export function wayOf(file: NoiseFile): NoiseWay {
+  return DECIDED[file] ?? (JUDGING.includes(file) ? QUERY_WAY : 'mx');
+}
 
 function halfTexture(data: Float32Array, w: number, h: number, channels: 1 | 2 | 4): DataTexture {
   const half = new Uint16Array(data.length);
@@ -153,37 +169,52 @@ const value3 = (p: V3): F =>
     .level(float(0))
     .x.toFloat() as unknown as F;
 
-/** Perlin noise of a 3D point, about -1..1 (mx's range), by the way `?nz` picks */
-export function noise3(p: V3): F {
-  if (NOISE_WAY === 'l') return lattice3(p);
-  if (NOISE_WAY === 'v') return value3(p);
+/** Perlin noise of a 3D point, about -1..1 (mx's range) */
+export function noise3(p: V3, way: NoiseWay): F {
+  if (way === 'l') return lattice3(p);
+  if (way === 'v') return value3(p);
   return mx_noise_float(p);
 }
 
+/**
+ * The value way in 2D: a slice of the 64³ picture tilted at irrational angles (unit vectors `SLICE_U`, `SLICE_V`).
+ * An axis-aligned slice repeats exactly every 16 cells (s60: correlation 1.00 at 16, 32, 48 cells along an aurora
+ * ray line); the tilted plane never meets its own lattice, so no 2D period (best match 0.91 over 200 cells, mx's own
+ * chance level). The gain brings it to mx 2D's contrast (mx 2D is stronger than mx 3D). Constants and CPU reference:
+ * `shared/latticeNoise.ts` (`valueNoise2`).
+ */
+const value2 = (p: V2): F =>
+  value3(
+    vec3(...SLICE_U)
+      .mul(p.x)
+      .add(vec3(...SLICE_V).mul(p.y))
+      .add(vec3(...SLICE_O)),
+  ).mul(V2_GAIN);
+
 /** Perlin noise of a 2D point, about -1..1 */
-export function noise2(p: V2): F {
-  if (NOISE_WAY === 'l') return lattice2(p);
-  if (NOISE_WAY === 'v') return value3(vec3(p, 0.37));
+export function noise2(p: V2, way: NoiseWay): F {
+  if (way === 'l') return lattice2(p);
+  if (way === 'v') return value2(p);
   return mx_noise_float(p);
 }
 
 /** three Perlin noises of a 3D point (mx_noise_vec3's range); the textured ways read three far-apart points */
-export function noise3v(p: V3): V3 {
-  if (NOISE_WAY === 'mx') return mx_noise_vec3(p);
-  return vec3(noise3(p), noise3(p.add(vec3(31.4, 47.2, 11.9))), noise3(p.add(vec3(73.1, 19.6, 53.3))));
+export function noise3v(p: V3, way: NoiseWay): V3 {
+  if (way === 'mx') return mx_noise_vec3(p);
+  return vec3(noise3(p, way), noise3(p.add(vec3(31.4, 47.2, 11.9)), way), noise3(p.add(vec3(73.1, 19.6, 53.3)), way));
 }
 
 /**
  * Layered noise in 0..1, centred on 0.5, like the `Fac` output of Blender's noise texture (which coast.py's
  * materials are built from): `octaves` layers, each twice as fine and `rough` times as strong as the one before.
  */
-export function fbm2(p: V2, octaves: number, rough = 0.5): F {
+export function fbm2(p: V2, octaves: number, rough = 0.5, way: NoiseWay = 'mx'): F {
   let sum: F = float(0);
   let amp = 1;
   let norm = 0;
   let freq = 1;
   for (let i = 0; i < octaves; i++) {
-    sum = sum.add(mx_noise_float(p.mul(freq).add(i * 17.3)).mul(amp));
+    sum = sum.add(noise2(p.mul(freq).add(i * 17.3), way).mul(amp));
     norm += amp;
     amp *= rough;
     freq *= 2;
