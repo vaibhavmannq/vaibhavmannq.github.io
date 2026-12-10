@@ -1,8 +1,9 @@
 import { stopIndex } from '../journey/stops';
 
-/** The place a URL names: `#night`, or the test flag `?stop=night`. -1 when it names none (the visit opens at Golden). */
-export function targetFromLocation(hash: string, search: string): number {
-  const fromHash = stopIndex(hash.replace(/^#/, ''));
-  if (fromHash >= 0) return fromHash;
-  return stopIndex(new URLSearchParams(search).get('stop') ?? '');
+/**
+ * The place a URL names (`#night`), -1 when it names none (the visit opens at Golden). s61: the test flag `?stop=` is
+ * gone (boot always writes a hash first, so it was never read; `?rest=N` opens the flight at a rest).
+ */
+export function targetFromLocation(hash: string): number {
+  return stopIndex(hash.replace(/^#/, ''));
 }

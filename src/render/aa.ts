@@ -37,7 +37,7 @@ const CUT_M = 25;
 const CUT_DEG = 30;
 
 /**
- * True when the temporal history no longer shows this view: a jump (rail, `?stop=`, a fade), a snap of the gaze, or a
+ * True when the temporal history no longer shows this view: a jump (rail, `?rest=`, a fade), a snap of the gaze, or a
  * change of tier (the scene's drawing size). Judged by the camera itself, so every kind of jump is caught alike.
  */
 export function cutBetween(prev: Pose, next: Pose, tierChanged: boolean): boolean {

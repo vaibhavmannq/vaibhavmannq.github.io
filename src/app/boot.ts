@@ -162,7 +162,7 @@ export async function boot(): Promise<App> {
   const restBoost = new RestBoost(new URLSearchParams(location.search).get('boost') !== 'off');
   const track = buildTrack(STOPS);
   // Before the flight exists (behind the loading screen) the world stands at the place a link names, else Golden
-  const opened = targetFromLocation(location.hash, location.search);
+  const opened = targetFromLocation(location.hash);
   const openU = stopCentre(track, opened >= 0 ? opened : 0);
   let appRef: App | null = null;
   // Sound (plan M8 Task 9): silent until the visitor presses the toggle; it follows the places with or without a GPU.
