@@ -571,7 +571,8 @@ export function createLife(u: LightUniforms, groundAt: HeightAt, reduced: boolea
         const list = lifeSprites(
           stop,
           f.timeS,
-          f.timeS - (since[stop] ?? f.timeS),
+          // s62: with the hour in the visitor's hand there is no arrival clock (the sunrise flock waits, unflown)
+          f.when.held ? 0 : f.timeS - (since[stop] ?? f.timeS),
           f.hour.world,
           groundAt,
           reduced,

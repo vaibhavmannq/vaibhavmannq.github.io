@@ -144,7 +144,7 @@ function merged(parts: BufferGeometry[]): BufferGeometry {
  * s50 (move 3: frames 3-6 of 11 a dark empty sea, the curtains at 0 until w 0.3): from Blue hour into Night the sky is
  * night-dark by w ~0.08 (held frames), so Night's curtains come in over w 0.05-0.35, still after the blue has gone.
  */
-export function auroraWeights(state: FrameState): [number, number] {
+export function auroraWeights(state: Pick<FrameState, 'a' | 'b' | 'hourWeight'>): [number, number] {
   const w = state.hourWeight;
   const both = (state.a === NIGHT || state.a === MIDNIGHT) && (state.b === NIGHT || state.b === MIDNIGHT);
   const out = both ? 1 - w : 1 - smoothstep(0.2, 0.7, w);
@@ -289,7 +289,7 @@ export function createAurora(data: AuroraData, night: AuroraShot, midnight: Auro
   return {
     object: mesh,
     update(f) {
-      const [n, m] = auroraWeights(f.state);
+      const [n, m] = auroraWeights(f.when);
       // s50 (move 4: an empty navy sky between the aurora and the dawn): Midnight's own curtains all hang in the west,
       // behind move 4's crossing (it looks north-east), and Night's corona faded as Midnight's light came in. The display
       // goes on: Night's curtains stay lit through Midnight's light and go with it as Before dawn comes.

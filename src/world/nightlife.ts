@@ -35,7 +35,8 @@ import {
   Vector3,
 } from 'three/webgpu';
 import { SHOTS } from '../journey/shots';
-import { STOP_IDS } from '../journey/types';
+import { STOP_IDS, type StopId } from '../journey/types';
+import { relativeHour, type When } from '../journey/when';
 import type { TierSettings } from '../quality/tiers';
 import { mulberry32 } from '../shared/random';
 import { BOWL, wallRadius } from './bowl';
@@ -79,6 +80,18 @@ export function fireflyLight(t: number, seed: number): number {
 export function nightWeight(state: { a: number; b: number; hourWeight: number }): number {
   if (state.a === state.b) return state.a === NIGHT ? 1 : 0;
   return (state.a === NIGHT ? 1 - state.hourWeight : 0) + (state.b === NIGHT ? state.hourWeight : 0);
+}
+
+/** s62 (Stage 3 spec §4.6): the hours the falls' night life (fireflies, lit reeds) belongs to. */
+export const FIREFLY_HOURS: Partial<Record<StopId, number>> = { night: 1, midnight: 1 };
+
+/**
+ * Pure: how much of the falls' night life shows: the place's share of Night (`nightWeight` of the place) × the hour's
+ * night relative to the place's own hour. With the hour at home that ratio is exactly 1 (today's weight).
+ */
+export function fireflyWeight(state: { a: number; b: number; hourWeight: number }, when: When): number {
+  const w = nightWeight(state);
+  return w > 0 ? w * relativeHour(FIREFLY_HOURS, state, when) : 0;
 }
 
 const cam = () => ({ x: SHOTS.night.cam[0], y: SHOTS.night.cam[1], yaw: SHOTS.night.look[0] });
@@ -479,7 +492,7 @@ export function createNightLife(reduced: boolean): WorldPart {
   return {
     object: group,
     update(f) {
-      const w = nightWeight(f.state);
+      const w = fireflyWeight(f.state, f.when);
       weight.value = w;
       group.visible = w > 0.001;
       if (!group.visible) return;

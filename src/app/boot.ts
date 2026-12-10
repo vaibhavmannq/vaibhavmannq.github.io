@@ -17,6 +17,7 @@ import { STOPS } from '../journey/stops';
 import { loadThread, saveThread } from '../journey/thread';
 import { buildTrack, type FrameState, frameAt, stopCentre, type Track } from '../journey/timeline';
 import { STOP_IDS, type StopId, toThree, type Vec3 } from '../journey/types';
+import { parseHour, type When, whenAt, whenOf } from '../journey/when';
 import { WIND_DEFAULTS } from '../journey/wind';
 import { installLoadingScreen, type LoadingScreen, loadingOn } from '../loading/screen';
 import { mountFlightUi } from '../overlay/flightUi';
@@ -43,7 +44,7 @@ import { lifeWeight } from '../world/life';
 import { createLightUniforms, lightValues, shadowCascades } from '../world/light';
 import { EYE_ONLY_LAYER } from '../world/meadow';
 import { createMist } from '../world/mist';
-import { nightLure, nightWeight } from '../world/nightlife';
+import { fireflyWeight, nightLure } from '../world/nightlife';
 import type { WorldFrame, WorldPart } from '../world/part';
 import { missingOnTheWay, openingParts } from '../world/partOrder';
 import { planktonStirs } from '../world/plankton';
@@ -110,7 +111,7 @@ export interface App {
   baseNames: Set<string>;
   addPart(part: WorldPart, name: string): void;
   /** Called after every rendered frame (HUD, overlay). */
-  onFrame: ((frame: FrameState, nowMs: number, dtMs: number) => void)[];
+  onFrame: ((frame: FrameState, nowMs: number, dtMs: number, when: When) => void)[];
   /** Show the renders at the stops (`?stills=off` and the HUD turn them off). */
   stills: boolean;
   /** Resolves when stage B (the world base) is in the scene. */
@@ -169,8 +170,11 @@ export async function boot(): Promise<App> {
   // Sound (plan M8 Task 9): silent until the visitor presses the toggle; it follows the places with or without a GPU.
   const sound = createSound();
   mountSoundToggle(document.getElementById('stage') as HTMLElement, sound);
+  /** the hour the world shows (s62): the sound's hour bed follows it while the world is drawn */
+  let shownWhen: When | null = null;
   const overlayTick = () => {
-    sound.frame(frameAt(track, appRef?.override ?? openU, caps.reducedMotion));
+    const st = frameAt(track, appRef?.override ?? openU, caps.reducedMotion);
+    sound.frame(shownWhen ? { ...st, when: shownWhen } : st);
     requestAnimationFrame(overlayTick);
   };
   requestAnimationFrame(overlayTick);
@@ -773,17 +777,18 @@ export async function boot(): Promise<App> {
   }
   // the controls' tint follows the light of the hour (owner, s47): the key colour of each hour, blended through rides
   let lastTint = '';
-  // TEMP s53 (Stage 0 hour sheet): `?hour=0..8` lights the whole world at one stop's hour (STOP_IDS order), wherever
-  // the camera is; the pose still comes from the flight. Remove once the sheet is judged.
-  const HOUR_HOLD = Number(new URLSearchParams(location.search).get('hour') ?? Number.NaN);
-  const holdHour = (st: FrameState): FrameState =>
-    Number.isInteger(HOUR_HOLD) && HOUR_HOLD >= 0 && HOUR_HOLD < STOP_IDS.length
-      ? { ...st, a: HOUR_HOLD, b: HOUR_HOLD, t: 0.5, hourWeight: 0, skyWeight: 0 }
-      : st;
-  const setHourTint = (st: FrameState) => {
-    const a = HOUR_TINT[st.a] ?? HOUR_TINT[0];
-    const b = HOUR_TINT[st.kind === 'flight' ? st.b : st.a] ?? a;
-    const t = st.kind === 'flight' ? st.t : 0;
+  // s62 (Stage 3 T5; replaces s53's TEMP hook, which moved the place with the hour): `?hour=` (a name, or 0..8 with
+  // fractions) opens the rest at that hour. The place stays the rest's (every part it shows is drawn); the light, sky,
+  // clouds, aurora and the hour's content are the hour's. Held at the opening rest until the first move or fade (a
+  // postcard's link opens there); from then on the place's own hour (the ease home is session 2's dial).
+  const HOUR_HELD = parseHour(new URLSearchParams(location.search).get('hour'));
+  let hourLetGo = HOUR_HELD === null;
+  const whenFor = (st: FrameState): When =>
+    hourLetGo || HOUR_HELD === null || st.kind !== 'stop' ? whenOf(st) : whenAt(HOUR_HELD);
+  const setHourTint = (w: When) => {
+    const a = HOUR_TINT[w.a] ?? HOUR_TINT[0];
+    const b = HOUR_TINT[w.b] ?? a;
+    const t = w.tint;
     const tint = a.map((v, i) => Math.round(v + ((b[i] as number) - v) * t)).join(' ');
     if (tint !== lastTint) {
       lastTint = tint;
@@ -886,8 +891,12 @@ export async function boot(): Promise<App> {
       flightUi.show({ ...flightFrame, last: flightFrame.rest === flight.rests - 1 });
     }
     const u = app.override ?? openU;
-    const state = holdHour(frameAt(track, u, caps.reducedMotion));
-    setHourTint(state);
+    const state = frameAt(track, u, caps.reducedMotion);
+    if (flightFrame && (flightFrame.phase === 'moving' || flightFrame.phase === 'fading')) hourLetGo = true;
+    // where (state) and when (the hour shown) are split (s62): with no hour held they are today's pair exactly
+    const when = whenFor(state);
+    shownWhen = when;
+    setHourTint(when);
     const timeS = (nowMs - startedAt) / 1000;
     const pose = poseAt(state, paths, camera.aspect, timeS, caps.reducedMotion);
     head = look.update(flightResting() && !caps.reducedMotion, dtS);
@@ -921,14 +930,10 @@ export async function boot(): Promise<App> {
     // the lanterns' twins are reachable by keyboard while resting at Night
     const twinsOff = !(state.resting && STOP_IDS[state.a] === 'night');
     if (lanternTwins && lanternTwins.hidden !== twinsOff) lanternTwins.hidden = twinsOff;
-    const hour = blendHours(
-      HOURS[STOP_IDS[state.a] ?? 'golden'],
-      HOURS[STOP_IDS[state.b] ?? 'golden'],
-      state.hourWeight,
-    );
-    const ambA = ambients[state.a] ?? ambients[0];
-    const ambB = ambients[state.b] ?? ambients[0];
-    if (ambA && ambB) light.apply(lightValues(hour, ambA, ambB, state.skyWeight), camera.position);
+    const hour = blendHours(HOURS[STOP_IDS[when.a] ?? 'golden'], HOURS[STOP_IDS[when.b] ?? 'golden'], when.hourWeight);
+    const ambA = ambients[when.a] ?? ambients[0];
+    const ambB = ambients[when.b] ?? ambients[0];
+    if (ambA && ambB) light.apply(lightValues(hour, ambA, ambB, when.skyWeight), camera.position);
     light.baked.uniforms.nearTaps.value = nearTapsFor(app.tier);
     // the wind's wake on night water (`?wind`): no foam where the plankton lights; the pointer that steers stirs it
     // (owner, s55: the plankton answers the pointer, not the wind's wake)
@@ -951,7 +956,7 @@ export async function boot(): Promise<App> {
       }
     }
     // Night's fireflies drift toward where the pointer (or a finger) meets the water (plan M5 Task 4)
-    if (nightWeight(state) > 0.5) {
+    if (fireflyWeight(state, when) > 0.5) {
       const at = touchAt ?? (pointerSeen ? pointer : null);
       if (at) {
         const d = ray.set(at[0], at[1], 0.5).unproject(camera).sub(camera.position);
@@ -964,7 +969,7 @@ export async function boot(): Promise<App> {
       }
     }
     last = state;
-    return { state, hour, pose, timeS, dtS };
+    return { state, when, hour, pose, timeS, dtS };
   };
 
   if (pipeline) {
@@ -983,7 +988,8 @@ export async function boot(): Promise<App> {
     // then the fade-in (spec §12, review I2). A failed sky still fades in; the store retries.
     const start = frameAt(track, openU, caps.reducedMotion);
     performance.mark('boot:stageA');
-    await Promise.all([skies.ready(start.a), skies.ready(start.b), nearReady]).catch(() => undefined);
+    const startWhen = whenFor(start);
+    await Promise.all([skies.ready(startWhen.a), skies.ready(startWhen.b), nearReady]).catch(() => undefined);
     performance.mark('boot:skies');
     const first = frame(performance.now(), 1 / 60);
     for (const part of parts) part.update(first);
@@ -1067,7 +1073,7 @@ export async function boot(): Promise<App> {
           loop.pacer.rearm();
         }
       }
-      for (const fn of app.onFrame) fn(f.state, nowMs, dtS * 1000);
+      for (const fn of app.onFrame) fn(f.state, nowMs, dtS * 1000, f.when);
     });
     loop.start(active.renderer);
 
@@ -1131,7 +1137,8 @@ export async function boot(): Promise<App> {
   if (params.hud) void import('../overlay/hud').then(({ installHud }) => installHud(app));
   // the night cursor (plan M8 Task 8): a glow with a short trail in the night hours, mouse only
   const nightCursor = installNightCursor();
-  if (nightCursor) app.onFrame.push((state, _now, dtMs) => nightCursor.update(state, dtMs));
+  // (the hour's: s62)
+  if (nightCursor) app.onFrame.push((_state, _now, dtMs, when) => nightCursor.update(when, dtMs));
   // Development only: the running app, for checks from the browser console and the headed test browser.
   if (import.meta.env.DEV) (window as unknown as { __app: App }).__app = app;
   return app;

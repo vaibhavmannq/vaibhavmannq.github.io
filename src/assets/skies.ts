@@ -52,8 +52,11 @@ export function skyAmbients(manifest: Manifest): SkyAmbient[] {
 export interface SkyStore {
   /** The texture to draw for stop `index`: its own when loaded, else the nearest loaded one. */
   get(index: number): Texture;
-  /** Start the loads this frame needs and release skies that are no longer near. */
-  update(frame: FrameState): void;
+  /**
+   * Start the loads this frame needs and release skies that are no longer near. `frame` is the hour shown (s62: `When`,
+   * or a FrameState): a pair of one hour is a stop's hold list, two hours a ride's.
+   */
+  update(frame: Pick<FrameState, 'a' | 'b'>): void;
   /** Resolves when stop `index`'s own sky is on the GPU side. */
   ready(index: number): Promise<void>;
 }
@@ -206,7 +209,7 @@ export function createSkyStore(manifest: Manifest, fallback: Texture, options: S
   return {
     get: (index) => pickSkyTexture(index, loaded, fallback),
     update(frame) {
-      const hold = skiesToHold(frame.a, frame.kind, frame.b);
+      const hold = skiesToHold(frame.a, frame.a === frame.b ? 'stop' : 'flight', frame.b);
       for (const i of hold) if (mayTry(i)) load(i).catch(() => undefined);
       // Release far skies only once every sky this frame needs has arrived: until then the far ones are what is on
       // screen (C1: releasing them first showed the near-black fallback for the whole download).
