@@ -6,7 +6,11 @@ owner's bar): `docs/superpowers/specs/2026-12-09-technical-budget.md`** (work li
 whole system first, known patterns before inventing, root fixes, say what was not checked). Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-12-10, **s61: WebGL2 shows the world again; /coast/ redeployed twice; CI green; B4 built and held
+Last updated: 2026-12-10, **s61 late: three lanes (D99, D100): the hour split and the wind's first session merged into
+`s61` (not pushed, not shippable: the wind is over budget and moves 3-4 are bare); Stage 1 measured (early compiles
+no gain, reverted; FSR over limit; the wind field halved).** Owner's laptop/phone tests in one batch:
+`.superpowers/coord/END-TESTS-s62.md`; lane state at the top of `.superpowers/coord/PROMPT-s62.md`.
+Before that, same day, **s61: WebGL2 shows the world again; /coast/ redeployed twice; CI green; B4 built and held
 (D98).** Log: `docs/handover/sessions/2026-12-10-s61-webgl-ci-b4.md` (read its "Carried to s62" first). **`world` =
 `s61` on origin, /coast/ redeployed with all of it, B4 included (owner: "go ahead").** Shipped: the
 WebGL2 fix (three r186 dropped a depth read's `.x`), then the project lanterns' keyboard twins (an old test-flight CSS

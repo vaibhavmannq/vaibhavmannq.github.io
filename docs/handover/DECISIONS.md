@@ -803,3 +803,11 @@ calls fine (unbroken ranges, no drag under 3 hours), the project lanterns at eve
 the end ... i meant the tests on laptop and phone": every look/feel choice waits behind a `?param` for one end batch
 (`.superpowers/coord/END-TESTS-s62.md`). Lanes, ports, ownership and the browser lock:
 `.superpowers/coord/BOARD-s62.md`; the main agent owns Stage 1 and every speed number and integrates.
+
+**D100 · 2026-12-10 · (main agent, s61 late, from measurements; the owner may overturn) Stage 1's calls.** The early
+compiles (`?early`, two levers) gave no gain on a quiet laptop (Go on median 17.46 vs 17.38 s, 5 pairs): reverted.
+FSR 1 is not the low tier's default (56.8 vs 59.6 fps, p95 33 ms over the whole flight; the plan allowed ~2 fps); it
+stays behind `?fsr` for the owner's look. The wind field draws every other frame by default (CPU 0.48 -> 0.22 ms
+median, field unchanged; `?wf=1` for his A/B). `s61` carries the wind and is not shipped until 2b and his tests; on
+"push the latest build", ask wind in or out. Move 3's draws (82 vs 75) are the owner's call: bigger terrain tiles
+(phone cost at rests) or far tiles out of the mirror (hill reflections).
