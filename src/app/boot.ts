@@ -232,7 +232,9 @@ export async function boot(): Promise<App> {
   // shrinks by the tier's scale to keep the mirror's pixels (and cost) where they were.
   const settings = (t: Tier): TierSettings => {
     const s = { ...TIERS[t], ...quality };
-    return (params.up || aaAt(t) === 'taau') && s.scale < 1 ? { ...s, reflect: s.reflect * s.scale } : s;
+    // TEMP s61 (Phase D): `?fsr` keeps the canvas full size too, so the mirror shrinks with the scene as for `?up`
+    const fsr = new URLSearchParams(location.search).has('fsr');
+    return (params.up || fsr || aaAt(t) === 'taau') && s.scale < 1 ? { ...s, reflect: s.reflect * s.scale } : s;
   };
   const applyTier = (t: Tier) => {
     if (t !== tier) performance.mark(`tier:${tier}>${t}`);
