@@ -46,7 +46,7 @@ import { EYE_ONLY_LAYER } from './meadow';
 import { mirrorCubic } from './mirrorSample';
 import { noise3, noise3v } from './noise';
 import type { WorldPart } from './part';
-import { fieldSample, wakeWater } from './windField';
+import { fieldSample, wakeSpeed, wakeWater } from './windField';
 
 /** Six analytic ripples: direction x, direction z, amplitude, frequency (the slice's). */
 const WAVES: [number, number, number, number][] = [
@@ -367,7 +367,7 @@ export function createSea(
   const rz = ripple.y;
   // the wind's wake (windField.ts): faint rings of small ripples running out across the wake as it fades, and a little
   // foam (owner, D90: the first wake "was too much"); none where the plankton answers instead (`wakeWater`)
-  const field = fieldSample(p).mul(wakeWater);
+  const field = fieldSample(p).mul(wakeWater.mul(wakeSpeed));
   const wf = field.x;
   const wg = field.yz;
   const rings = cos(wf.mul(34).sub(time.mul(7)));

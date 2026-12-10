@@ -8,14 +8,20 @@
  * and water (God of War's wind, GDC 2019; three.js's GPGPU water heightfield; Crest's interaction inputs).
  */
 
+import { WIND_DEFAULTS, type WindOpts } from './wind';
+
 /** seconds: a footprint fades to 1/e in this long */
 export const DECAY_S = 2;
 /** metres: the footprint's radius, slow (it grows to 1.5x at 30 m/s) */
 export const RADIUS = 7;
 /** metres: over the ground the footprint fades out across this height */
 export const HFADE = 16;
-/** metres: the bow's lead at most */
-export const LEAD_MAX = 34;
+/** metres: the bow's lead at most (inside the field's window, which sits WINDOW_AHEAD of the eye: T5) */
+export const LEAD_MAX = 75;
+/** the field's window (m) and how far ahead of the eye along the gaze its middle sits, as a share of it (T5: the
+ * answer lands where the frame shows ground) */
+export const WINDOW = 120;
+export const WINDOW_AHEAD = 0.3;
 /** how many stamps a frame may send the GPU (the path since the last frame, the bow, spare for gusts) */
 export const MAX_STAMPS = 16;
 /** how many of them the bow takes */
@@ -31,11 +37,18 @@ export interface Stamp {
   s: number;
 }
 
-/** Pure: the footprint's strength and radius at `agl` metres over the ground and `v` m/s: strongest low and fast. */
-export function footprint(agl: number, v: number): { s: number; r: number } {
-  const near = Math.max(0, Math.min(1, 1 - (agl - 2) / HFADE));
+/**
+ * Pure: the footprint's strength and radius at `agl` metres over the ground and `v` m/s: strongest low and fast.
+ * Spec §2.5 (T5, strength at speed): the height is measured against the wind's own cruise height at that speed
+ * (wind.ts: the glide rises `hFast` m per m/s over `vMin`), not a fixed 2 m, so a fast crossing ~20-27 m up still
+ * stamps (it stamped nothing above 18 m); and higher than the slow cruise's the footprint grows wider and lighter.
+ */
+export function footprint(agl: number, v: number, o: WindOpts = WIND_DEFAULTS): { s: number; r: number } {
+  const lift = Math.max(0, v - o.vMin) * o.hFast;
+  const near = Math.max(0, Math.min(1, 1 - (agl - 2 - lift) / HFADE));
   const fast = Math.max(0, Math.min(1, v / 20));
-  return { s: near * fast, r: RADIUS * (1 + 0.5 * Math.min(1, v / 30)) };
+  const wide = 1 + Math.max(0, agl - 8) / 12;
+  return { s: (near * fast) / wide, r: RADIUS * (1 + 0.5 * Math.min(1, v / 30)) * wide };
 }
 
 /**
@@ -55,7 +68,8 @@ export function stampsFor(
   const [x, z] = to;
   const [lx, lz] = from ?? to;
   const out: Stamp[] = [{ ax: lx, az: lz, bx: x, bz: z, r, s }];
-  const lead = Math.max(8, Math.min(LEAD_MAX, agl * 2.2 + v * 0.35));
+  // the bow's lead grows with the height (the frame's lower edge sees the ground ~2 heights ahead), within the window
+  const lead = Math.max(8, Math.min(LEAD_MAX, agl * 2.1 + Math.min(v, 30) * 0.35));
   const fx = Math.sin(yaw);
   const fz = -Math.cos(yaw);
   for (let q = 1; q <= BOW_STAMPS; q++) {

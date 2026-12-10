@@ -27,10 +27,19 @@ import {
   Vector4,
   type WebGPURenderer,
 } from 'three/webgpu';
-import { createTrack, DECAY_S, footprint, MAX_STAMPS, type Stamp, stampsFor } from '../journey/windTrack';
+import {
+  createTrack,
+  DECAY_S,
+  footprint,
+  MAX_STAMPS,
+  type Stamp,
+  stampsFor,
+  WINDOW,
+  WINDOW_AHEAD,
+} from '../journey/windTrack';
 
 /** the window, metres */
-const SIZE = 120;
+const SIZE = WINDOW;
 export const FIELD_N = 256;
 /** metres: the slope's half step (as the five-tap reads had it) */
 const SLOPE_E = 1.2;
@@ -54,12 +63,22 @@ const fieldTex = texture(targets[0].texture as Texture);
 /** the pass's read of the last frame's field */
 const prevTex = texture(targets[1].texture as Texture);
 
-/** where the camera is (three.js x, z): the field is valid within half the window of it */
+/** the window's middle (three.js x, z), WINDOW_AHEAD of the eye along the gaze: the field is valid within half the
+ * window of it */
 const camXZ = uniform(new Vector2(0, 0));
 /** the wind's strength now, 0..1 (speed and nearness to the ground), for parts that answer as a whole */
 export const windGust = uniform(0);
 /** how much of the wake the water shows, 0..1: none where the plankton answers the wind instead (Blue hour) */
 export const wakeWater = uniform(1);
+/**
+ * TEMP (spec §2.7, `?wk2`, the owner's pick in his end batch): the wake on fast water. `a` (default): the fast
+ * crossings stay calm mirrors (the water's wake fades out between 60 and 120 m/s, about where it faded before T5; the
+ * plankton and the pointer still answer there); `b`: the strength-at-speed footprint shows on the water too, a long
+ * light trail.
+ */
+const WK2 = typeof location === 'undefined' ? 'a' : (new URLSearchParams(location.search).get('wk2') ?? 'a');
+/** how much of the wake the water shows at this speed (`?wk2`) */
+export const wakeSpeed = uniform(1);
 
 /** The field at world x, z (three.js), one tap, masked past the window: x the strength 0..1, y/z its slope per metre
  * (points toward the wake's middle). Usable in a vertex or a fragment stage. */
@@ -161,8 +180,9 @@ let last: [number, number] | null = null;
  */
 export function updateField(x: number, z: number, agl: number, v: number, dt: number, yaw = 0, timeS = 0): number {
   const t0 = performance.now();
-  camXZ.value.set(x, z);
+  camXZ.value.set(x + Math.sin(yaw) * WINDOW_AHEAD * SIZE, z - Math.cos(yaw) * WINDOW_AHEAD * SIZE);
   windGust.value = footprint(agl, v).s;
+  wakeSpeed.value = WK2 === 'b' ? 1 : 1 - Math.min(1, Math.max(0, (v - 60) / 60));
   const stamps: Stamp[] = stampsFor(last, [x, z], agl, v, yaw);
   last = [x, z];
   windTrack.push(stamps, timeS);

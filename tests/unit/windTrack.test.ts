@@ -18,6 +18,17 @@ describe("the wind's footprints (one source for the GPU field and the CPU's part
     expect(footprint(3, 30).r).toBeGreaterThan(footprint(3, 5).r);
   });
 
+  it('a fast glide at its own cruise height still stamps, wider and lighter (T5: no wake over fast water before)', () => {
+    // 200 m/s, ~25 m up: the wind's height rule there (wind.ts)
+    const fast = footprint(25, 200);
+    expect(fast.s).toBeGreaterThan(0.2);
+    expect(fast.s).toBeLessThan(footprint(5, 30).s);
+    expect(fast.r).toBeGreaterThan(footprint(5, 30).r * 2);
+    // and the bow leads farther ahead, on the ground the frame shows
+    const bow = (agl: number) => Math.min(...stampsFor(null, [0, 0], agl, 200, 0).map((st) => st.az));
+    expect(bow(25)).toBeLessThan(bow(6) - 20);
+  });
+
   it("stamps the path since the last frame and a bow ahead along the gaze, within the GPU pass's room", () => {
     const st = stampsFor([0, 10], [0, 0], 4, 30, 0);
     expect(st.length).toBe(1 + BOW_STAMPS);
