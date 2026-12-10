@@ -1,30 +1,12 @@
+import { float, time } from 'three/tsl';
 import {
-  attribute,
-  cameraPosition,
-  cross,
-  float,
-  instanceIndex,
-  mix,
-  positionGeometry,
-  sin,
-  smoothstep,
-  step,
-  time,
-  uniform,
-  vec3,
-} from 'three/tsl';
-import {
-  AdditiveBlending,
   BoxGeometry,
   type BufferGeometry,
-  DoubleSide,
   Float32BufferAttribute,
   Group,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   Mesh,
-  MeshBasicNodeMaterial,
-  Vector2,
   Vector3,
 } from 'three/webgpu';
 import { SHOTS } from '../journey/shots';
@@ -32,7 +14,8 @@ import type { FrameState } from '../journey/timeline';
 import { STOP_IDS, toThree, type Vec3 } from '../journey/types';
 import { smoothstep as smoothstepJS } from '../shared/math';
 import { mulberry32 } from '../shared/random';
-import { paperLit, paperShape } from './lantern';
+import { paperShape } from './lantern';
+import { createLanternFamily, waterQuads } from './lanternFamily';
 import { EYE_ONLY_LAYER } from './meadow';
 import type { WorldPart } from './part';
 
@@ -261,152 +244,56 @@ export function createDuskLanterns(reducedMotion = false): DuskLanterns {
   g.setAttribute('inst1', new InstancedBufferAttribute(i1, 4));
   g.instanceCount = n;
 
-  const since = uniform(0);
-  const drift = uniform(new Vector2(0, 0));
-  const flick = uniform(0);
-  const mine = uniform(-1);
-  const a0 = attribute('inst0', 'vec4');
-  const a1 = attribute('inst1', 'vec4');
-  const part = attribute('part', 'float');
-  const scale = a1.x;
-  const phase = a1.y;
-  const yaw = a0.z.add(sin(t.mul(0.02).add(phase)).mul(0.4)); // a slow turn
-  // the shape's own position: once positionNode is set, three r186 reassigns positionLocal to its result, so the
-  // colour must read the attribute (s16: the streaks had read world metres since s14 and never showed)
-  const lp = positionGeometry.mul(scale);
-  const c = yaw.cos();
-  const s = yaw.sin();
-  const turned = vec3(lp.x.mul(c).sub(lp.z.mul(s)), lp.y, lp.x.mul(s).add(lp.z.mul(c)));
-  const bob = sin(t.mul(2 * Math.PI * 0.22).add(phase)).mul(0.025);
-  const material = new MeshBasicNodeMaterial({ side: DoubleSide });
-  material.name = 'lanterns.material';
-  material.positionNode = vec3(a0.x.add(drift.x), bob, a0.y.add(drift.y)).add(turned);
-
-  const k = a0.w;
-  const start = k.div(Math.max(1, n - 1)).mul(LIGHT_SPAN);
-  const lit = smoothstep(start, start.add(LIGHT_EACH), since);
-  const isMine = float(1).sub(step(0.5, float(instanceIndex).sub(mine).abs()));
-  const shiver = float(1).add(flick.mul(sin(t.mul(2 * Math.PI * 10).add(phase.mul(7)))));
+  // B4 (s61): the paper, its streak, pool and halo are the lantern family's (lanternFamily.ts), shared with the project
+  // lanterns; Dusk's own numbers are its uniforms. A slow turn, a bob, the drift with the hour's wind; they light one
+  // by one (LIGHT_SPAN), shiver from force 2, and the visitor's (the thread) is a little warmer and brighter.
+  const { paper, float: fh } = DUSK_LANTERNS;
+  const family = createLanternFamily(t, { paper, fh }, 'lanterns');
+  const u = family.u;
+  u.style.value = 0;
+  u.turn.value.set(0.02, 0.4);
+  u.bob.value.set(2 * Math.PI * 0.22, 0.025);
+  u.litDiv.value = Math.max(1, n - 1);
+  u.lightSpan.value = LIGHT_SPAN;
+  u.since.value = 0;
+  u.mineGain.value = 0.35;
   // seen from 40–150 m a lantern is a few pixels: its paper glows above white so the bloom gives it a halo (video 4:
   // the lanterns are the brightest things on the dusk water)
-  const glow = lit.mul(shiver).mul(isMine.mul(0.35).add(1)).mul(DUSK_GLOW);
-  const { paper, float: fh } = DUSK_LANTERNS;
-  const p = positionGeometry.sub(vec3(0, fh + paper.h / 2, 0));
+  u.glow.value = DUSK_GLOW;
   // far off, through the dusk air, the paper's cream reads amber (and stays under the grade's white point)
-  const warm = mix(vec3(1.0, 0.78, 0.55), vec3(1.08, 0.72, 0.42), isMine);
+  u.warm.value.set(1.0, 0.78, 0.55);
+  u.warmMine.value.set(1.08, 0.72, 0.42);
   // unlit paper at dusk: a pale cream in the sky's last light (s47: a darker grey read as black specks on the sun's
   // path, where the flight from Sunset first sees them)
-  const unlit = vec3(0.3, 0.26, 0.22);
-  const paperCol = paperLit(p, paper.w, paper.h, glow)
-    .mul(warm)
-    .add(unlit.mul(float(1).sub(lit)));
-  const floatCol = vec3(0.05, 0.035, 0.025).add(vec3(0.2, 0.09, 0.03).mul(lit).mul(0.25));
-  material.colorNode = mix(floatCol, paperCol, part);
-  const body = new Mesh(g, material);
+  u.unlit.value.set(0.3, 0.26, 0.22);
+  u.floatBase.value.set(0.05, 0.035, 0.025);
+  const body = new Mesh(g, family.body);
   body.frustumCulled = false; // instances span 200 m; the shader places them
 
-  // Each lantern's warm streak on the water, pointing at the eye and broken into bars by the ripples (owner video 4).
-  // The mirror alone cannot: its ripple offset scatters a light a few pixels wide (s14). 2.5 m long: from a height the
-  // ripples stretch a point light's road toward the eye (reference book §3, the glitter road).
-  const sg = new InstancedBufferGeometry();
-  sg.setAttribute(
-    'position',
-    new Float32BufferAttribute([-0.5, -0.65, 0, 0.5, -0.65, 0, 0.5, 1, 0, -0.5, -0.65, 0, 0.5, 1, 0, -0.5, 1, 0], 3),
-  );
-  sg.setAttribute('inst0', g.getAttribute('inst0'));
-  sg.setAttribute('inst1', g.getAttribute('inst1'));
-  sg.instanceCount = n;
-  // s16: the same quad also lays a soft warm pool on the water around each lantern (about 3 m across): from Dusk's stop,
-  // 40–150 m off and high, a lantern is a few pixels, and the pool is what says it is lit (owner video 4).
-  // s35b, Task 18a: from Dusk's height the 1.4 m pool and 2.5 m streak lay a wide ellipse with a spike under each
-  // lantern, a four-point star; video 4 shows a small halo and a short bar (?lp=1.4,0.8,2.5,0.32 was s16's)
-  const STREAK = { w: 0.25, l: 1.0, pool: 0.6 };
-  const POOL_GAIN = 0.4;
-  const W = Math.max(STREAK.pool * 2.1, STREAK.w * 1.2);
-  const root = vec3(a0.x.add(drift.x), 0.012, a0.y.add(drift.y));
-  const toEye = vec3(cameraPosition.x.sub(root.x), 0, cameraPosition.z.sub(root.z)).normalize();
-  const across = vec3(toEye.z.negate(), 0, toEye.x);
-  const v = positionGeometry.y;
-  const vp = v.max(0);
-  const streakMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
-  streakMat.name = 'lanterns.streakMat';
-  // 1.2 cm over the sea: past ~100 m the depth buffer cannot tell them apart, so the pool would sink (s16)
-  streakMat.polygonOffset = true;
-  streakMat.polygonOffsetFactor = -2;
-  streakMat.polygonOffsetUnits = -8;
-  streakMat.positionNode = root
-    .add(across.mul(positionGeometry.x.mul(W).mul(scale)))
-    .add(toEye.mul(v.mul(STREAK.l).mul(scale).add(0.15)));
-  const bars = sin(
-    vp
-      .mul(STREAK.l / 0.22)
-      .mul(2 * Math.PI)
-      .sub(t.mul(1.3))
-      .add(phase),
-  )
-    .mul(0.5)
-    .add(0.5)
-    .pow(2);
-  const side = float(1)
-    .sub(positionGeometry.x.abs().mul((2 * W) / STREAK.w))
-    .max(0)
-    .pow(0.7);
-  const streakLight = bars
-    .mul(0.75)
-    .add(0.25)
-    .mul(side)
-    .mul(smoothstep(0.0, 0.08, v))
-    .mul(float(1).sub(vp).pow(1.6));
-  // metres from the lantern's foot, on the water
-  const d = vec3(positionGeometry.x.mul(W), v.mul(STREAK.l).add(0.15), 0).length().div(scale);
-  const pool = float(1)
-    .sub(smoothstep(0.0, STREAK.pool, d))
-    .pow(2)
-    .mul(POOL_GAIN);
-  streakMat.colorNode = vec3(1.0, 0.48, 0.16)
-    .mul(lit.mul(shiver).mul(isMine.mul(0.35).add(1)))
-    .mul(streakLight.add(pool))
-    .mul(DUSK_GLOW * 0.9); // near the paper's own brightness: at this angle the water mirrors most of it
-  // s36 (the Dusk render: each lantern sits in a soft warm halo about twice its size; ours had a sharp edge): a quad
-  // per lantern facing the eye, its light falling off from the paper's centre.
-  const HALO = { r: 0.9, gain: 0.22 };
-  const hg = new InstancedBufferGeometry();
-  hg.setAttribute(
-    'position',
-    new Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0], 3),
-  );
-  hg.setAttribute('inst0', g.getAttribute('inst0'));
-  hg.setAttribute('inst1', g.getAttribute('inst1'));
-  hg.instanceCount = HALO.gain > 0 ? n : 0;
-  const centre = vec3(a0.x.add(drift.x), bob.add(fh + paper.h * 0.55), a0.y.add(drift.y));
-  const eye = cameraPosition.sub(centre).normalize();
-  const hRight = cross(vec3(0, 1, 0), eye).normalize();
-  const hUp = cross(eye, hRight);
-  const haloMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
-  haloMat.name = 'lanterns.haloMat';
-  haloMat.positionNode = centre
-    .add(hRight.mul(positionGeometry.x.mul(HALO.r).mul(scale)))
-    .add(hUp.mul(positionGeometry.y.mul(HALO.r).mul(scale)))
-    .add(eye.mul(0.3)); // a little toward the eye, so the paper does not cut it in half
-  const fall = float(1).sub(positionGeometry.xy.length()).max(0).pow(2.2);
-  haloMat.colorNode = vec3(1.0, 0.62, 0.32)
-    .mul(lit.mul(shiver).mul(isMine.mul(0.35).add(1)))
-    .mul(fall)
-    .mul(HALO.gain * DUSK_GLOW);
-  const halo = new Mesh(hg, haloMat);
-  halo.frustumCulled = false;
-  halo.renderOrder = 3;
-  halo.layers.set(EYE_ONLY_LAYER);
-  const streak = new Mesh(sg, streakMat);
+  // Each lantern's warm streak on the water, pointing at the eye and broken into bars by the ripples (owner video 4),
+  // a soft warm pool round it (s16), and a halo about twice its size facing the eye (s36), one draw: the mirror alone
+  // cannot (its ripple offset scatters a light a few pixels wide, s14).
+  const wg = new InstancedBufferGeometry();
+  wg.setAttribute('position', new Float32BufferAttribute(waterQuads('dusk'), 3));
+  wg.setAttribute('inst0', g.getAttribute('inst0'));
+  wg.setAttribute('inst1', g.getAttribute('inst1'));
+  wg.instanceCount = n;
+  const streak = new Mesh(wg, family.water);
   streak.frustumCulled = false;
-  streak.renderOrder = 2; // after the sea (renderOrder 1, transparent): it would cover a streak that writes no depth
+  // after the sea (renderOrder 1, transparent): it would cover a streak that writes no depth; 3 = the halo's own order
+  // before B4 (all additive: the streak's move from 2 to 3 changes no blend)
+  streak.renderOrder = 3;
   // Out of the water's mirror (s16): the streak is the reflection, and a mirrored lantern first built its shaders
   // mid-flight into Dusk (150 ms here; R38's kind). Side by side the stop and the edge look the same without it.
   body.layers.set(EYE_ONLY_LAYER);
   streak.layers.set(EYE_ONLY_LAYER);
   const mesh = new Group();
-  mesh.add(body, streak, halo);
+  mesh.add(body, streak);
   mesh.visible = false;
+  const since = u.since;
+  const drift = u.drift;
+  const flick = u.flick;
+  const mine = u.mine;
 
   let started: number | null = null;
   const windTo = new Vector3();
@@ -444,9 +331,9 @@ export function createDuskLanterns(reducedMotion = false): DuskLanterns {
     setTier() {},
     dispose() {
       g.dispose();
-      sg.dispose();
-      streakMat.dispose();
-      material.dispose();
+      wg.dispose();
+      family.water.dispose();
+      family.body.dispose();
     },
   };
 }
