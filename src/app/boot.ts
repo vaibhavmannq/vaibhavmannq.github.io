@@ -832,11 +832,28 @@ export async function boot(): Promise<App> {
     applyTier(tier);
     const seaEarly = earlySea(app, light);
     const nearReady = joinNear();
-    new ResizeObserver(() => {
-      camera.aspect = host.clientWidth / Math.max(1, host.clientHeight);
-      camera.updateProjectionMatrix();
-      active.resize(host.clientWidth, host.clientHeight);
-    }).observe(host);
+    // The camera's shape follows the host's, checked every frame. s62 (owner: squashed on every load until a resize,
+    // e.g. F11): three r186's TAAUNode calls camera.setViewOffset with the scene target's size on its first frame,
+    // while that target is still 1 x 1, and three's setViewOffset also sets camera.aspect (= 1); clearViewOffset never
+    // restores it, so the camera stayed square until a ResizeObserver fired. Every frame now puts the aspect back
+    // (a compare; the projection is rebuilt and the pipeline resized only on a change). Every still the hidden test
+    // browser shot before this fix was drawn square-stretched.
+    let fitW = -1;
+    let fitH = -1;
+    const fitView = (): void => {
+      const w = host.clientWidth;
+      const h = host.clientHeight;
+      const aspect = w / Math.max(1, h);
+      if (camera.aspect !== aspect) {
+        camera.aspect = aspect;
+        camera.updateProjectionMatrix();
+      }
+      if (w === fitW && h === fitH) return;
+      fitW = w;
+      fitH = h;
+      active.resize(w, h);
+    };
+    new ResizeObserver(fitView).observe(host);
 
     // Stage A: the skies of the place the visit starts at (a link may open on any place), then a hidden warm-up frame,
     // then the fade-in (spec §12, review I2). A failed sky still fades in; the store retries.
@@ -860,6 +877,7 @@ export async function boot(): Promise<App> {
     let boostPrevT = 0.5;
     let boostPrevKind: FrameState['kind'] = 'stop';
     const loop = createLoop((nowMs, dtS) => {
+      fitView();
       const f = frame(nowMs, dtS);
       for (const part of parts) part.update(f);
       sound.eye(f.pose.position, f.pose.yaw);
