@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { cruiseAt, springStep, WIND_DEFAULTS, windState, windStep, windWeight } from '../../src/journey/wind';
+import { buildTable, createFlight, type Key } from '../../src/journey/flight';
+import { flightKeys, lightFlow, uOfAt } from '../../src/journey/flightPath';
+import { STOPS } from '../../src/journey/stops';
+import { buildTrack } from '../../src/journey/timeline';
+import {
+  cruiseAt,
+  springStep,
+  taperWidths,
+  WIND_DEFAULTS,
+  windState,
+  windStep,
+  windWeight,
+} from '../../src/journey/wind';
+import { loadWorldHeights } from '../../tools/journey/obstacles';
 
 describe('the wind (Stage 0 prototype)', () => {
   it('drifts, never darts: a full swing of the pointer never slides the camera faster than latMax', () => {
@@ -111,6 +124,67 @@ describe('the wind (Stage 0 prototype)', () => {
       }
       // the last frame is within a few cm of the path's own point
       expect(Math.abs(last.pos[1])).toBeLessThan(0.05);
+    }
+  });
+});
+
+describe("the wind's corridor (spec 2026-12-10 §2.2)", () => {
+  const o = WIND_DEFAULTS;
+  it('the taper rule: walking back from a narrow place the width grows by at most latMax / cruise per metre', () => {
+    const w = taperWidths([60, 60, 60, 60, 6], [100, 100, 100, 100, 100], 10, o);
+    expect(w[4]).toBe(6);
+    expect(w[3]).toBeCloseTo(6 + (o.latMax / 100) * 10);
+    expect(w[0]).toBeCloseTo(6 + (o.latMax / 100) * 40);
+    // widening is free
+    expect(taperWidths([6, 60], [100, 100], 10, o)).toEqual([6, 60]);
+  });
+
+  it("holds on the route's own table: no sample narrows faster than the cruise allows", () => {
+    const track = buildTrack(STOPS);
+    const t = buildTable(flightKeys(), loadWorldHeights(), (at) => uOfAt(track, at), 0.5, lightFlow(track));
+    expect(t.width.length).toBe(t.pos.length);
+    for (let i = 0; i < t.width.length - 1; i++) {
+      const narrowing = ((t.width[i] as number) - (t.width[i + 1] as number)) / t.step;
+      expect(narrowing).toBeLessThanOrEqual(o.latMax / cruiseAt(o, t.v[i] as number) + 1e-9);
+    }
+  });
+
+  it('a full swing, gusting, through a sharp narrowing: the camera is led in, never outside the corridor', () => {
+    // 600 m straight, 60 m either side, then 6 m from 400 m on (the taper starts the narrowing well before)
+    const keys: Key[] = [
+      { x: 0, y: 0, agl: 2, v: 4, at: '', rest: { yaw: 0, pitch: 0, lens: 24 } },
+      { x: 0, y: 150, agl: 2, v: 60, at: '', w: 60 },
+      { x: 0, y: 380, agl: 2, v: 60, at: '', w: 60 },
+      { x: 0, y: 400, agl: 2, v: 60, at: '', w: 6 },
+      { x: 0, y: 520, agl: 2, v: 60, at: '', w: 6 },
+      { x: 0, y: 700, agl: 2, v: 4, at: '', rest: { yaw: 0, pitch: 0, lens: 24 } },
+    ];
+    const t = buildTable(
+      keys,
+      () => -5,
+      () => 0,
+    );
+    for (const gust of [false, true]) {
+      const f = createFlight(t, { wind: { opts: o, moves: [0], ground: () => -5 } });
+      f.goOn();
+      const dt = 1 / 60;
+      let lastX = 0;
+      let worst = 0;
+      let fastest = 0;
+      for (let k = 0; k < 60 * 60; k++) {
+        // the pointer flicks from one edge to the other every 1.5 s
+        const ix = Math.floor(k / 90) % 2 ? 1 : -1;
+        const fr = f.step(dt, [ix, 0], gust, 16 / 9, k * dt);
+        if (fr.phase === 'resting') break;
+        const width = t.width[Math.round(fr.s / t.step)] as number;
+        if (fr.wind) worst = Math.max(worst, Math.abs(fr.wind.d) - width);
+        // the wind's offset slides no faster than latMax, narrowing or not
+        if (k > 0 && fr.wind) fastest = Math.max(fastest, Math.abs(fr.wind.d - lastX) / dt);
+        lastX = fr.wind?.d ?? 0;
+      }
+      expect(worst).toBeLessThanOrEqual(0);
+      expect(fastest).toBeLessThanOrEqual(o.latMax * 1.01);
+      expect(fastest).toBeGreaterThan(o.latMax * 0.5);
     }
   });
 });

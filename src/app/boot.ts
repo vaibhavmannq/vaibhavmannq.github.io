@@ -90,7 +90,8 @@ export interface App {
   flightCtl: {
     readonly rests: readonly number[];
     readonly length: number;
-    holdAt(s: number): void;
+    /** `off`: the wind's offset there (metres across the path, + right; metres over the ground) */
+    holdAt(s: number, off?: { d?: number; h?: number }): void;
     jumpTo(i: number): void;
   } | null;
   tier: Tier;
@@ -831,18 +832,6 @@ export async function boot(): Promise<App> {
                 opts: WIND_DEFAULTS,
                 moves: windMoves,
                 ground: app.heightAt,
-                // the cove's first ~70 m run between the cliff and the headland's rock: ±6 m there, opening after;
-                // move 2 keeps clear of the arch and stacks it ends at (no rock clearance yet): ±12 m over its last 250 m
-                widthAt: (s: number) => {
-                  const r = (window as unknown as { __rests?: number[] }).__rests ?? [];
-                  const r2 = r[2] ?? Number.POSITIVE_INFINITY;
-                  if (s > (r[1] ?? Number.POSITIVE_INFINITY)) {
-                    const k = Math.min(1, Math.max(0, (r2 - 250 - s) / 150));
-                    return 12 + (WIND_DEFAULTS.width - 12) * k;
-                  }
-                  const t = Math.min(1, Math.max(0, (s - 60) / 50));
-                  return 6 + (WIND_DEFAULTS.width - 6) * t * t * (3 - 2 * t);
-                },
               },
             }
           : {},
@@ -854,7 +843,7 @@ export async function boot(): Promise<App> {
       app.flightCtl = {
         rests: table.rests,
         length: table.length,
-        holdAt: (to) => flight?.holdAt(to),
+        holdAt: (to, off) => flight?.holdAt(to, off),
         jumpTo: (i) => flight?.jumpTo(i),
       };
       // `?rest=N` opens on rest N (shots and checks)

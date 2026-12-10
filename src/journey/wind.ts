@@ -108,6 +108,29 @@ export function cruiseAt(o: WindOpts, rail: number): number {
   return Math.min(o.vOpen, Math.max(o.vMin, rail * o.kRail));
 }
 
+/** Pure: the fastest the wind flies where the route's own speed is `rail` m/s: a gust's speed (never slower than the
+ * cruise it leaves, even where the cruise passes `vGust`). */
+export function gustAt(o: WindOpts, rail: number): number {
+  const cruise = cruiseAt(o, rail);
+  return Math.max(cruise * 1.25, Math.min(o.vGust, Math.max(o.vMax, cruise * o.kGust)));
+}
+
+/**
+ * Pure (spec 2026-12-10 §2.2, the taper rule): a corridor never narrows faster than the camera may slide sideways at
+ * its cruise there: walking back from every narrow place, the half width may grow by at most `latMax / cruise` per
+ * metre. So a narrowing begins early enough to lead the camera in, never to jump it (a gust, faster, is covered by the
+ * flight aiming at the narrowest width a settle's flight ahead, `widthAhead`, and by `gain` < 1).
+ * `width` and `rail` (the route's speed) per sample, `step` metres apart.
+ */
+export function taperWidths(width: readonly number[], rail: readonly number[], step: number, o: WindOpts): number[] {
+  const out = width.slice();
+  for (let i = out.length - 2; i >= 0; i--) {
+    const rate = o.latMax / cruiseAt(o, rail[i] ?? 0);
+    out[i] = Math.min(out[i] as number, (out[i + 1] as number) + rate * step);
+  }
+  return out;
+}
+
 /** Pure: how much of the wind's offset applies `fromRest` metres after the last rest and `toRest` metres before the next. */
 export function windWeight(fromRest: number, toRest: number, ease: number, share = 1): number {
   ease = Math.max(1, Math.min(ease, share * (Math.max(0, fromRest) + Math.max(0, toRest))));
@@ -142,19 +165,20 @@ export function windStep(
   toRest: number,
   v: number,
   ground: HeightAt,
-  /** the corridor's half width here, metres (default `o.width`): narrow where rock stands close (the cove) */
+  /** the corridor's half width the camera aims inside, metres (the flight passes the narrowest just ahead,
+   * `widthAhead`): the spring's target is limited to it, so a narrowing leads the camera in (no clamp, no jump) */
   width = o.width,
+  /** tools only (`__flightPose`): aim at this offset across (m) and height over the ground (m) instead of the input */
+  aim?: { d: number; h: number },
 ): WindStep {
   const ix = Math.max(-1, Math.min(1, input[0]));
   const iy = Math.max(-1, Math.min(1, input[1]));
   const w = windWeight(fromRest, toRest, o.ease, o.easeShare);
-  [st.d, st.dv] = springStep(st.d, st.dv, ix * o.gain * width * w, o.settle, dt, o.latMax);
-  // a corridor that narrows pulls the camera in with it, never leaves it outside
-  if (Math.abs(st.d) > width) st.d = Math.sign(st.d) * width;
-  [st.h, st.hv] = springStep(st.h, st.hv, o.hMin + ((iy + 1) / 2) * (o.hMax - o.hMin), o.settle, dt);
+  const dTo = aim ? Math.max(-width, Math.min(width, aim.d)) : ix * o.gain * width * w;
+  [st.d, st.dv] = springStep(st.d, st.dv, dTo, o.settle, dt, o.latMax);
+  [st.h, st.hv] = springStep(st.h, st.hv, aim ? aim.h : o.hMin + ((iy + 1) / 2) * (o.hMax - o.hMin), o.settle, dt);
   const cruise = cruiseAt(o, path.v ?? 0);
-  // a gust is never slower than the cruise it leaves, even where the cruise passes `vGust`
-  const want = gust ? Math.max(cruise * 1.25, Math.min(o.vGust, Math.max(o.vMax, cruise * o.kGust))) : cruise;
+  const want = gust ? gustAt(o, path.v ?? 0) : cruise;
   const dv = Math.max(-o.accel * dt, Math.min(o.accel * dt, want - st.v));
   st.v += dv;
   // right of the heading: (dir.y, −dir.x)

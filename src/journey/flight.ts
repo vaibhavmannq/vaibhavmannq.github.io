@@ -10,7 +10,7 @@ import { smootherstep } from '../shared/math';
 import type { Pose } from './camera';
 import { fovFor } from './camera';
 import { toThree, type Vec3 } from './types';
-import { type WindOpts, type WindState, windState, windStep } from './wind';
+import { cruiseAt, taperWidths, WIND_DEFAULTS, type WindOpts, type WindState, windState, windStep } from './wind';
 
 export type HeightAt = (x: number, y: number) => number;
 
@@ -26,6 +26,9 @@ export interface Key {
   /** m/s */
   v: number;
   at: string;
+  /** the wind's corridor here: metres either side of the path (spec 2026-12-10 §2.2), interpolated between keys like
+   * `agl`; unset = `WIND_DEFAULTS.width` */
+  w?: number;
   /** a rest (vision D79/D80): the flight stops here until the viewer goes on, looking along this view */
   rest?: RestView;
 }
@@ -54,6 +57,8 @@ export interface Table {
   rests: number[];
   /** each rest's view (undefined: the path's own direction) */
   views: (RestView | undefined)[];
+  /** the wind's corridor at each sample, metres either side of the path, tapered (`taperWidths`) */
+  width: number[];
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -118,6 +123,7 @@ export function buildTable(
   uOf: (at: string) => number,
   step = 0.5,
   flow?: LightFlow,
+  wind: WindOpts = WIND_DEFAULTS,
 ): Table {
   const raw = spline(keys);
   // resample evenly by length
@@ -135,6 +141,7 @@ export function buildTable(
   const want: number[] = [];
   const v: number[] = [];
   const u: number[] = [];
+  const width: number[] = [];
   let j = 0;
   for (let i = 0; i < n; i++) {
     const s = Math.min(length, i * step);
@@ -167,6 +174,7 @@ export function buildTable(
     floor.push(ground + 0.45);
     want.push(Math.max(ground + lerp(k0.agl, k1.agl, e), lerp(k0.minZ ?? -1e9, k1.minZ ?? -1e9, e)));
     v.push(lerp(k0.v, k1.v, e));
+    width.push(lerp(k0.w ?? wind.width, k1.w ?? wind.width, e));
     const u0 = uOf(k0.at);
     const u1 = uOf(k1.at);
     u.push(flow ? flow.inv(lerp(flow.g(u0), flow.g(u1), f)) : lerp(u0, u1, f));
@@ -263,7 +271,20 @@ export function buildTable(
     keyS,
     rests,
     views,
+    width: taperWidths(width, v, step, wind),
   };
+}
+
+/** Pure: the narrowest the corridor gets from `s` over the next `look` metres (the wind aims inside it, so a narrowing
+ * ahead leads the camera in before it arrives instead of clamping it there). */
+export function widthAhead(t: Table, s: number, look: number): number {
+  const i0 = Math.max(0, Math.min(t.width.length - 1, Math.floor(s / t.step)));
+  const i1 = Math.min(t.width.length - 1, Math.ceil((s + Math.max(0, look)) / t.step));
+  // every 2 m is enough (a taper never moves faster than latMax / v per metre)
+  const stride = Math.max(1, Math.round(2 / t.step));
+  let m = t.width[i0] as number;
+  for (let i = i0; i <= i1; i += stride) m = Math.min(m, t.width[i] as number);
+  return Math.min(m, t.width[i1] as number);
 }
 
 /** Pure: the table at distance `s` (clamped), linearly between samples. */
@@ -297,6 +318,8 @@ export interface FlightFrame {
   v: number;
   /** the rest the flight is at, or the one it left */
   rest: number;
+  /** the wind this frame: offset across the path (m, + right), how much it holds the camera (0..1); null off it */
+  wind: { d: number; w: number } | null;
 }
 
 /** Spec §3: the bank's cap, degrees. */
@@ -344,7 +367,7 @@ export function brakeCap(d: number): number {
  */
 export interface FlightOpts {
   /** the wind (north star §4.1; Stage 0 prototype): steer across the path and over the ground in these moves */
-  wind?: { opts: WindOpts; moves: readonly number[]; ground: HeightAt; widthAt?: (s: number) => number };
+  wind?: { opts: WindOpts; moves: readonly number[]; ground: HeightAt };
 }
 
 export function createFlight(table: Table, fopts: FlightOpts = {}) {
@@ -377,6 +400,8 @@ export function createFlight(table: Table, fopts: FlightOpts = {}) {
   let windLean = 0;
   let windPitch = 0;
   let windRoll = 0;
+  /** tools only: the wind's offset held at a pose (`holdAt`) */
+  let pin: { d: number; h: number } | null = null;
   let fade: { t: number; to: number; jumped: boolean; fin: number; fout: number } | null = null;
   /** counts the fades begun (the page asks for the place a new fade goes to, and may hold the veil until it is there) */
   let fadeId = 0;
@@ -413,6 +438,7 @@ export function createFlight(table: Table, fopts: FlightOpts = {}) {
     /** at a rest: fly on to the next (or, at the last, end); false if it cannot now */
     goOn(): boolean {
       if (phase !== 'resting') return false;
+      pin = null;
       if (at >= last) {
         phase = 'done';
         return true;
@@ -456,6 +482,7 @@ export function createFlight(table: Table, fopts: FlightOpts = {}) {
     },
     resume() {
       if (phase !== 'paused') return;
+      pin = null;
       phase = 'moving';
       launched = 0;
       run = 1;
@@ -468,9 +495,11 @@ export function createFlight(table: Table, fopts: FlightOpts = {}) {
     restart() {
       fadeTo(0);
     },
-    /** tools only (shots): hold the flight paused at `to` metres, in the move that contains it */
-    holdAt(to: number) {
+    /** tools only (shots): hold the flight paused at `to` metres, in the move that contains it; with `off`, the wind's
+     * offset there (metres across, + right; metres over the ground) as a visitor steering would hold it */
+    holdAt(to: number, off?: { d?: number; h?: number }) {
       fade = null;
+      pin = off ? { d: off.d ?? 0, h: off.h ?? ((wind?.opts.hMin ?? 3) + (wind?.opts.hMax ?? 9)) / 2 } : null;
       s = Math.max(0, Math.min(table.length, to));
       at = Math.max(
         0,
@@ -487,6 +516,7 @@ export function createFlight(table: Table, fopts: FlightOpts = {}) {
     /** straight to rest `i`, no fade (shots, `?rest=`) */
     jumpTo(i: number) {
       fade = null;
+      pin = null;
       land(i);
     },
     /** `steer`: −1..1 each (pointer or tilt); `holding`: slow to a quarter. */
@@ -550,6 +580,15 @@ export function createFlight(table: Table, fopts: FlightOpts = {}) {
         const hx = b.pos[0] - a.pos[0];
         const hy = b.pos[1] - a.pos[1];
         const hl = Math.hypot(hx, hy) || 1;
+        if (pin) {
+          // a held pose shows the wind as it flies there: the offset settled, the cruise's speed and height
+          ws.d = pin.d;
+          ws.dv = 0;
+          ws.h = pin.h;
+          ws.hv = 0;
+          ws.v = cruiseAt(wind.opts, now.v);
+          ws.z = Number.NaN;
+        }
         const st = windStep(
           ws,
           wind.opts,
@@ -561,7 +600,8 @@ export function createFlight(table: Table, fopts: FlightOpts = {}) {
           next - s,
           v,
           wind.ground,
-          wind.widthAt ? wind.widthAt(s) : wind.opts.width,
+          widthAhead(table, s, Math.max(v, ws.v) * wind.opts.settle),
+          pin ?? undefined,
         );
         windV = st.v;
         windPos = st.pos;
@@ -665,6 +705,7 @@ export function createFlight(table: Table, fopts: FlightOpts = {}) {
         s,
         v,
         rest: at,
+        wind: ws ? { d: ws.d, w: windW } : null,
       };
     },
   };

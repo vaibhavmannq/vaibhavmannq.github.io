@@ -45,8 +45,12 @@ declare global {
     __census(): Promise<CensusRow[]>;
     /** The part (and object) that draws with material `id` (a pipeline label's number), for first-build hunts. */
     __whoIs(id: number): string[];
-    /** Hold the flight in move `move` (1 = rest 0 to rest 1) at fraction `t` of its metres; after three rendered frames. */
-    __flightPose(move: number, t: number): Promise<void>;
+    /**
+     * Hold the flight in move `move` (1 = rest 0 to rest 1) at fraction `t` of its metres, with the wind's offset `off`
+     * there (metres across the path, + right; metres over the ground; spec 2026-12-10 T0); after three rendered frames:
+     * that frame's census and where the camera is.
+     */
+    __flightPose(move: number, t: number, off?: { d?: number; h?: number }): Promise<PoseCensus>;
     /** When each part joined the scene, ms after navigation start, and when the scene was first shown. */
     __joined(): Record<string, number>;
     /** Resolves once stage B (the world base and every part in it) is in the scene. */
@@ -71,6 +75,17 @@ declare global {
      */
     __load(opts: LoadOptions | null): Promise<{ draws: number; tris: number; texMB: number } | null>;
   }
+}
+
+export interface PoseCensus {
+  draws: number;
+  triangles: number;
+  materials: number;
+  /** the camera, three.js axes, and its height over the ground or the water (m) */
+  at: [number, number, number];
+  agl: number;
+  /** the wind's offset across the path (m) and how much it holds the camera (0..1); null off the wind */
+  wind: { d: number; w: number } | null;
 }
 
 export interface LoadOptions {
@@ -380,13 +395,23 @@ export function installBench(app: App): void {
     };
   };
 
-  window.__flightPose = async (move, t) => {
+  window.__flightPose = async (move, t, off) => {
     await app.stageB;
     const { rests, holdAt } = flightCtl();
     const [a, b] = [rests[move - 1], rests[move]];
     if (a === undefined || b === undefined) throw new Error(`no move ${move}`);
-    holdAt(a + (b - a) * t);
-    await afterRenders(app, 3);
+    holdAt(a + (b - a) * t, off);
+    const { draws, triangles } = await afterRenders(app, 3);
+    const p = app.camera.position;
+    const fr = (window as unknown as { __flight?: { wind: PoseCensus['wind'] } }).__flight;
+    return {
+      draws,
+      triangles,
+      materials: countMaterials(app),
+      at: [p.x, p.y, p.z],
+      agl: p.y - Math.max(0, app.heightAt?.(p.x, -p.z) ?? 0),
+      wind: fr?.wind ?? null,
+    };
   };
 
   window.__whoIs = (id) => {

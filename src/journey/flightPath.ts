@@ -48,14 +48,15 @@ const view = (id: StopId, blend?: number): RestView => ({
   lens: REST_VIEW[id]?.lens ?? SHOTS[id].lens,
   ...(blend ? { blend } : {}),
 });
-/** a rest key on a stop's camera */
-const restOn = (id: StopId, at: string, rest: RestView, v = 4): Key => ({
+/** a rest key on a stop's camera (`w`: the wind's corridor there, for the keys either side to lerp toward) */
+const restOn = (id: StopId, at: string, rest: RestView, v = 4, w?: number): Key => ({
   x: SHOTS[id].cam[0],
   y: SHOTS[id].cam[1],
   agl: SHOTS[id].cam[2],
   v,
   at,
   rest,
+  ...(w === undefined ? {} : { w }),
 });
 
 // s49: Golden's gaze turns over 90 m (was 20) so move 1's climb keeps the sun and water, not the inlet's cliff.
@@ -66,12 +67,14 @@ export const FLIGHT_PATH: readonly Segment[] = [
     // across it with the sun behind, a sweeping left turn, and into Sunset's own view (into the sun)
     name: 'cove',
     keys: [
-      restOn('golden', 'golden', view('golden', GOLDEN_BLEND), 10),
-      { x: 10, y: 14, agl: 1.2, v: 12, at: 'golden>sunset@0.08' },
-      { x: 6, y: 32, agl: 2, minZ: 5, v: 15, at: 'golden>sunset@0.2' },
-      { x: 8, y: 46, agl: 3, minZ: 15, v: 16, at: 'golden>sunset@0.27' },
-      { x: 18, y: 57, agl: 3, minZ: 22.5, v: 16, at: 'golden>sunset@0.33' },
-      { x: 34, y: 62, agl: 3, v: 16, at: 'golden>sunset@0.4' },
+      // the wind's corridor (`w`, spec 2026-12-10 §2.2): ±6 m up the cove's first ~65 m, between the cliff and the
+      // headland's rock, opening to ±40 over the meadow
+      restOn('golden', 'golden', view('golden', GOLDEN_BLEND), 10, 6),
+      { x: 10, y: 14, agl: 1.2, v: 12, at: 'golden>sunset@0.08', w: 6 },
+      { x: 6, y: 32, agl: 2, minZ: 5, v: 15, at: 'golden>sunset@0.2', w: 6 },
+      { x: 8, y: 46, agl: 3, minZ: 15, v: 16, at: 'golden>sunset@0.27', w: 6 },
+      { x: 18, y: 57, agl: 3, minZ: 22.5, v: 16, at: 'golden>sunset@0.33', w: 8 },
+      { x: 34, y: 62, agl: 3, v: 16, at: 'golden>sunset@0.4', w: 22 },
       { x: 60, y: 66, agl: 3, v: 17, at: 'golden>sunset@0.52' },
       { x: 88, y: 72, agl: 2.6, v: 15, at: 'golden>sunset@0.7' },
       { x: 102, y: 85, agl: 2.2, v: 11, at: 'golden>sunset@0.85' },
@@ -89,14 +92,15 @@ export const FLIGHT_PATH: readonly Segment[] = [
     keys: [
       { x: 66, y: 88, agl: 2.5, v: 16, at: 'sunset>dusk@0.05' },
       { x: 44, y: 76, agl: 3, v: 21, at: 'sunset>dusk@0.12' },
-      { x: 30, y: 68, agl: 4, minZ: 23, v: 24, at: 'sunset>dusk@0.2' },
+      { x: 30, y: 68, agl: 4, minZ: 23, v: 24, at: 'sunset>dusk@0.2', w: 30 },
       // s49 (move 2's "dark drop"): off the cliff over ~80 m, not ~30 (the gaze had pitched ~26° down into the shaded
       // inlet floor); 4 m over the ribbon at Dusk, 2.5 by the next key
-      { x: 16, y: 62, agl: 8, minZ: 22, v: 26, at: 'sunset>dusk@0.3' },
-      { x: 0, y: 57, agl: 3, minZ: 16, v: 28, at: 'sunset>dusk@0.42' },
-      { x: -16, y: 62, agl: 2.5, minZ: 10, v: 29, at: 'sunset>dusk@0.55' },
-      { x: -36, y: 78, agl: 2.5, minZ: 4, v: 30, at: 'dusk' },
-      { x: -64, y: 104, agl: 2.5, minZ: 2.5, v: 32, at: 'dusk>bluehour@0.06' },
+      // the wind keeps among Dusk's lanterns: ±15 m from the cliff's edge to the ribbon's end
+      { x: 16, y: 62, agl: 8, minZ: 22, v: 26, at: 'sunset>dusk@0.3', w: 15 },
+      { x: 0, y: 57, agl: 3, minZ: 16, v: 28, at: 'sunset>dusk@0.42', w: 15 },
+      { x: -16, y: 62, agl: 2.5, minZ: 10, v: 29, at: 'sunset>dusk@0.55', w: 15 },
+      { x: -36, y: 78, agl: 2.5, minZ: 4, v: 30, at: 'dusk', w: 15 },
+      { x: -64, y: 104, agl: 2.5, minZ: 2.5, v: 32, at: 'dusk>bluehour@0.06', w: 15 },
     ],
   },
   {
@@ -104,19 +108,20 @@ export const FLIGHT_PATH: readonly Segment[] = [
     name: 'pass1',
     crossing: true,
     keys: [
-      { x: -90, y: 130, agl: 6, minZ: 6, v: 40, at: 'dusk>bluehour@0.12' },
-      { x: -118, y: 160, agl: 16, minZ: 16, v: 90, at: 'dusk>bluehour@0.2' },
-      { x: -150, y: 200, agl: 30, minZ: 30, v: 200, at: 'dusk>bluehour@0.3' },
-      { x: -420, y: 580, agl: 30, minZ: 30, v: 330, at: 'dusk>bluehour@0.55' },
-      { x: -870, y: 1102.8, agl: 6, minZ: 6, v: 50, at: 'dusk>bluehour@0.9' },
+      // the wind: ±60 m over the open sea, ±12 by the arch and its stacks (no rock clearance yet, spec §2.4)
+      { x: -90, y: 130, agl: 6, minZ: 6, v: 40, at: 'dusk>bluehour@0.12', w: 15 },
+      { x: -118, y: 160, agl: 16, minZ: 16, v: 90, at: 'dusk>bluehour@0.2', w: 15 },
+      { x: -150, y: 200, agl: 30, minZ: 30, v: 200, at: 'dusk>bluehour@0.3', w: 15 },
+      { x: -420, y: 580, agl: 30, minZ: 30, v: 330, at: 'dusk>bluehour@0.55', w: 60 },
+      { x: -870, y: 1102.8, agl: 6, minZ: 6, v: 50, at: 'dusk>bluehour@0.9', w: 12 },
     ],
   },
   {
     // out over the flats, the arch growing ahead, settling short of the opening on Blue hour's view through it
     name: 'flats',
     keys: [
-      { x: -925, y: 1124.4, agl: 2, minZ: 2, v: 32, at: 'dusk>bluehour@0.97' },
-      restOn('bluehour', 'bluehour', view('bluehour', 60), 20),
+      { x: -925, y: 1124.4, agl: 2, minZ: 2, v: 32, at: 'dusk>bluehour@0.97', w: 12 },
+      restOn('bluehour', 'bluehour', view('bluehour', 60), 20, 12),
     ],
   },
   {
