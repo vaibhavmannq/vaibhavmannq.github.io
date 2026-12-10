@@ -108,19 +108,19 @@ export const FLIGHT_PATH: readonly Segment[] = [
     name: 'pass1',
     crossing: true,
     keys: [
-      // the wind: ±60 m over the open sea, ±12 by the arch and its stacks (no rock clearance yet, spec §2.4)
+      // the wind: ±60 m over the open sea, ±30 by the arch and its stacks (it goes over a stack: journey/clear.ts)
       { x: -90, y: 130, agl: 6, minZ: 6, v: 40, at: 'dusk>bluehour@0.12', w: 15 },
       { x: -118, y: 160, agl: 16, minZ: 16, v: 90, at: 'dusk>bluehour@0.2', w: 15 },
       { x: -150, y: 200, agl: 30, minZ: 30, v: 200, at: 'dusk>bluehour@0.3', w: 15 },
       { x: -420, y: 580, agl: 30, minZ: 30, v: 330, at: 'dusk>bluehour@0.55', w: 60 },
-      { x: -870, y: 1102.8, agl: 6, minZ: 6, v: 50, at: 'dusk>bluehour@0.9', w: 12 },
+      { x: -870, y: 1102.8, agl: 6, minZ: 6, v: 50, at: 'dusk>bluehour@0.9', w: 30 },
     ],
   },
   {
     // out over the flats, the arch growing ahead, settling short of the opening on Blue hour's view through it
     name: 'flats',
     keys: [
-      { x: -925, y: 1124.4, agl: 2, minZ: 2, v: 32, at: 'dusk>bluehour@0.97', w: 12 },
+      { x: -925, y: 1124.4, agl: 2, minZ: 2, v: 32, at: 'dusk>bluehour@0.97', w: 30 },
       restOn('bluehour', 'bluehour', view('bluehour', 60), 20, 3),
     ],
   },

@@ -367,7 +367,12 @@ export function brakeCap(d: number): number {
  */
 export interface FlightOpts {
   /** the wind (north star §4.1): steer across the path and over the ground in every move */
-  wind?: { opts: WindOpts; ground: HeightAt };
+  wind?: {
+    opts: WindOpts;
+    ground: HeightAt;
+    /** the floor over solid things at (s, d) (journey/clear.ts), metres above sea level; −Infinity where none */
+    obstacle?: (s: number, d: number) => number;
+  };
 }
 
 export function createFlight(table: Table, fopts: FlightOpts = {}) {
@@ -592,13 +597,14 @@ export function createFlight(table: Table, fopts: FlightOpts = {}) {
           dt,
           steer,
           holding,
-          { pos: now.pos, dir: [hx / hl, hy / hl], v: now.v },
+          { pos: now.pos, dir: [hx / hl, hy / hl], v: now.v, s },
           s - (rests[at] as number),
           next - s,
           v,
           wind.ground,
           widthAhead(table, s, Math.max(v, ws.v) * wind.opts.settle),
           pin ?? undefined,
+          wind.obstacle,
         );
         windV = st.v;
         windPos = st.pos;

@@ -5,6 +5,7 @@ import type { Manifest } from '../assets/manifest';
 import { blankSky, createSkyStore, skyAmbients } from '../assets/skies';
 import { projects } from '../content/projects';
 import { type Pose, poseAt } from '../journey/camera';
+import { type ClearTable, decodeClear, keysHash } from '../journey/clear';
 import { buildTable, createFlight, type FlightFrame } from '../journey/flight';
 import { flightKeys, lightFlow, uOfAt } from '../journey/flightPath';
 import flightPaths from '../journey/flightPaths.json';
@@ -677,10 +678,26 @@ export async function boot(): Promise<App> {
       html.style.setProperty('--hour', tint);
     }
   };
+  // the wind's floor over solid things (journey/clear.ts, T6) once it has come; a bake for other keys is ignored
+  let clear: ClearTable | null = null;
+  void fetch(`${WORLD}journey/clear.bin`)
+    .then((r) => (r.ok ? r.arrayBuffer() : null))
+    .then((b) => {
+      const t = b ? decodeClear(b) : null;
+      if (t && t.hash === keysHash(flightKeys())) clear = t;
+      else console.warn('journey/clear.bin missing or stale: the wind flies over the ground only');
+    })
+    .catch(() => undefined);
   const frame = (nowMs: number, dtS: number): WorldFrame => {
     if (!flight && app.heightAt) {
       const table = buildTable(flightKeys(), app.heightAt, (at) => uOfAt(track, at), 0.5, lightFlow(track));
-      flight = createFlight(table, { wind: { opts: WIND_DEFAULTS, ground: app.heightAt } });
+      flight = createFlight(table, {
+        wind: {
+          opts: WIND_DEFAULTS,
+          ground: app.heightAt,
+          obstacle: (s, d) => clear?.top(s, d) ?? Number.NEGATIVE_INFINITY,
+        },
+      });
       // tools only (shots): hold the flight at s metres; where the rests are
       const w = window as unknown as { __flightHold?: (s: number) => void; __rests?: number[] };
       w.__flightHold = (to) => flight?.holdAt(to);

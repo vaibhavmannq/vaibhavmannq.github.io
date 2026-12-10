@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { decodeClear, keysHash } from '../../src/journey/clear';
+import { nearest, obstaclesFrom } from '../../src/journey/clearance';
 import { buildTable, createFlight, type Key } from '../../src/journey/flight';
 import { flightKeys, lightFlow, uOfAt } from '../../src/journey/flightPath';
 import { STOPS } from '../../src/journey/stops';
@@ -12,7 +15,7 @@ import {
   windStep,
   windWeight,
 } from '../../src/journey/wind';
-import { loadWorldHeights } from '../../tools/journey/obstacles';
+import { loadWorldHeights, loadWorldObstacles } from '../../tools/journey/obstacles';
 
 describe('the wind (Stage 0 prototype)', () => {
   it('drifts, never darts: a full swing of the pointer never slides the camera faster than latMax', () => {
@@ -229,4 +232,53 @@ describe("the wind's corridor (spec 2026-12-10 §2.2)", () => {
     expect(worstHeld, whereHeld).toBeGreaterThanOrEqual(o.clear - 1e-6);
     expect(worst, where).toBeGreaterThan(0);
   });
+});
+
+describe("the wind's clearance over solid things (spec 2026-12-10 §2.4, T6)", () => {
+  const o = WIND_DEFAULTS;
+  const b = readFileSync('public/world/journey/clear.bin');
+  const clear = decodeClear(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+
+  it('the bake is for these keys (else: npm run journey), and small', () => {
+    expect(clear).not.toBeNull();
+    expect(clear?.hash).toBe(keysHash(flightKeys()));
+    expect(b.byteLength).toBeLessThan(50 * 1024);
+  });
+
+  it('50 random runs over all four moves keep 2.5 m from every solid thing where the wind holds the camera', () => {
+    const heightAt = loadWorldHeights();
+    const obs = obstaclesFrom(loadWorldObstacles());
+    const track = buildTrack(STOPS);
+    const t = buildTable(flightKeys(), heightAt, (at) => uOfAt(track, at), 0.5, lightFlow(track));
+    let seed = 23;
+    const rnd = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed / 2147483647) * 2 - 1;
+    };
+    const dt = 1 / 30;
+    const hits: string[] = [];
+    for (let run = 0; run < 50; run++) {
+      const f = createFlight(t, {
+        wind: { opts: o, ground: heightAt, obstacle: (s, d) => clear?.top(s, d) ?? Number.NEGATIVE_INFINITY },
+      });
+      for (let m = 0; m < t.rests.length - 1; m++) {
+        f.goOn();
+        let input: [number, number] = [rnd(), rnd()];
+        let fr = f.step(0, input, false, 16 / 9, 0);
+        for (let k = 0; k < 120 / dt && fr.phase !== 'resting'; k++) {
+          if (rnd() > 0.95) input = [Math.sign(rnd()), rnd()];
+          fr = f.step(dt, input, rnd() > 0.7, 16 / 9, k * dt);
+          // the rails' own bar near a rest (1.5 m; a rest's last metres are its approved camera's, flightPath.test)
+          const w = fr.wind?.w ?? 0;
+          if (t.rests.some((r) => Math.abs(fr.s - r) < 6)) continue;
+          const [x, z, ny] = fr.pose.position;
+          const bar = w > 0.5 ? o.clear : 1.5;
+          const near = nearest(obs, [x, -ny, z], bar);
+          if (near < bar - 1e-6)
+            hits.push(`move ${m + 1} s ${fr.s.toFixed(0)} w ${w.toFixed(2)}: ${near.toFixed(2)} m`);
+        }
+      }
+    }
+    expect(hits.slice(0, 5)).toEqual([]);
+  }, 120000);
 });

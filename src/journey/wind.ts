@@ -160,7 +160,7 @@ export function windStep(
   dt: number,
   input: [number, number],
   gust: boolean,
-  path: { pos: Vec3; dir: [number, number]; v?: number },
+  path: { pos: Vec3; dir: [number, number]; v?: number; s?: number },
   fromRest: number,
   toRest: number,
   v: number,
@@ -170,6 +170,9 @@ export function windStep(
   width = o.width,
   /** tools only (`__flightPose`): aim at this offset across (m) and height over the ground (m) instead of the input */
   aim?: { d: number; h: number },
+  /** the floor over solid things (journey/clear.ts, T6): the grown top at `path.s` + metres along and `d` across,
+   * metres above sea level (−Infinity where nothing stands); the camera goes over it as over a rise of the ground */
+  obstacle?: (s: number, d: number) => number,
 ): WindStep {
   const ix = Math.max(-1, Math.min(1, input[0]));
   const iy = Math.max(-1, Math.min(1, input[1]));
@@ -200,21 +203,28 @@ export function windStep(
     ground(x + path.dir[0] * ahead * 0.5, y + path.dir[1] * ahead * 0.5),
     ground(x + path.dir[0] * ahead, y + path.dir[1] * ahead),
   );
-  const zLow = g + Math.max(o.clear, st.h + Math.max(0, st.v - o.vMin) * o.hFast);
+  const s0 = path.s ?? 0;
+  const top = (along: number, d: number) => (obstacle ? obstacle(s0 + along, d) : Number.NEGATIVE_INFINITY);
+  const zLow = Math.max(
+    g + Math.max(o.clear, st.h + Math.max(0, st.v - o.vMin) * o.hFast),
+    top(0, st.d),
+    top(ahead * 0.5, st.d),
+    top(ahead, st.d),
+  );
   // up fast, down slowly: a glide that clears a crest before it and sinks after it
   if (Number.isNaN(st.z)) st.z = zLow;
   const k = zLow > st.z ? 1 - Math.exp(-dt / 0.12) : 1 - Math.exp(-dt / 0.6);
   st.z += (zLow - st.z) * k;
   // never under the clearance at this very point, whatever the filter says
-  const zHere = Math.max(st.z, Math.max(0, ground(x, y)) + o.clear);
+  const zHere = Math.max(st.z, Math.max(0, ground(x, y)) + o.clear, top(0, st.d));
   // the camera stands at the eased point between the path and the offset, so its own ground is checked there too
   // (s62: in the cove's ease a steep bank rose between the two, and the blend of their heights went under it); at a
   // rest (w = 0) only the rails' own floor (flight.ts, 0.45 m), so its approved frame is exact
   const bx = path.pos[0] + (x - path.pos[0]) * w;
   const by = path.pos[1] + (y - path.pos[1]) * w;
-  const z = Math.max(
-    path.pos[2] + (zHere - path.pos[2]) * w,
-    Math.max(0, ground(bx, by)) + 0.45 + (o.clear - 0.45) * w,
-  );
+  let z = Math.max(path.pos[2] + (zHere - path.pos[2]) * w, Math.max(0, ground(bx, by)) + 0.45 + (o.clear - 0.45) * w);
+  // and over a solid thing there as much as the wind holds the camera (the rails keep their own clearance at a rest)
+  const zTop = top(0, st.d * w);
+  if (zTop > z) z += (zTop - z) * w;
   return { pos: [bx, by, z], v: st.v, w };
 }
