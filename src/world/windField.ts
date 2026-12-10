@@ -173,6 +173,14 @@ export const fieldTarget = (): RenderTarget => targets[front] as RenderTarget;
 export const windTrack = createTrack();
 
 let last: [number, number] | null = null;
+// TEMP s62 (Stage 1, the wind's CPU budget): `?wf=N` draws the pass every Nth frame (its stamp a capsule from the last
+// drawn point, its decay over the summed dt), so three's per-render cost is paid 1/N as often; the CPU parts' track
+// still takes every frame's stamps. Default 2 (s62: wind CPU 0.48 -> 0.22 ms median, the field read back vs the CPU
+// track within the same 0.06-0.13 as every frame); `?wf=1` = every frame, for the owner's A/B.
+const WF = Math.max(1, Math.round(Number(new URLSearchParams(globalThis.location?.search ?? '').get('wf')) || 2));
+let lastDrawn: [number, number] | null = null;
+let skipped = 0;
+let dtSum = 0;
 
 /**
  * Once a frame: stamp the footprint from where the camera was to where it is (three.js x, z), with the height over the
@@ -187,16 +195,24 @@ export function updateField(x: number, z: number, agl: number, v: number, dt: nu
   last = [x, z];
   windTrack.push(stamps, timeS);
   quiet = stamps.length > 0 ? 0 : quiet + Math.max(0, dt);
-  if (renderer && quiet < QUIET_S) {
-    decay.value = Math.exp(-Math.max(0, dt) / DECAY_S);
+  dtSum += Math.max(0, dt);
+  if (renderer && quiet < QUIET_S && ++skipped >= WF) {
+    const drawn = WF === 1 ? stamps : stampsFor(lastDrawn, [x, z], agl, v, yaw);
+    skipped = 0;
+    lastDrawn = [x, z];
+    decay.value = Math.exp(-dtSum / DECAY_S);
+    dtSum = 0;
     const a = stampA.array as Vector4[];
     const b = stampB.array as Vector4[];
     for (let i = 0; i < MAX_STAMPS; i++) {
-      const s = stamps[i];
+      const s = drawn[i];
       (a[i] as Vector4).set(s?.ax ?? 0, s?.az ?? 0, s?.bx ?? 0, s?.bz ?? 0);
       (b[i] as Vector4).set(s?.r ?? 1, s?.s ?? 0, 0, 0);
     }
     draw(renderer);
+  } else if (!renderer || quiet >= QUIET_S) {
+    lastDrawn = [x, z];
+    dtSum = 0;
   }
   return performance.now() - t0;
 }
