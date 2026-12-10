@@ -41,6 +41,13 @@ export const BED: Record<StopId, Partial<Levels>> = {
   sunrise: { 'cove-lap': 0.7, 'dawn-chorus': 1 },
 };
 
+/**
+ * s62 (Stage 3 spec §4.8): the bed is two beds. The place bed (the cove's lap, the open sea, the ridge's wind; the falls
+ * by distance) follows where the eye is; the hour bed (the crickets of sunset and dusk, the night air, the dawn chorus)
+ * follows the hour shown. With the hour at home both read the same pair, so every level is today's.
+ */
+export const HOUR_LOOPS: ReadonlySet<LoopId> = new Set<LoopId>(['cove-evening', 'night-air', 'dawn-chorus']);
+
 /** The wind loop follows the force (book §11: heard on the ridge, hardly at all in the calm cove): full from force 3. */
 export const windLevel = (beaufort: number): number => Math.min(1, Math.max(0, beaufort / 3));
 
@@ -85,6 +92,8 @@ export interface MixInput {
   b: StopId;
   /** how far the hour has turned from a to b (timeline `hourWeight`) */
   w: number;
+  /** s62: the hour shown, when it is not the place's own (the hour bed reads it); absent: a, b, w */
+  hour?: { a: StopId; b: StopId; w: number };
   beaufort: number;
   /** three.js axes */
   eye: Vec3;
@@ -110,9 +119,13 @@ export function rush(speed: number): number {
 export const GUST_SWELL = 0.55;
 
 /** Every loop's level, 0..~1.3, for this frame. Pure. */
-export function mix({ a, b, w, beaufort, eye, gust = 0, speed = 0 }: MixInput): Levels {
+export function mix({ a, b, w, hour, beaufort, eye, gust = 0, speed = 0 }: MixInput): Levels {
   const out = Object.fromEntries(LOOPS.map((id) => [id, 0])) as Levels;
-  for (const id of LOOPS) out[id] = (BED[a][id] ?? 0) * (1 - w) + (BED[b][id] ?? 0) * w;
+  const h = hour ?? { a, b, w };
+  for (const id of LOOPS) {
+    const [pa, pb, pw] = HOUR_LOOPS.has(id) ? [h.a, h.b, h.w] : [a, b, w];
+    out[id] = (BED[pa][id] ?? 0) * (1 - pw) + (BED[pb][id] ?? 0) * pw;
+  }
   out['ridge-wind'] *= windLevel(beaufort);
   // a gust is heard as the wind rising for its few seconds (spec §4.5's cue)
   out['ridge-wind'] += GUST_SWELL * gust;
