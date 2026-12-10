@@ -581,11 +581,8 @@ export function createFlight(table: Table, fopts: FlightOpts = {}) {
         const hy = b.pos[1] - a.pos[1];
         const hl = Math.hypot(hx, hy) || 1;
         if (pin) {
-          // a held pose shows the wind as it flies there: the offset settled, the cruise's speed and height
-          ws.d = pin.d;
-          ws.dv = 0;
-          ws.h = pin.h;
-          ws.hv = 0;
+          // a held pose shows the wind as it flies there: the offset settled (windStep's `aim`), the cruise's speed
+          // and height
           ws.v = cruiseAt(wind.opts, now.v);
           ws.z = Number.NaN;
         }

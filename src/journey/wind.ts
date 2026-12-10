@@ -174,7 +174,15 @@ export function windStep(
   const ix = Math.max(-1, Math.min(1, input[0]));
   const iy = Math.max(-1, Math.min(1, input[1]));
   const w = windWeight(fromRest, toRest, o.ease, o.easeShare);
-  const dTo = aim ? Math.max(-width, Math.min(width, aim.d)) : ix * o.gain * width * w;
+  // an aim is held to what a visitor can reach there (the pointer at the screen's edge)
+  const reach = o.gain * width * w;
+  const dTo = aim ? Math.max(-reach, Math.min(reach, aim.d)) : ix * reach;
+  if (aim) {
+    st.d = dTo;
+    st.dv = 0;
+    st.h = aim.h;
+    st.hv = 0;
+  }
   [st.d, st.dv] = springStep(st.d, st.dv, dTo, o.settle, dt, o.latMax);
   [st.h, st.hv] = springStep(st.h, st.hv, aim ? aim.h : o.hMin + ((iy + 1) / 2) * (o.hMax - o.hMin), o.settle, dt);
   const cruise = cruiseAt(o, path.v ?? 0);
@@ -199,6 +207,14 @@ export function windStep(
   st.z += (zLow - st.z) * k;
   // never under the clearance at this very point, whatever the filter says
   const zHere = Math.max(st.z, Math.max(0, ground(x, y)) + o.clear);
-  const z = path.pos[2] + (zHere - path.pos[2]) * w;
-  return { pos: [path.pos[0] + (x - path.pos[0]) * w, path.pos[1] + (y - path.pos[1]) * w, z], v: st.v, w };
+  // the camera stands at the eased point between the path and the offset, so its own ground is checked there too
+  // (s62: in the cove's ease a steep bank rose between the two, and the blend of their heights went under it); at a
+  // rest (w = 0) only the rails' own floor (flight.ts, 0.45 m), so its approved frame is exact
+  const bx = path.pos[0] + (x - path.pos[0]) * w;
+  const by = path.pos[1] + (y - path.pos[1]) * w;
+  const z = Math.max(
+    path.pos[2] + (zHere - path.pos[2]) * w,
+    Math.max(0, ground(bx, by)) + 0.45 + (o.clear - 0.45) * w,
+  );
+  return { pos: [bx, by, z], v: st.v, w };
 }
