@@ -1,115 +1,202 @@
 /**
- * The wake field (north star §4.2, Stage 0 prototype behind `?wind`): one small texture in world space around the
- * camera, 256² cells about half a metre each. Each frame the wind's footprint (a soft disc under the camera, strongest
- * low and fast) is stamped in along the way it came, and the whole field decays (~2 s). Parts read it by world x, z:
- * the meadow bends away from it, the sea takes it as a wake.
+ * The wake field (north star §4.2; every visitor's since Stage 2a): one small texture in world space around the camera,
+ * 256² cells about half a metre each. Each frame the wind's footprint and bow (journey/windTrack.ts, the one source)
+ * are stamped in and the whole field decays (~2 s). Parts read it by world x, z with ONE tap: R the strength, G/B its
+ * slope per metre: the meadow bends away from it, the sea takes it as a wake.
  *
- * Prototype form: the field lives on the CPU (a decay and a stamp over 65 536 cells, then one 64 KB upload). The cells
- * are addressed by world position modulo 256, so the texture never shifts as the camera moves; what lies past half the
- * window is masked out in the shader. A GPU ping-pong replaces this if the piece goes on (Stage 2).
+ * Spec 2026-12-10 §2.5 (T4): the field lives on the GPU, two half-float render targets in ping-pong, one full-screen
+ * quad a frame (read the last frame's field: decay, stamp up to MAX_STAMPS capsules, its slope by central difference,
+ * one frame late). The CPU only writes the stamps' uniforms (was 0.5-1.7 ms decaying and uploading 65 536 cells).
+ * Known pattern: three.js's GPGPU ping-pong (`GPUComputationRenderer`, the `webgl_gpgpu_water` heightfield stamped by
+ * the mouse); the cells are addressed by world position modulo the window, so nothing shifts as the camera moves
+ * (geometry clipmaps' toroidal update, Losasso and Hoppe 2004); what lies past half the window is masked in the read.
+ * The pass draws only while the field holds something (a rest draws nothing once it has faded), and is drawn twice
+ * when attached, during the load, so its pipeline is never built in a move.
  */
-import { float, length, smoothstep, texture, uniform, vec2 } from 'three/tsl';
+import { Fn, float, Loop, max, mod, smoothstep, texture, uniform, uniformArray, uv, vec2, vec4 } from 'three/tsl';
 import {
-  DataTexture,
+  HalfFloatType,
   LinearFilter,
   type Node,
-  RedFormat,
+  NodeMaterial,
+  QuadMesh,
+  RenderTarget,
   RepeatWrapping,
-  UnsignedByteType,
+  type Texture,
   Vector2,
+  Vector4,
+  type WebGPURenderer,
 } from 'three/webgpu';
+import {
+  createTrack,
+  DECAY_S,
+  footprint,
+  MAX_STAMPS,
+  type Stamp,
+  stampsFor,
+  WINDOW,
+  WINDOW_AHEAD,
+} from '../journey/windTrack';
 
-const Q = typeof location === 'undefined' ? new URLSearchParams() : new URLSearchParams(location.search);
-/** `?wind` turns the wind on (Stage 0: move 1 only). Off, no part builds any node of it: the look is unchanged. */
-export const WIND_ON = Q.has('wind');
-/** the field: window (m), decay (s), the footprint's radius (m), strength, height fade (m), most lead (m) */
-const [SIZE, DECAY, RADIUS, STRENGTH, HFADE, LEAD_MAX] = [120, 2, 7, 1, 16, 34];
-
+/** the window, metres */
+const SIZE = WINDOW;
 export const FIELD_N = 256;
-const CELL = SIZE / FIELD_N;
+/** metres: the slope's half step (as the five-tap reads had it) */
+const SLOPE_E = 1.2;
 
-const values = new Float32Array(FIELD_N * FIELD_N);
-const bytes = new Uint8Array(FIELD_N * FIELD_N);
-const tex = new DataTexture(bytes, FIELD_N, FIELD_N, RedFormat, UnsignedByteType);
-tex.wrapS = RepeatWrapping;
-tex.wrapT = RepeatWrapping;
-tex.minFilter = LinearFilter;
-tex.magFilter = LinearFilter;
-tex.generateMipmaps = false;
-tex.needsUpdate = true;
+const makeTarget = (): RenderTarget => {
+  const rt = new RenderTarget(FIELD_N, FIELD_N, { type: HalfFloatType, depthBuffer: false });
+  const t = rt.texture;
+  t.wrapS = RepeatWrapping;
+  t.wrapT = RepeatWrapping;
+  t.minFilter = LinearFilter;
+  t.magFilter = LinearFilter;
+  t.generateMipmaps = false;
+  return rt;
+};
+const targets = [makeTarget(), makeTarget()] as const;
+/** which target holds the field now */
+let front = 0;
 
-/** where the camera is (three.js x, z): the field is valid within half the window of it */
+/** the field as parts read it: its value follows the front target (every `sample` of it does) */
+const fieldTex = texture(targets[0].texture as Texture);
+/** the pass's read of the last frame's field */
+const prevTex = texture(targets[1].texture as Texture);
+
+/** the window's middle (three.js x, z), WINDOW_AHEAD of the eye along the gaze: the field is valid within half the
+ * window of it */
 const camXZ = uniform(new Vector2(0, 0));
 /** the wind's strength now, 0..1 (speed and nearness to the ground), for parts that answer as a whole */
 export const windGust = uniform(0);
 /** how much of the wake the water shows, 0..1: none where the plankton answers the wind instead (Blue hour) */
 export const wakeWater = uniform(1);
+/**
+ * TEMP (spec §2.7, `?wk2`, the owner's pick in his end batch): the wake on fast water. `a` (default): the fast
+ * crossings stay calm mirrors (the water's wake fades out between 60 and 120 m/s, about where it faded before T5; the
+ * plankton and the pointer still answer there); `b`: the strength-at-speed footprint shows on the water too, a long
+ * light trail.
+ */
+const WK2 = typeof location === 'undefined' ? 'a' : (new URLSearchParams(location.search).get('wk2') ?? 'a');
+/** how much of the wake the water shows at this speed (`?wk2`) */
+export const wakeSpeed = uniform(1);
 
-/** The field at world x, z (three.js), 0..1; zero past the window. Usable in a vertex or a fragment stage. */
-export function fieldAt(xz: Node<'vec2'>): Node<'float'> {
-  const mask = smoothstep(SIZE * 0.5, SIZE * 0.38, length(xz.sub(camXZ)));
-  return texture(tex, xz.div(SIZE)).level(float(0)).r.mul(mask);
+/** The field at world x, z (three.js), one tap, masked past the window: x the strength 0..1, y/z its slope per metre
+ * (points toward the wake's middle). Usable in a vertex or a fragment stage. */
+export function fieldSample(xz: Node<'vec2'>): Node<'vec4'> {
+  const mask = smoothstep(SIZE * 0.5, SIZE * 0.38, xz.sub(camXZ).length());
+  return fieldTex.sample(xz.div(SIZE)).level(float(0)).mul(mask) as unknown as Node<'vec4'>;
 }
 
-/** The field's slope at world x, z, per metre (points toward the wake's middle). */
-export function fieldGrad(xz: Node<'vec2'>, e = 1.2): Node<'vec2'> {
-  const ax = fieldAt(xz.add(vec2(e, 0)));
-  const bx = fieldAt(xz.sub(vec2(e, 0)));
-  const az = fieldAt(xz.add(vec2(0, e)));
-  const bz = fieldAt(xz.sub(vec2(0, e)));
-  return vec2(ax.sub(bx), az.sub(bz)).div(float(2 * e));
+// the pass: decay, stamp, slope
+const decay = uniform(1);
+const stampA = uniformArray(
+  Array.from({ length: MAX_STAMPS }, () => new Vector4()),
+  'vec4',
+);
+const stampB = uniformArray(
+  Array.from({ length: MAX_STAMPS }, () => new Vector4()),
+  'vec4',
+);
+// a bare NodeMaterial written by its fragment node, as three's own full-screen passes (RTTNode, RenderPipeline): the
+// values go to the target raw, and the quad's vertex program is theirs
+const passMaterial = new NodeMaterial();
+passMaterial.name = 'windField.pass';
+passMaterial.fragmentNode = Fn(() => {
+  // uv(): the quad's vertex program is then the one three's own passes already have (one varying, the uv)
+  const st = uv();
+  const last = prevTex.sample(st).level(float(0));
+  // the world cell this texel holds now: the one within half the window of the camera
+  const corner = camXZ.sub(SIZE * 0.5);
+  const p = corner.add(mod(st.mul(SIZE).sub(corner), SIZE));
+  const v = last.x.mul(decay).toVar();
+  Loop(MAX_STAMPS, ({ i }) => {
+    const a = stampA.element(i) as unknown as Node<'vec4'>;
+    const b = stampB.element(i) as unknown as Node<'vec4'>;
+    const ab = a.zw.sub(a.xy);
+    const t = p
+      .sub(a.xy)
+      .dot(ab)
+      .div(max(ab.dot(ab), 1e-6))
+      .clamp(0, 1);
+    const d = p
+      .sub(a.xy.add(ab.mul(t)))
+      .length()
+      .div(max(b.x, 1e-3));
+    const f = float(1).sub(d.mul(d)).max(0);
+    v.assign(max(v, b.y.mul(f).mul(f)));
+  });
+  const e = SLOPE_E / SIZE;
+  const gx = prevTex
+    .sample(st.add(vec2(e, 0)))
+    .level(float(0))
+    .x.sub(prevTex.sample(st.sub(vec2(e, 0))).level(float(0)).x);
+  const gz = prevTex
+    .sample(st.add(vec2(0, e)))
+    .level(float(0))
+    .x.sub(prevTex.sample(st.sub(vec2(0, e))).level(float(0)).x);
+  return vec4(v, gx.mul(decay).div(2 * SLOPE_E), gz.mul(decay).div(2 * SLOPE_E), 1);
+})();
+const quad = new QuadMesh(passMaterial);
+
+let renderer: WebGPURenderer | null = null;
+/** seconds since the last stamp: once the field has faded (several decays) the pass stops drawing */
+let quiet = Number.POSITIVE_INFINITY;
+const QUIET_S = DECAY_S * 6;
+
+function draw(r: WebGPURenderer): void {
+  const read = targets[front] as RenderTarget;
+  const write = targets[1 - front] as RenderTarget;
+  prevTex.value = read.texture;
+  const before = r.getRenderTarget();
+  r.setRenderTarget(write);
+  quad.render(r);
+  r.setRenderTarget(before);
+  front = 1 - front;
+  fieldTex.value = write.texture;
 }
+
+/** The renderer the pass draws with. Draws it twice now (both targets cleared to an empty field; the pipeline built
+ * during the load, never in a move). */
+export function attachField(r: WebGPURenderer): void {
+  renderer = r;
+  decay.value = 0;
+  for (const s of stampB.array as Vector4[]) s.set(1, 0, 0, 0);
+  draw(r);
+  draw(r);
+}
+
+/** tools only: the target holding the field now (its texel (i, j) holds the world cell x ≡ (i + ½)·SIZE/N, z likewise,
+ * modulo the window) */
+export const fieldTarget = (): RenderTarget => targets[front] as RenderTarget;
+
+/** the wind's footprints for the parts that run on the CPU */
+export const windTrack = createTrack();
 
 let last: [number, number] | null = null;
 
 /**
- * Once a frame: decay, then stamp the footprint from where the camera was to where it is (three.js x, z), with the
- * height over the ground `agl` and the speed `v` (m/s). Returns the work's time, ms.
+ * Once a frame: stamp the footprint from where the camera was to where it is (three.js x, z), with the height over the
+ * ground `agl` and the speed `v` (m/s), and decay the rest. Returns the CPU's time, ms.
  */
-export function updateField(x: number, z: number, agl: number, v: number, dt: number, yaw = 0): number {
+export function updateField(x: number, z: number, agl: number, v: number, dt: number, yaw = 0, timeS = 0): number {
   const t0 = performance.now();
-  camXZ.value.set(x, z);
-  const k = Math.exp(-Math.max(0, dt) / DECAY);
-  for (let i = 0; i < values.length; i++) values[i] = (values[i] as number) * k;
-  const near = Math.max(0, Math.min(1, 1 - (agl - 2) / HFADE));
-  const fast = Math.max(0, Math.min(1, v / 20));
-  const s = STRENGTH * near * fast;
-  windGust.value = s;
-  const r = RADIUS * (1 + 0.5 * Math.min(1, v / 30));
-  if (s > 0.01) {
-    const [lx, lz] = last ?? [x, z];
-    const segs = Math.max(1, Math.min(40, Math.ceil(Math.hypot(x - lx, z - lz) / (r * 0.4))));
-    for (let q = 1; q <= segs; q++) stamp(lx + ((x - lx) * q) / segs, lz + ((z - lz) * q) / segs, r, s);
-  }
-  // and the bow: the wind arrives ahead of the camera, on the ground it is looking at (the ground under it is out of
-  // view at 4-10 m with the gaze ahead), so the answer is seen as it happens. Yaw is from north, clockwise; three.js
-  // north is −z.
-  if (s > 0.01) {
-    const lead = Math.max(8, Math.min(LEAD_MAX, agl * 2.2 + v * 0.35));
-    const fx = Math.sin(yaw);
-    const fz = -Math.cos(yaw);
-    for (let q = 1; q <= 6; q++) {
-      const t = (lead * q) / 6;
-      stamp(x + fx * t, z + fz * t, r * (0.8 + 0.2 * (q / 6)), s * (0.55 + 0.45 * (q / 6)));
-    }
-  }
+  camXZ.value.set(x + Math.sin(yaw) * WINDOW_AHEAD * SIZE, z - Math.cos(yaw) * WINDOW_AHEAD * SIZE);
+  windGust.value = footprint(agl, v).s;
+  wakeSpeed.value = WK2 === 'b' ? 1 : 1 - Math.min(1, Math.max(0, (v - 60) / 60));
+  const stamps: Stamp[] = stampsFor(last, [x, z], agl, v, yaw);
   last = [x, z];
-  for (let i = 0; i < values.length; i++) bytes[i] = Math.min(255, (values[i] as number) * 255) | 0;
-  tex.needsUpdate = true;
-  return performance.now() - t0;
-}
-
-function stamp(x: number, z: number, r: number, s: number): void {
-  const c0 = Math.floor((x - r) / CELL);
-  const c1 = Math.floor((x + r) / CELL);
-  const r0 = Math.floor((z - r) / CELL);
-  const r1 = Math.floor((z + r) / CELL);
-  for (let cz = r0; cz <= r1; cz++)
-    for (let cx = c0; cx <= c1; cx++) {
-      const d = Math.hypot((cx + 0.5) * CELL - x, (cz + 0.5) * CELL - z) / r;
-      if (d >= 1) continue;
-      const f = s * (1 - d * d) ** 2;
-      const i = (((cx % FIELD_N) + FIELD_N) % FIELD_N) + (((cz % FIELD_N) + FIELD_N) % FIELD_N) * FIELD_N;
-      if (f > (values[i] as number)) values[i] = f;
+  windTrack.push(stamps, timeS);
+  quiet = stamps.length > 0 ? 0 : quiet + Math.max(0, dt);
+  if (renderer && quiet < QUIET_S) {
+    decay.value = Math.exp(-Math.max(0, dt) / DECAY_S);
+    const a = stampA.array as Vector4[];
+    const b = stampB.array as Vector4[];
+    for (let i = 0; i < MAX_STAMPS; i++) {
+      const s = stamps[i];
+      (a[i] as Vector4).set(s?.ax ?? 0, s?.az ?? 0, s?.bx ?? 0, s?.bz ?? 0);
+      (b[i] as Vector4).set(s?.r ?? 1, s?.s ?? 0, 0, 0);
     }
+    draw(renderer);
+  }
+  return performance.now() - t0;
 }

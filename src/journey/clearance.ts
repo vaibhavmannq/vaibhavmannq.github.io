@@ -34,7 +34,7 @@ export interface Hit {
 }
 
 /** The nearest obstacle point to `p` within `reach` metres (Infinity when none). */
-function nearest(obs: Obstacles, p: Vec3, reach: number): number {
+export function nearest(obs: Obstacles, p: Vec3, reach: number): number {
   const i0 = Math.floor((p[0] - reach) / obs.cell);
   const i1 = Math.floor((p[0] + reach) / obs.cell);
   const j0 = Math.floor((p[1] - reach) / obs.cell);

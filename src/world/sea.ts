@@ -46,7 +46,7 @@ import { EYE_ONLY_LAYER } from './meadow';
 import { mirrorCubic } from './mirrorSample';
 import { noise3, noise3v } from './noise';
 import type { WorldPart } from './part';
-import { fieldAt, fieldGrad, WIND_ON, wakeWater } from './windField';
+import { fieldSample, wakeSpeed, wakeWater } from './windField';
 
 /** Six analytic ripples: direction x, direction z, amplitude, frequency (the slice's). */
 const WAVES: [number, number, number, number][] = [
@@ -365,32 +365,28 @@ export function createSea(
   })();
   const rx = ripple.x;
   const rz = ripple.y;
-  // the wind's wake (windField.ts, `?wind`): faint rings of small ripples running out across the wake as it fades, and
-  // a little foam (owner, D90: the first wake "was too much"); none where the plankton answers instead (`wakeWater`)
-  let wakeX: Node<'float'> = float(0);
-  let wakeZ: Node<'float'> = float(0);
-  let wakeFoam: Node<'float'> = float(0);
-  if (WIND_ON) {
-    const wf = fieldAt(p).mul(wakeWater);
-    const wg = fieldGrad(p).mul(wakeWater);
-    const rings = cos(wf.mul(34).sub(time.mul(7)));
-    wakeX = wg.x.mul(rings).mul(0.7);
-    wakeZ = wg.y.mul(rings).mul(0.7);
-    wakeFoam = wf
-      .mul(
-        smoothstep(
-          0.45,
-          0.85,
-          noise3(vec3(p.mul(0.9), time.mul(0.4)))
-            .mul(0.5)
-            .add(0.5),
-        ),
-      )
-      .mul(0.14);
-  }
+  // the wind's wake (windField.ts): faint rings of small ripples running out across the wake as it fades, and a little
+  // foam (owner, D90: the first wake "was too much"); none where the plankton answers instead (`wakeWater`)
+  const field = fieldSample(p).mul(wakeWater.mul(wakeSpeed));
+  const wf = field.x;
+  const wg = field.yz;
+  const rings = cos(wf.mul(34).sub(time.mul(7)));
+  const wakeX = wg.x.mul(rings).mul(0.7);
+  const wakeZ = wg.y.mul(rings).mul(0.7);
+  const wakeFoam = wf
+    .mul(
+      smoothstep(
+        0.45,
+        0.85,
+        noise3(vec3(p.mul(0.9), time.mul(0.4)))
+          .mul(0.5)
+          .add(0.5),
+      ),
+    )
+    .mul(0.14);
   const nx0 = gx.negate().mul(flatten).sub(sx).sub(rx);
   const nz0 = gz.negate().mul(flatten).sub(sz).sub(rz);
-  const n = normalize(vec3(WIND_ON ? nx0.sub(wakeX) : nx0, 1, WIND_ON ? nz0.sub(wakeZ) : nz0));
+  const n = normalize(vec3(nx0.sub(wakeX), 1, nz0.sub(wakeZ)));
   const v = normalize(toCam);
   const fresnel = float(0.02).add(
     float(0.98).mul(
@@ -588,7 +584,7 @@ export function createSea(
     return f;
   })();
   const foamShore = foam0.mul(smoothstep(160.0, 40.0, dist));
-  const foam = WIND_ON ? foamShore.max(wakeFoam) : foamShore;
+  const foam = foamShore.max(wakeFoam);
   col = mix(col, u.ambSky.mul(1.8).add(u.keyColor.mul(0.45)), foam.clamp(0, 1));
 
   const material = new MeshBasicNodeMaterial({ transparent: true });

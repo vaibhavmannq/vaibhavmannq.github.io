@@ -188,7 +188,9 @@ describe("move 1's own meadow (s47)", () => {
   };
   it('lines the flight, densest near it, within its budget', () => {
     expect(route.length).toBeGreaterThan(8000);
-    expect(route.length).toBeLessThan(26000);
+    // Stage 2a (spec 2026-12-10 T3): the wind's ±40 m meadow (s53's `?wind` strip, 3× the candidates) for every
+    // visitor; was < 26 000 before the wind
+    expect(route.length).toBeLessThan(52000);
     for (const p of route) expect(offLine(p.x, p.y)).toBeLessThanOrEqual(ROUTE_HALF + 0.5);
     expect(route.filter((p) => offLine(p.x, p.y) < 15).length).toBeGreaterThan(route.length * 0.4);
   });

@@ -36,10 +36,9 @@ export const ROUTE_STRIP: readonly (readonly [number, number])[] = [
 ];
 /** how far either side of the line the meadow reaches (densest at the line), and its candidates */
 export const ROUTE_HALF = 55;
-const ROUTE_CANDIDATES = 30000;
-/** TEMP s53 (`?wind`, Stage 0): the wind steers ±40 m off the line, so its ground needs plants to answer: the same
- * meadow, three times the candidates, spread evenly across the strip instead of crowding the line */
-const WIND_STRIP = typeof location !== 'undefined' && new URLSearchParams(location.search).has('wind');
+/** s53 (Stage 0's wind; every visitor's since Stage 2a): the wind steers ±40 m off the line, so its ground needs plants
+ * to answer: three times s47's 30 000 candidates, spread evenly across the strip instead of crowding the line */
+const ROUTE_CANDIDATES = 90000;
 /** the noise a red drift, and a drift of thrift, yellow or white, needs (lower: more of it; s47 shots `rfl=`) */
 const ROUTE_FLOWERS = [0.44, 0.42] as const;
 
@@ -478,7 +477,7 @@ export function* scatterCoveSteps(surface: HeightAt): Generator<void, Plants> {
       return Math.hypot(b[0] - a[0], b[1] - a[1]);
     });
     const total = seg.reduce((a, b) => a + b, 0);
-    for (let i = 0; i < ROUTE_CANDIDATES * (WIND_STRIP ? 3 : 1); i++) {
+    for (let i = 0; i < ROUTE_CANDIDATES; i++) {
       if (due()) yield;
       // a point on the line, then out from it: most near the line (the camera passes 2–4 m up and looks ahead along
       // it), thinning to ROUTE_HALF either side
@@ -488,7 +487,7 @@ export function* scatterCoveSteps(surface: HeightAt): Generator<void, Plants> {
       const [ax, ay] = ROUTE_STRIP[k] as readonly [number, number];
       const [bx, by] = ROUTE_STRIP[k + 1] as readonly [number, number];
       const f = along / (seg[k] as number);
-      const d = ROUTE_HALF * r() ** (WIND_STRIP ? 0.9 : 1.7);
+      const d = ROUTE_HALF * r() ** 0.9;
       const aa = r() * 2 * Math.PI;
       const x = ax + f * (bx - ax) + d * Math.cos(aa);
       const y = ay + f * (by - ay) + d * Math.sin(aa);
