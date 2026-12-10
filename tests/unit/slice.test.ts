@@ -56,7 +56,9 @@ const base = JSON.parse(readFileSync('public/world/base/base.json', 'utf8'));
 const hb = readFileSync('public/world/base/heights.bin');
 const surface = createSurfaceSampler(new Uint16Array(hb.buffer, hb.byteOffset, hb.byteLength / 2), base.heights);
 
-describe('the room-blocking builds, sliced', () => {
+// Stage 2a: the cove scatter grew ~25 % with the wind's ±40 m route meadow; under two busy workers the one-shot and
+// sliced runs together passed vitest's 5 s default
+describe('the room-blocking builds, sliced', { timeout: 20000 }, () => {
   it('the sliced cove scatter equals the one-shot scatter exactly', async () => {
     const one = scatterCove(surface);
     const sliced = await runSliced(scatterCoveSteps(surface), 1, async () => undefined);

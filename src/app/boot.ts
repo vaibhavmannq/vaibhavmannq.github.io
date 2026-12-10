@@ -52,7 +52,7 @@ import { createProjectLanterns } from '../world/projectLanterns';
 import { createSky } from '../world/sky';
 import { STIR_N, STIR_SPACING, stir, waterHit } from '../world/stir';
 import { highSheetScale, loadVolHigh } from '../world/volClouds';
-import { updateField, wakeWater } from '../world/windField';
+import { attachField, updateField, wakeWater } from '../world/windField';
 import { detectCapabilities } from './capabilities';
 import { createInput, isControl } from './input';
 import { createLoop } from './loop';
@@ -716,7 +716,7 @@ export async function boot(): Promise<App> {
       if (flightFrame.phase === 'resting') input.atRest();
       const [px, py, pz] = flightFrame.pose.position;
       const agl = py - Math.max(0, app.heightAt?.(px, -pz) ?? 0);
-      const ms = updateField(px, pz, agl, flightFrame.v, dtS, (flightFrame.pose.yaw * Math.PI) / 180);
+      const ms = updateField(px, pz, agl, flightFrame.v, dtS, (flightFrame.pose.yaw * Math.PI) / 180, nowMs / 1000);
       const w = window as unknown as { __wind?: { ms: number; agl: number } };
       w.__wind = { ms: w.__wind ? w.__wind.ms * 0.95 + ms * 0.05 : ms, agl };
       app.override = flightFrame.u;
@@ -808,6 +808,8 @@ export async function boot(): Promise<App> {
   if (pipeline) {
     const active = pipeline;
     active.setScene(scene, camera, light);
+    // the wind's field pass (world/windField.ts): drawn now, in the load, so its pipeline is never built in a move
+    attachField(active.renderer);
     applyTier(tier);
     const seaEarly = earlySea(app, light);
     const nearReady = joinNear();

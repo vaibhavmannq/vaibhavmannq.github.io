@@ -46,7 +46,7 @@ import { CellCuller, groupByCell, PlantView } from './plantCells';
 import { moorOn } from './ridge';
 import { COVE_STOPS, PLANT, PLANT_STRIDE, type Plants, swayAmplitude } from './scatter';
 import { TUSSOCK_KIND } from './tussocks';
-import { fieldAt, fieldGrad } from './windField';
+import { fieldSample } from './windField';
 
 /** The share of a plant's surface that stands upright and takes a low sun from the side (s22). */
 export const BLADE_UP = 0.6;
@@ -704,9 +704,9 @@ export function createMeadow(plants: Plants, light: LightUniforms, camera?: Came
   // the wind's wake (windField.ts): blades push away from the wake's middle and lie down in it. (s54: a paler streak on
   // flattened blades was tried for the owner's "not sure" and did not read at 3-9 m on the low tier, even at 5x; the
   // corridor's taller grass and petals are Stage 2b's answer)
-  const at = vec2(root.x, root.z);
-  const wf = fieldAt(at);
-  const wg = fieldGrad(at);
+  const field = fieldSample(vec2(root.x, root.z));
+  const wf = field.x;
+  const wg = field.yz;
   const tip = bend.mul(bend).mul(h);
   material.positionNode = root
     .add(turned.mul(h))
