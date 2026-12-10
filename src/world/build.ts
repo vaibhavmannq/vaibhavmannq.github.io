@@ -275,21 +275,6 @@ export async function loadBase(
     ['terrain', terrain],
     ['sea', sea],
   ];
-  // TEMP s61 (Stage 1 load A/B, `?early=1`): each part the opening place shows starts its compile as soon as it
-  // exists, so the GPU process compiles while the main thread builds the next part (it sat idle ~2.5 s here)
-  const earlyJoins = new Map<string, Promise<void>>();
-  if (new URLSearchParams(location.search).has('early')) {
-    const at = opening();
-    const maybe = (n: string, part: WorldPart) => {
-      if (PART_STOPS[n]?.has(at) && !earlyJoins.has(n)) earlyJoins.set(n, compileThenAdd(app, part, n));
-    };
-    for (const [n, part] of parts) maybe(n, part);
-    const push0 = parts.push.bind(parts);
-    parts.push = (...items: [string, WorldPart][]) => {
-      for (const [n, part] of items) maybe(n, part);
-      return push0(...items);
-    };
-  }
   // Night's fireflies and glowing reeds (plan M5 Task 4)
   parts.push(['nightlife', createNightLife(reducedMotion)]);
   // Night's bowl of basalt columns (plan M5 Task 1): made here, no download. s37: its layered stone walls in slices
@@ -429,8 +414,6 @@ export async function loadBase(
   // All compiles start at once, nearest parts first (the driver builds pipelines in parallel); each part joins as
   // soon as its own shader is ready, never waiting for one that is slower but not needed here (plan M2.5 Task 8).
   const join = (name: string) => {
-    const started = earlyJoins.get(name);
-    if (started) return started;
     const part = byName.get(name);
     return part ? compileThenAdd(app, part, name) : Promise.resolve();
   };
