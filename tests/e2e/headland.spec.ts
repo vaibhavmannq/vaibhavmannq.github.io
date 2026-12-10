@@ -5,8 +5,10 @@ import { expect, type Page, test } from '@playwright/test';
 const joined = (page: Page) =>
   page.evaluate(() => (window as unknown as { __joined(): Record<string, number> }).__joined());
 
+// s61: `?stop=night` no longer opens at Night (boot writes `#golden` when there is no hash, and the hash wins): `#night`
+// makes Night the opening place (its parts in the first wave), `?rest=3` rests the flight at the falls
 async function openAtNight(page: Page) {
-  await page.goto('/?stills=off&stop=night&tier=low&webgl&gpu');
+  await page.goto('/?stills=off&tier=low&webgl&gpu&rest=3#night');
   await page.waitForFunction(() => document.documentElement.classList.contains('is-scene-ready'), undefined, {
     timeout: 180_000,
   });
