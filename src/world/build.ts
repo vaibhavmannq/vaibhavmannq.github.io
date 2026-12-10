@@ -16,7 +16,6 @@ import { createArch, createRockMaterial, decodeArch, type RimKey } from './arch'
 import { type AuroraData, createAurora } from './aurora';
 import { loadBakedMaps } from './baked';
 import { BOWL, createBowl, fallsLayout, rimTrees } from './bowl';
-import { capInstances } from './caps';
 import { createCliffs, decodeCliffs } from './cliffs';
 import { createCloudSea, DECK_OUTER } from './cloudSea';
 import { coronaCurves, coronaShot } from './corona';
@@ -489,7 +488,7 @@ export async function loadBase(
       if (archMeta && archBuf) {
         const parts = decodeArch(archBuf, archMeta);
         feet.push(waterline(parts.position, parts.index, archMeta));
-        caps.push(capInstances(parts.position, parts.index, archMeta, 11));
+        // no scrub caps on the arch either (owner, s62: "removes bushes from above the arch")
         joins.push(compileThenAdd(app, createArch(parts, archMeta, rock), 'arch'));
       }
       if (stacksMeta && stacksBuf) {
