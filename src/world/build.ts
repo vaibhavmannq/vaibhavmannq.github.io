@@ -271,6 +271,47 @@ export async function loadBase(
     undefined, // no baked sky share on rock either (R225)
     light as unknown as RimKey,
   );
+  let capsFound: (caps: Float32Array) => void = () => undefined;
+  const capsAt = new Promise<Float32Array>((resolve) => {
+    capsFound = resolve;
+  });
+  // TEMP s61 (`?early=1`): the headland pack (arch, stacks, their plankton) is decoded and compiled as soon as the rock
+  // material exists, beside the base's builds, instead of after every base part is built
+  const startRock = () =>
+    (async () => {
+      try {
+        const [archBuf, stacksBuf] = await Promise.all([
+          archMeta ? fetchBinary(archMeta.file) : null,
+          stacksMeta ? fetchBinary(stacksMeta.file) : null,
+        ]);
+        const joins: Promise<void>[] = [];
+        // Blue hour's sea sparkle lights where the rock meets the water (plan M4 Task 1)
+        const feet: Float32Array[] = [];
+        const caps: Float32Array[] = [];
+        if (archMeta && archBuf) {
+          const parts = decodeArch(archBuf, archMeta);
+          feet.push(waterline(parts.position, parts.index, archMeta));
+          caps.push(capInstances(parts.position, parts.index, archMeta, 11));
+          joins.push(compileThenAdd(app, createArch(parts, archMeta, rock), 'arch'));
+        }
+        if (stacksMeta && stacksBuf) {
+          const parts = decodeStacks(stacksBuf, stacksMeta);
+          feet.push(waterline(parts.position, parts.index, stacksMeta));
+          // no scrub caps on the stacks (owner, s25: from Blue hour they read as specks floating over the tops); the
+          // arch keeps its caps
+          joins.push(compileThenAdd(app, createStacks(parts, stacksMeta, rock), 'stacks'));
+        }
+        capsFound(new Float32Array(caps.flatMap((c) => Array.from(c))));
+        const all = new Float32Array(feet.reduce((n, a) => n + a.length, 0));
+        feet.reduce((o, a) => (all.set(a, o), o + a.length), 0);
+        joins.push(compileThenAdd(app, createPlankton(all, reducedMotion), 'plankton'));
+        await Promise.all(joins);
+      } catch (error) {
+        console.warn('the headland rock failed to load', error);
+      }
+      capsFound(new Float32Array(0)); // no rock, no caps (a second resolve is a no-op)
+    })();
+  const rockEarly = new URLSearchParams(location.search).has('early') ? startRock() : null;
   const parts: [string, WorldPart][] = [
     ['terrain', terrain],
     ['sea', sea],
@@ -437,10 +478,6 @@ export async function loadBase(
   // The headland pack (the arch and the stacks, 1.9 MB of rock) and the cove pack (its cliffs and grove, 0.7 MB) are
   // fetched after the base, so the ground and sea never wait for them, and a failed download costs only that pack
   // (final review I1).
-  let capsFound: (caps: Float32Array) => void = () => undefined;
-  const capsAt = new Promise<Float32Array>((resolve) => {
-    capsFound = resolve;
-  });
   const surfaceAt = surfaceWith();
   const coveReady = (async () => {
     try {
@@ -493,39 +530,8 @@ export async function loadBase(
       console.warn('the cove pack failed to load', error);
     }
   })();
-  const rockReady = (async () => {
-    try {
-      const [archBuf, stacksBuf] = await Promise.all([
-        archMeta ? fetchBinary(archMeta.file) : null,
-        stacksMeta ? fetchBinary(stacksMeta.file) : null,
-      ]);
-      const joins: Promise<void>[] = [];
-      // Blue hour's sea sparkle lights where the rock meets the water (plan M4 Task 1)
-      const feet: Float32Array[] = [];
-      const caps: Float32Array[] = [];
-      if (archMeta && archBuf) {
-        const parts = decodeArch(archBuf, archMeta);
-        feet.push(waterline(parts.position, parts.index, archMeta));
-        caps.push(capInstances(parts.position, parts.index, archMeta, 11));
-        joins.push(compileThenAdd(app, createArch(parts, archMeta, rock), 'arch'));
-      }
-      if (stacksMeta && stacksBuf) {
-        const parts = decodeStacks(stacksBuf, stacksMeta);
-        feet.push(waterline(parts.position, parts.index, stacksMeta));
-        // no scrub caps on the stacks (owner, s25: from Blue hour they read as specks floating over the tops); the
-        // arch keeps its caps
-        joins.push(compileThenAdd(app, createStacks(parts, stacksMeta, rock), 'stacks'));
-      }
-      capsFound(new Float32Array(caps.flatMap((c) => Array.from(c))));
-      const all = new Float32Array(feet.reduce((n, a) => n + a.length, 0));
-      feet.reduce((o, a) => (all.set(a, o), o + a.length), 0);
-      joins.push(compileThenAdd(app, createPlankton(all, reducedMotion), 'plankton'));
-      await Promise.all(joins);
-    } catch (error) {
-      console.warn('the headland rock failed to load', error);
-    }
-    capsFound(new Float32Array(0)); // no rock, no caps (a second resolve is a no-op)
-  })();
+  // TEMP s61: started early under ?early (see startRock above)
+  const rockReady = rockEarly ?? startRock();
   // two waves: what the opening stop shows, then the rest (sharing the driver with far parts slowed the near ones)
   const stop = opening();
   const order = partOrder([...byName.keys()], stop);
