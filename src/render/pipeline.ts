@@ -1,5 +1,6 @@
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
+import { fsr1 } from 'three/addons/tsl/display/FSR1Node.js'; // TEMP s61 (Phase D A/B)
 import { smaa } from 'three/addons/tsl/display/SMAANode.js';
 import { taau } from 'three/addons/tsl/display/TAAUNode.js';
 import {
@@ -204,12 +205,21 @@ export async function createPipeline(
   const nb = { ...NEAR_BLUR };
   let nearTex: ReturnType<typeof rtt> | null = null;
   /** TAAU gathers at the scene's size and resolves at the canvas's: like the upscaler, the canvas stays full size */
-  const fullCanvas = () => upscale.up || aaNow === 'taau';
+  // TEMP s61 (Phase D A/B, removed before commit): ?fsr=1 grades at the scene's size and upscales with FSR 1;
+  // ?fsr=<0..2> its RCAS sharpness; ?lscale= the low tier's scene share
+  const tq = new URLSearchParams(location.search);
+  const fsrQ = tq.get('fsr');
+  const fsrOn = fsrQ !== null;
+  const fsrSharp = fsrQ && fsrQ !== '1' ? Number(fsrQ) : 0.2;
+  const lscale = Number(tq.get('lscale') ?? '');
+  const fsrRtts: ReturnType<typeof rtt>[] = [];
+  const fullCanvas = () => upscale.up || fsrOn || aaNow === 'taau';
   const applyScale = () => {
     scenePass?.setResolutionScale(sceneScale.value);
     velocityTex?.setResolutionScale(sceneScale.value);
     bloomNode?.setResolutionScale(0.5 * sceneScale.value);
     nearTex?.setResolutionScale(NEAR_BLUR_SCALE * sceneScale.value);
+    for (const r of fsrRtts) r.setResolutionScale(sceneScale.value);
   };
   const select = () => {
     const o = outputs.get(aaNow);
@@ -372,20 +382,28 @@ export async function createPipeline(
         o.glow.dispose();
       }
       outputs.clear();
+      fsrRtts.length = 0;
+      const finish = (n: Node<'vec4'>): Node<'vec4'> => {
+        if (!fsrOn) return n;
+        const r = rtt(n, null, null, { resolutionScale: sceneScale.value });
+        fsrRtts.push(r);
+        return fsr1(r, fsrSharp) as unknown as Node<'vec4'>;
+      };
       for (const mode of aaModes) {
         const color = mode === 'taau' ? temporal : direct;
         outputs.set(mode, {
-          plain: makeOutput(smooth(mode, grade(color as unknown as Node<'vec4'>))),
-          glow: makeOutput(smooth(mode, grade(color.add(bloomNode) as Node<'vec4'>))),
+          plain: makeOutput(finish(smooth(mode, grade(color as unknown as Node<'vec4'>)))),
+          glow: makeOutput(finish(smooth(mode, grade(color.add(bloomNode) as Node<'vec4'>)))),
         });
       }
       select();
     },
     setTier(t, devicePixelRatio) {
       // upscaling below full size: the canvas at full size, the scene pass at the tier's share of it
-      const up = fullCanvas() && t.scale < 1;
-      renderer.setPixelRatio(devicePixelRatio * (up ? 1 : t.scale));
-      sceneScale.value = up ? t.scale : 1;
+      const sc = t.scale < 1 && lscale > 0 ? lscale : t.scale;
+      const up = fullCanvas() && sc < 1;
+      renderer.setPixelRatio(devicePixelRatio * (up ? 1 : sc));
+      sceneScale.value = up ? sc : 1;
       applyScale();
       if (t.bloom !== bloomOn) {
         bloomOn = t.bloom;
