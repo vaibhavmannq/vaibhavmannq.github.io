@@ -11,7 +11,7 @@ describe('anti-aliasing mode (plan world-to-100 Task 8)', () => {
   it('a visit builds every mode its tiers can switch to', () => {
     for (const b of ['webgpu', 'webgl2'] as const)
       for (const t of [0, 1, 2, 3] as const) expect(aaModesFor(b, null)).toContain(aaFor(t, b, null));
-    expect(aaModesFor('webgpu', 'smaa')).toEqual(['smaa']);
+    expect(aaModesFor('webgpu', 'off')).toEqual(['off']);
   });
   it('low on this laptop never pays for temporal smoothing (R219: +4–5 ms)', () => {
     expect(aaFor(0, 'webgpu', null)).not.toBe('taau');

@@ -21,7 +21,7 @@ export interface Params {
   up: boolean;
   /** `?sharp=0..1`: the upscaler's sharpen strength (default 0.5). */
   sharp: number;
-  /** `?aa=off|fxaa|smaa|taau`: edge smoothing (plan world-to-100 Task 8); null = the default (render/aa.ts). */
+  /** `?aa=off|fxaa|taau`: edge smoothing (plan world-to-100 Task 8); null = the default (render/aa.ts). */
   aa: AaMode | null;
 }
 

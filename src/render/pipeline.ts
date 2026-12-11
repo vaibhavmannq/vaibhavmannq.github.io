@@ -1,7 +1,6 @@
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { fsr1 } from 'three/addons/tsl/display/FSR1Node.js'; // TEMP s61 (Phase D A/B)
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
-import { smaa } from 'three/addons/tsl/display/SMAANode.js';
 import { taau } from 'three/addons/tsl/display/TAAUNode.js';
 import {
   acesFilmicToneMapping,
@@ -386,9 +385,9 @@ export async function createPipeline(
         g = g.add(floor.mul(float(1).sub(smoothstep(0, lum(floor).mul(4), lum(g)))));
         return vec4(sRGBTransferOETF(g) as Node<'vec3'>, 1);
       };
-      // FXAA and SMAA read the graded (display) colours, as they are designed to
+      // FXAA reads the graded (display) colours, as it is designed to
       const smooth = (mode: AaMode, c: Node<'vec4'>): Node<'vec4'> =>
-        (mode === 'fxaa' ? fxaa(c) : mode === 'smaa' ? smaa(c) : c) as unknown as Node<'vec4'>;
+        (mode === 'fxaa' ? fxaa(c) : c) as unknown as Node<'vec4'>;
       // The glow is fed light capped at BLOOM_CAP (plan M8 Task 7, s22): the sun's road on the water reaches tens of
       // units, and uncapped its bloom spread a white haze over Golden's near sand and lantern and a hot patch at Blue
       // hour's arch (the renders show a compact sun and its reflection). Lanterns, falls and fireflies sit under it.

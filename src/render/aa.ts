@@ -3,10 +3,11 @@ import type { Tier } from '../quality/tiers';
 
 /**
  * Edge smoothing (plan world-to-100 Task 8, cause C1 "jagged low"): `off`, `fxaa` (one pass on the scene's own pixels),
- * `smaa` (three passes, sharper edges), `taau` (temporal: jittered frames gathered over time and upscaled to the screen,
+ * `taau` (temporal: jittered frames gathered over time and upscaled to the screen,
  * three r186's TAAUNode; it needs the scene's velocity and keeps a history that a cut must throw away).
  */
-export const AA_MODES = ['off', 'fxaa', 'smaa', 'taau'] as const;
+// s64: `smaa` removed: no tier used it, and its lookup textures were ~37 kB of the 410 kB JS guard (CI failed at 411.5)
+export const AA_MODES = ['off', 'fxaa', 'taau'] as const;
 export type AaMode = (typeof AA_MODES)[number];
 
 export const isAaMode = (s: string | null): s is AaMode => s !== null && (AA_MODES as readonly string[]).includes(s);
