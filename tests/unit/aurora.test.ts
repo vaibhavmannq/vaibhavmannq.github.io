@@ -73,3 +73,17 @@ describe('the aurora (spec §9.4, D4)', () => {
     expect(auroraWeights(at(after, 0.75))[1]).toBe(0);
   });
 });
+
+// s63 (owner, from the live-vs-baked video pairs: "live for aurora, baked for the rest")
+describe('the aurora on live noise', () => {
+  const src = readFileSync('src/world/aurora.ts', 'utf8');
+  it('draws its rays from the live MaterialX noise, not the baked picture', () => {
+    expect(src).toMatch(/\bfbm2Live\(/);
+    expect(src).not.toMatch(/\bfbm2\(/);
+  });
+  it('fbm2Live is three.js MaterialX Perlin, layered as before B3', () => {
+    const noise = readFileSync('src/world/noise.ts', 'utf8');
+    const live = noise.slice(noise.indexOf('export function fbm2Live'));
+    expect(live.slice(0, live.indexOf('\n}'))).toMatch(/mx_noise_float\(p\.mul\(freq\)\.add\(i \* 17\.3\)\)/);
+  });
+});

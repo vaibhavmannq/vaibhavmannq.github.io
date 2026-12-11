@@ -1,5 +1,5 @@
 import { Data3DTexture, DataUtils, HalfFloatType, LinearFilter, RedFormat, RepeatWrapping } from 'three';
-import { float, texture3D, vec3 } from 'three/tsl';
+import { float, mx_noise_float, texture3D, vec3 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import { SLICE_O, SLICE_U, SLICE_V, SLICE_W, V2_GAIN, V3_GAIN, valueTable3 } from '../shared/valueNoise';
 
@@ -84,6 +84,25 @@ export function fbm2(p: V2, octaves: number, rough = 0.5): F {
   let freq = 1;
   for (let i = 0; i < octaves; i++) {
     sum = sum.add(noise2(p.mul(freq).add(i * 17.3)).mul(amp));
+    norm += amp;
+    amp *= rough;
+    freq *= 2;
+  }
+  return sum.div(norm).mul(0.5).add(0.5);
+}
+
+/**
+ * `fbm2` on three's live MaterialX Perlin (the pre-B3 noise, exactly): the aurora only. s63, owner, from the live-vs-baked
+ * video pairs: "live for aurora, baked for the rest" (the baked picture flattened its rays' gaps and colour bands). It
+ * costs the aurora ~4 s more cold compile; `render/prime.ts` primes mx_noise_float so its two passes share one text.
+ */
+export function fbm2Live(p: V2, octaves: number, rough = 0.5): F {
+  let sum: F = float(0);
+  let amp = 1;
+  let norm = 0;
+  let freq = 1;
+  for (let i = 0; i < octaves; i++) {
+    sum = sum.add(mx_noise_float(p.mul(freq).add(i * 17.3)).mul(amp));
     norm += amp;
     amp *= rough;
     freq *= 2;

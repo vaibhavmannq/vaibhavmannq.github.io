@@ -15,7 +15,7 @@ import { STOP_IDS, toThree } from '../journey/types';
 import { smoothstep } from '../shared/math';
 import { mulberry32 } from '../shared/random';
 import { auroraDim } from './light';
-import { fbm2, remap } from './noise';
+import { fbm2Live, remap } from './noise';
 import type { WorldPart } from './part';
 
 type F = Node<'float'>;
@@ -178,7 +178,7 @@ export function createAurora(data: AuroraData, night: AuroraShot, midnight: Auro
   const v = uv().y;
   /** coast.py's noise1d: a noise that varies along the curtain (and a little up it), `drift` moves it in time. */
   const along = (scaleU: number, scaleV: number, off: number, octaves: number, rough: number, drift: number): F =>
-    fbm2(
+    fbm2Live(
       vec2(u.mul(span.mul(scaleU)).add(seed.add(off)), v.mul(scaleV).add(seed.add(off).mul(0.7)).add(clock.mul(drift))),
       octaves,
       rough,

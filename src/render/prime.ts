@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, type Camera, Mesh, Scene } from 'three';
-import { mx_worley_noise_vec2, positionLocal, vec3 } from 'three/tsl';
+import { mx_noise_float, mx_worley_noise_vec2, positionLocal, vec3 } from 'three/tsl';
 import { MeshBasicNodeMaterial, Node, type NodeBuilder, type WebGPURenderer } from 'three/webgpu';
 
 /** Passes its input through and calls `done` once its code is written (the build's last stage reached it). */
@@ -35,7 +35,10 @@ export function primeLibraryFunctions(renderer: WebGPURenderer, camera: Camera):
   const material = new MeshBasicNodeMaterial();
   const p = positionLocal;
   // s60 (B3): the Perlin noise is a baked texture now (`world/noise.ts`); only the sea's Worley is still three's
-  const noise = vec3(mx_worley_noise_vec2(p.xy), 0).add(vec3(mx_worley_noise_vec2(p), 0));
+  // s63: the aurora is back on mx_noise_float (2D; drawn twice, the eye and the mirror)
+  const noise = vec3(mx_worley_noise_vec2(p.xy), 0)
+    .add(vec3(mx_worley_noise_vec2(p), 0))
+    .add(vec3(mx_noise_float(p.xy), 0, 0));
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false; // compileAsync culls like a frame; the throwaway is one degenerate triangle
   const scene = new Scene();
