@@ -415,9 +415,20 @@ export async function boot(): Promise<App> {
       compileThenAdd(app, projectLanterns, 'projectLanterns'),
       compileThenAdd(app, shallows, 'shallows'),
     ]);
+  // s65: the window's size kept from its resize event: `innerWidth` read in the frame after a style write forced a
+  // style and layout pass (8-28 ms on the phone while the hour moved)
+  const view = { w: window.innerWidth, h: window.innerHeight };
+  window.addEventListener(
+    'resize',
+    () => {
+      view.w = window.innerWidth;
+      view.h = window.innerHeight;
+    },
+    { passive: true },
+  );
   const toScreen = (v: Vector3) => {
     const p = v.clone().project(camera);
-    return [((p.x + 1) / 2) * window.innerWidth, ((1 - p.y) / 2) * window.innerHeight, p.z] as const;
+    return [((p.x + 1) / 2) * view.w, ((1 - p.y) / 2) * view.h, p.z] as const;
   };
   window.__projectPx = () => projectLanterns.centres().map((c) => toScreen(c).slice(0, 2));
   window.__lanternPx = () => {
@@ -685,15 +696,27 @@ export async function boot(): Promise<App> {
       : dialHour !== null
         ? whenAt(softHour(dialHour)) // the light lingers near each named hour (owner, D104: `?hc=b` over linear)
         : whenOf(st);
-  const setHourTint = (w: When) => {
+  // s65 (phone trace while dragging the hour): `--hour` on <html> restyled the whole page every frame the hour moved
+  // (moves too), 4 ms on the phone; it goes only on the two subtrees that read it (the controls, the sound button), and
+  // a change under 3 levels a channel waits up to 150 ms (no step shows)
+  const tintScopes = [document.querySelector<HTMLElement>('.flight-ui'), document.getElementById('sound')].filter(
+    (el): el is HTMLElement => el !== null,
+  );
+  let tintShown = [-99, -99, -99];
+  let tintAt = 0;
+  const setHourTint = (w: When, nowMs: number) => {
     const a = HOUR_TINT[w.a] ?? HOUR_TINT[0];
     const b = HOUR_TINT[w.b] ?? a;
     const t = w.tint;
-    const tint = a.map((v, i) => Math.round(v + ((b[i] as number) - v) * t)).join(' ');
-    if (tint !== lastTint) {
-      lastTint = tint;
-      html.style.setProperty('--hour', tint);
-    }
+    const rgb = a.map((v, i) => Math.round(v + ((b[i] as number) - v) * t));
+    const tint = rgb.join(' ');
+    if (tint === lastTint) return;
+    const step = Math.max(...rgb.map((v, i) => Math.abs(v - (tintShown[i] as number))));
+    if (step < 3 && nowMs - tintAt < 150) return;
+    lastTint = tint;
+    tintShown = rgb;
+    tintAt = nowMs;
+    for (const el of tintScopes) el.style.setProperty('--hour', tint);
   };
   const frame = (nowMs: number, dtS: number): WorldFrame => {
     if (!flight && app.heightAt) {
@@ -760,7 +783,7 @@ export async function boot(): Promise<App> {
     // where (state) and when (the hour shown) are split (s62): with no hour held they are today's pair exactly
     const when = whenFor(state);
     shownWhen = when;
-    setHourTint(when);
+    setHourTint(when, nowMs);
     const timeS = (nowMs - startedAt) / 1000;
     const pose = poseAt(state, paths, camera.aspect, timeS, caps.reducedMotion);
     head = look.update(flightResting() && !caps.reducedMotion, dtS);
@@ -781,13 +804,13 @@ export async function boot(): Promise<App> {
     lastPose = { ...pose, position: [...pose.position] };
     if (lantern.object.visible) {
       const [lx, ly] = toScreen(lantern.centre);
-      const px = ((pointer[0] + 1) / 2) * window.innerWidth;
-      const py = ((1 - pointer[1]) / 2) * window.innerHeight;
+      const px = ((pointer[0] + 1) / 2) * view.w;
+      const py = ((1 - pointer[1]) / 2) * view.h;
       lantern.setHover(Math.hypot(lx - px, ly - py) < 70);
     }
     // a project lantern lifts under the pointer (plan M5 Task 5), and the cursor says it can be opened (spec §10)
     if (projectLanterns.object.visible && input.pointerSeen && !card.isOpen) {
-      const i = projectAt(((pointer[0] + 1) / 2) * window.innerWidth, ((1 - pointer[1]) / 2) * window.innerHeight);
+      const i = projectAt(((pointer[0] + 1) / 2) * view.w, ((1 - pointer[1]) / 2) * view.h);
       projectLanterns.setHover(i);
       if (worldLayer) worldLayer.style.cursor = i >= 0 ? 'pointer' : '';
     } else if (worldLayer?.style.cursor) worldLayer.style.cursor = '';
@@ -843,9 +866,13 @@ export async function boot(): Promise<App> {
     // browser shot before this fix was drawn square-stretched.
     let fitW = -1;
     let fitH = -1;
+    // s65: the host's size is read where layout is already clean (the observer's callback), never in the frame: a read
+    // there after a style write forced a style and layout pass each frame
+    let hostW = host.clientWidth;
+    let hostH = host.clientHeight;
     const fitView = (): void => {
-      const w = host.clientWidth;
-      const h = host.clientHeight;
+      const w = hostW;
+      const h = hostH;
       const aspect = w / Math.max(1, h);
       if (camera.aspect !== aspect) {
         camera.aspect = aspect;
@@ -856,7 +883,11 @@ export async function boot(): Promise<App> {
       fitH = h;
       active.resize(w, h);
     };
-    new ResizeObserver(fitView).observe(host);
+    new ResizeObserver(() => {
+      hostW = host.clientWidth;
+      hostH = host.clientHeight;
+      fitView();
+    }).observe(host);
 
     // Stage A: the skies of the place the visit starts at (a link may open on any place), then a hidden warm-up frame,
     // then the fade-in (spec §12, review I2). A failed sky still fades in; the store retries.
