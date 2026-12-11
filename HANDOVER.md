@@ -6,7 +6,12 @@ owner's bar): `docs/superpowers/specs/2026-12-09-technical-budget.md`** (work li
 whole system first, known patterns before inventing, root fixes, say what was not checked). Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-12-11, **s64: CI green again; Stage 3's second session done, the hour bar settled by the owner
+Last updated: 2026-12-12, **s65: the phone drag fixed, the hours left out and stay built (D106); stopped by the owner
+mid-session 3.** Log: `docs/handover/sessions/2026-12-11-s65-phone-drag-and-the-hours-left-out.md` (read "Open" and "Not
+checked" first). Branch `s65` (on `s64`), **not pushed**; `world` = 9effe5f; /coast/ still s63. Waiting on the owner: his
+word per T12 cell (four before/after clips sent to his phone, `.superpowers/s65/clips/t12-r*.mp4`), then the ranges.
+Stay is built but untried in a browser. Gate green (632 tests, 378.6 kB). Next: prompt `.superpowers/coord/PROMPT-s66.md`.
+Before that: 2026-12-11, **s64: CI green again; Stage 3's second session done, the hour bar settled by the owner
 (D103-D105).** Log: `docs/handover/sessions/2026-12-11-s64-ci-and-the-hour-bar.md` (read "Open" and "Not checked"
 first). **`world` = 9effe5f (the CI fix only: `?aa=smaa` out, the JS guard back under 410 kB), pushed, CI green;
 `s64` pushed as a branch (the hour bar); /coast/ not redeployed (still s63).** `npm run size` is in the gate now. On

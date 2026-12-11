@@ -866,3 +866,14 @@ sparkle ok": the beach Golden-Blue hour, the cove Golden-Blue hour, the arch Gol
 (Blue hour's plankton on the lagoon accepted), the inlet Before dawn-Sunrise (the sand's sparkle line accepted there).
 Left out, for session 3's fixes: the beach's night aurora edge and shore line, the cove's day-green foliage at night,
 the arch's deep-midnight moon blob, the falls' golden lanterns on glare, the inlet's night and deep midnight.
+
+**D106 · 2026-12-11 · (main agent, s65, from measurements; the owner may overturn) The phone drag, the hours left out,
+stay.** The phone's slow frames while dragging the hour were ours, not the GPU's: `--hour` restyled the whole page each
+frame and two size reads forced style+layout passes; sizes now come from the resize observer/event and the tint goes on
+the two subtrees that read it (falls: drag fps 46-53 → 55-59, p95 33 → 17 ms; press-time spikes no clear change). T12:
+where the aurora comes only by the visitor's hand (beach, cove, inlet) it is Midnight's low curtains turned into the
+view, never Night's overhead corona; the foam's key share follows the key's strength (0.7-1.7); the moon road lies under
+the drawn moon; near crowns keep a fifth of the aurora's light only at those places (the flight keeps s50's lit crowns).
+The falls' Golden stays out (a lantern daylight term for one hour). Ranges unchanged until the owner's word per cell.
+Stay built as a dial mode with `?sp`/`?st` for his pick, untried in a browser. Log
+`docs/handover/sessions/2026-12-11-s65-phone-drag-and-the-hours-left-out.md`.
