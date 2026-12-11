@@ -499,6 +499,8 @@ export async function boot(): Promise<App> {
   const look = createLook();
   let head = { yaw: 0, pitch: 0 };
   window.__look = () => ({ ...head });
+  // s63 (tests/e2e/aspect.spec.ts): the camera's shape, so a test can see a squashed picture
+  window.__aspect = () => camera.aspect;
   const worldLayer = document.getElementById('world');
   let grab: { id: number; x: number; y: number; touch: boolean; turning: boolean; moved: number } | null = null;
   window.addEventListener(
@@ -926,6 +928,10 @@ export async function boot(): Promise<App> {
         nearBlurWeight(f.state, SUNSET_INDEX) * (1 - 0.65 * lookingDown * lookingDown * (3 - 2 * lookingDown)),
       );
       active.render();
+      // s63 (tests/e2e/aspect.spec.ts): with a log asked for, each drawn frame's camera shape (TAAU leaves the shape it
+      // drew with) beside the host's
+      const shapes = (window as unknown as { __aspectLog?: [number, number][] }).__aspectLog;
+      if (shapes) shapes.push([camera.aspect, host.clientWidth / Math.max(1, host.clientHeight)]);
       governor.setTargetInterval(loop.pacer.targetIntervalMs);
       // The governor rests while the benchmark drives the camera or the tier is pinned by `?tier=` (review I3).
       // The flight sets `app.override` every frame too: it drives the camera as a visitor's own journey, so the governor

@@ -35,6 +35,7 @@ import {
   PCFShadowMap,
   RenderPipeline,
   type Scene,
+  Vector2,
   WebGPURenderer,
 } from 'three/webgpu';
 import { gpuHints, liveShadowsFor } from '../quality/gpu';
@@ -412,6 +413,14 @@ export async function createPipeline(
     },
     resize(width, height) {
       renderer.setSize(width, height);
+      // s63 (tests/e2e/aspect.spec.ts): the scene pass's target takes the new size now, not at its next draw. TAAU
+      // (three r186) sets the camera's view offset, and with it camera.aspect, from that target's size before the
+      // frame draws, so the first frame after a resize was drawn in the old shape and could stay on screen while the
+      // pacer re-measures (F11, a phone turning). PassNode sizes itself from the drawing buffer the same way.
+      if (scenePass) {
+        const size = renderer.getDrawingBufferSize(new Vector2());
+        scenePass.setSize(size.x, size.y);
+      }
     },
     render() {
       if (aaNow === 'taau' && view) {
