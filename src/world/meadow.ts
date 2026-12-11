@@ -611,6 +611,16 @@ export function routeWeight(state: Pick<FrameState, 'kind' | 'a' | 'b' | 't'>): 
   return 0;
 }
 
+/**
+ * s63 T6: how much of move 3's plateau meadow shows (plateau.ts), pure: only on the flight from Blue hour to Night, grown
+ * in as the crossing nears the land (track 0.3-0.42; it reaches the coast at ~0.5) and gone as it drops into the bowl.
+ */
+export function plateauWeight(state: Pick<FrameState, 'kind' | 'a' | 'b' | 't'>): number {
+  if (state.kind === 'stop') return 0;
+  if (state.a !== STOP_IDS.indexOf('bluehour') || state.b !== STOP_IDS.indexOf('night')) return 0;
+  return smoothstepJS(0.3, 0.42, state.t) * (1 - smoothstepJS(0.95, 0.99, state.t));
+}
+
 /** Coast (x, y, z) → three (x, z, −y), and the instance arrays for one shape of one stop. */
 function instances(
   plants: Plants,
@@ -877,7 +887,8 @@ export function createMeadow(plants: Plants, light: LightUniforms, camera?: Came
   const FLOOR = [0, 0, 0, 0, 0, 0, 0, 0.67];
   // the stops' own plants, then move 1's meadow (owner ROUTE_OWNER: no eye, so its flowers keep their near shape)
   // (s47, laptop A/B back to back: move 1 35.7 fps without it, 36.4 with it; move 2 45.9 / 47.2: no measurable cost)
-  const owners = [...PLANT_STOPS, 'route'] as const;
+  // s63 T6: then move 3's plateau (owner PLATEAU_OWNER, plateau.ts)
+  const owners = [...PLANT_STOPS, 'route', 'plateau'] as const;
   const meshes = owners.flatMap((id, owner) => {
     const eye = STOPS.find((st) => st.id === id)?.cam;
     // Sunset's flowers stand taller (s33: from a 0.5 m eye they hid in the grass); only their stalks grow, not their heads
@@ -917,7 +928,8 @@ export function createMeadow(plants: Plants, light: LightUniforms, camera?: Came
         group.add(mesh);
         const slot = SLOT[shapeIndex] as number;
         const floor = FLOOR[shapeIndex] as number;
-        return [{ mesh, g, n, culler, shapeIndex: slot, floor, stopIndex: id === 'route' ? -1 : STOP_IDS.indexOf(id) }];
+        const stopIndex = id === 'route' ? -1 : id === 'plateau' ? -2 : STOP_IDS.indexOf(id);
+        return [{ mesh, g, n, culler, shapeIndex: slot, floor, stopIndex }];
       });
     });
   });
@@ -941,7 +953,12 @@ export function createMeadow(plants: Plants, light: LightUniforms, camera?: Came
       let any = false;
       let viewed = false;
       for (const m of meshes) {
-        const w = m.stopIndex < 0 ? routeWeight(f.state) : plantWeight(f.state, m.stopIndex);
+        const w =
+          m.stopIndex === -2
+            ? plateauWeight(f.state)
+            : m.stopIndex < 0
+              ? routeWeight(f.state)
+              : plantWeight(f.state, m.stopIndex);
         m.mesh.userData.weight = w;
         if (w > 0.001) {
           if (view && !viewed) {

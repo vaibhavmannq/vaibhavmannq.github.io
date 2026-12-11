@@ -1,11 +1,8 @@
 import {
-  atan,
   attribute,
   cameraPosition,
-  cameraViewMatrix,
   clamp,
   cos,
-  dot,
   exp,
   float,
   mix,
@@ -19,7 +16,6 @@ import {
   uv,
   vec2,
   vec3,
-  vec4,
 } from 'three/tsl';
 import {
   AdditiveBlending,

@@ -708,6 +708,8 @@ export function createGroveProps(
   mirror = true,
   /** one model's crown trimmed for these plants only (trimCrown; Sunset's framing tree, Task 16d) */
   crown?: { model: number; trim: CrownTrim },
+  /** s63: where they show, if not `stop` and its two flights (move 3's plateau woods: that flight only) */
+  shown?: (s: FrameState) => boolean,
 ): WorldPart {
   const protos = crown ? grove.protos.map((p, k) => (k === crown.model ? trimCrown(p, crown.trim) : p)) : grove.protos;
   const g = bakeGrove({ instances, protos, woodRim: crown ? WOOD_RIM : 0 }, groundAt);
@@ -721,7 +723,11 @@ export function createGroveProps(
     object: mesh,
     update(f) {
       // at a stop only its own (a stop's state can name the next stop as b), in a flight either end
-      mesh.visible = f.state.kind === 'stop' ? f.state.a === at : f.state.a === at || f.state.b === at;
+      mesh.visible = shown
+        ? shown(f.state)
+        : f.state.kind === 'stop'
+          ? f.state.a === at
+          : f.state.a === at || f.state.b === at;
       if (mesh.visible) grove.setWind(f.hour.world);
     },
     setTier(tier: TierSettings) {

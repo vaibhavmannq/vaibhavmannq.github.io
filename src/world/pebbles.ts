@@ -98,7 +98,22 @@ export function pebblesInPlay(s: Pick<FrameState, 'a' | 'b' | 'kind' | 't'>): bo
 }
 
 export function createPebbles(groundAt: HeightAt, rock: MeshStandardNodeMaterial): WorldPart {
-  const field = pebbleStops().flatMap((stop) => pebbleField(groundAt, stop));
+  return createStones(
+    pebbleStops().flatMap((stop) => pebbleField(groundAt, stop)),
+    rock,
+    pebblesInPlay,
+  );
+}
+
+/**
+ * Lumpy stones (`field`) as one merged mesh in the rock's material, shown where `shown` says: the pebbles, and s63's
+ * rounded boulders on move 3's plateau (plateau.ts).
+ */
+export function createStones(
+  field: readonly Pebble[],
+  rock: MeshStandardNodeMaterial,
+  shown: (s: FrameState) => boolean,
+): WorldPart {
   const proto = new IcosahedronGeometry(1, 1);
   const pp = proto.getAttribute('position').array as Float32Array;
   const nv = pp.length / 3;
@@ -158,7 +173,7 @@ export function createPebbles(groundAt: HeightAt, rock: MeshStandardNodeMaterial
   return {
     object: mesh,
     update(f) {
-      mesh.visible = pebblesInPlay(f.state);
+      mesh.visible = shown(f.state);
     },
     setTier() {},
     dispose() {

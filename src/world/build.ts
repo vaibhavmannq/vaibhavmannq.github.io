@@ -20,7 +20,7 @@ import { createCliffs, decodeCliffs } from './cliffs';
 import { createCloudSea, DECK_OUTER } from './cloudSea';
 import { coronaCurves, coronaShot } from './corona';
 import { COVE_SEEN_FROM } from './cove';
-import { cragPrisms, createCrags, edgeScrub, plateauOutcrops } from './crags';
+import { cragPrisms, createCrags, edgeScrub } from './crags';
 import { createDressing, decodeDressing } from './dressing';
 import { createFarStacks } from './farStacks';
 import {
@@ -50,13 +50,15 @@ import { createNightLife, NIGHT_REEDS_ON } from './nightlife';
 import type { WorldPart } from './part';
 import { PART_STOPS, partOrder } from './partOrder';
 import { createPeaks } from './peaks';
-import { createPebbles } from './pebbles';
+import { createPebbles, createStones } from './pebbles';
 import { createPlankton, waterline } from './plankton';
+import { PLATEAU_OWNER, plateauBoulders, plateauPlants, plateauWoods, streamCourse } from './plateau';
 import { createRidge, ridgeHeight, scatterRidge } from './ridge';
 import { PLANT_STRIDE, scatterCoveSteps } from './scatter';
 import { createSea, heightTexture, SEA_MODE } from './sea';
 import type { Sky } from './sky';
 import { createStacks, decodeStacks, stacksMetaFor } from './stacks';
+import { createStream, streamShown } from './stream';
 import { loadSurfaces, scansFor } from './surface';
 import { baseGeometrySteps, createTerrain } from './terrain';
 import { scatterTussocks } from './tussocks';
@@ -332,10 +334,14 @@ export async function loadBase(
   const tussocks = new Float32Array(sunsetTussocks.length + duskTussocks.length);
   tussocks.set(sunsetTussocks);
   tussocks.set(duskTussocks, sunsetTussocks.length);
-  const plants = new Float32Array(cove.data.length + ridgePlants.length + tussocks.length);
+  // s63 T6: move 3's plateau: a burn to the sea, and a meadow of heather, rank grass and pale flowers along the crossing
+  const course = streamCourse(drawn);
+  const plateau = plateauPlants(drawn, course, PLATEAU_OWNER);
+  const plants = new Float32Array(cove.data.length + ridgePlants.length + tussocks.length + plateau.length);
   plants.set(cove.data);
   plants.set(ridgePlants, cove.data.length);
   plants.set(tussocks, cove.data.length + ridgePlants.length);
+  plants.set(plateau, cove.data.length + ridgePlants.length + tussocks.length);
   await yieldTask(); // the lantern room may draw between build steps (R216)
   parts.push(['meadow', createMeadow({ data: plants, count: plants.length / PLANT_STRIDE }, light, app.camera)]);
   performance.mark('b:meadow');
@@ -352,8 +358,10 @@ export async function loadBase(
     const prisms = cragPrisms(drawn, [site], 7 + i);
     if (prisms.length) parts.push([`crags-${site.id}`, createCrags(rock, prisms, site.id, STOP_IDS)]);
   }
-  // s50: basalt outcrops on move 3's plateau round the crater (shown at Night and its moves)
-  parts.push(['outcrops-night', createCrags(rock, plateauOutcrops(drawn), 'night', STOP_IDS)]);
+  // s63 T6 (owner: "remove the boxy clumps"): s50's basalt prisms on move 3's plateau are gone; rounded boulders in
+  // drifts and the burn instead, shown on that flight only
+  parts.push(['boulders', createStones(plateauBoulders(drawn, course), rock, streamShown)]);
+  parts.push(['stream', createStream(course, drawn, light, reducedMotion)]);
   await yieldTask(); // the lantern room may draw between build steps (R216)
   // The life layer (plan M3 Task 6): gulls, bats, the flock, petals and dew in one sprite draw; First light's fish ring.
   parts.push(['life', createLife(light, surfaceWith(), reducedMotion)]);
@@ -438,6 +446,23 @@ export async function loadBase(
         const groveBaked = await runSliced(bakeGroveSteps(groveData, surfaceAt), SLICE_MS, yieldTask);
         const grove = createGrove(groveData, surfaceAt, light, groveBaked);
         joins.push(compileThenAdd(app, grove, 'grove'));
+        // s63 T6: move 3's plateau woods: copses thickening toward the crater, trees along the burn (that flight only)
+        joins.push(
+          compileThenAdd(
+            app,
+            createGroveProps(
+              grove,
+              plateauWoods(drawn, course),
+              drawn,
+              'night',
+              'plateau-woods',
+              false,
+              undefined,
+              streamShown,
+            ),
+            'plateau-woods',
+          ),
+        );
         // Deep midnight's lone tree on the ridge's knoll (plan M6 Task 3)
         joins.push(compileThenAdd(app, createLoneTree(grove, ridgeGround), 'lonetree'));
         // Sunset's framing tree (plan M8 Task 3, D38)

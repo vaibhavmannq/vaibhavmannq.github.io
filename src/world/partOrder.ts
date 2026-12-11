@@ -41,6 +41,10 @@ export const PART_STOPS: Record<string, ReadonlySet<StopId>> = {
   shallows: new Set(['firstlight', 'sunrise']),
   plankton: new Set(['bluehour']),
   caps: new Set(['bluehour']),
+  // s63 T6: move 3's plateau, shown only on the flight into Night
+  stream: new Set(['night']),
+  boulders: new Set(['night']),
+  'plateau-woods': new Set(['night']),
 };
 
 /** Pure: the order to compile and add `names`, opening at `stop`. Ties keep the given order; unknown names go last. */
