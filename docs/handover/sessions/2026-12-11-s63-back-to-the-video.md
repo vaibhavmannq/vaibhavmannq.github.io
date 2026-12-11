@@ -53,6 +53,13 @@ plan `docs/superpowers/plans/2026-12-11-s63-back-to-the-video.md`, ledger
 - **Lantern pipeline errors** (one per load; live had none): bisected to T0's eager scene-pass resize, which rebuilt
   the target under the lantern's compile at boot. The resize now waits while any part compiles.
 
+## Shipped
+
+Owner, at the end: aurora "Keep live"; ship "Push and redeploy". `world` fast-forwarded to s63 (de07991..dce1f40) and
+pushed; /coast/ redeployed (coast-deploy 45a6410, `index-Ckhi0crL.js`, live after ~90 s). Checked: the live site loads
+to Go on with 0 console errors on WebGPU and on `?webgl`. Not checked live: the ride past Golden (live https stills
+come back blank past Golden), the phone.
+
 ## Open (carry)
 
 - The inlet descent's turf still smears along the fall line (not TAA, filtering, defocus or a blur pass).
