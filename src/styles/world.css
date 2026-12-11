@@ -1252,6 +1252,9 @@ html.is-ui-idle:is([data-ui="capsule"], [data-ui="float"]) .flight-bar button {
   height: 44px;
   pointer-events: auto;
   touch-action: none;
+  /* a press on the thumb's word must not start a text selection: the browser would cancel the drag (s64) */
+  user-select: none;
+  -webkit-user-select: none;
   cursor: grab;
   border-radius: 22px;
   outline: none;
