@@ -6,7 +6,13 @@ owner's bar): `docs/superpowers/specs/2026-12-09-technical-budget.md`** (work li
 whole system first, known patterns before inventing, root fixes, say what was not checked). Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-12-11, **s63: back to the video (D101, D102).** The owner dropped the north star's steering and
+Last updated: 2026-12-11, **s64: CI green again and Stage 3's second session (D103).** Log:
+`docs/handover/sessions/2026-12-11-s64-ci-and-the-hour-bar.md` (read "Open" first). Branch `s64` (on `s63`), **not
+pushed: owner's word first**. CI's JS guard was red after s63 (411.5/410 kB): `?aa=smaa` out, 378.3 kB; `npm run size`
+is in the gate now. Built: the hour dial (pure), the hour bar at calm rests with the wheel and Shift + arrows, `?hd=b|c`
+world gestures, readiness, the slider for assistive tech. Laptop only; the phone round (T10) and the ranges are his.
+Next: prompt `.superpowers/coord/PROMPT-s65.md`.
+Before that: 2026-12-11, **s63: back to the video (D101, D102).** The owner dropped the north star's steering and
 the wind; the build is the s51 look of his friend's video plus the invisible fixes, with six fixes on top (move 3's
 land, fireflies, the moon's path, the inlet's stones/beach/green, the arch's crest), the aurora on live noise and
 shadows by a measured GPU bench. **Shipped: `world` = s63 (dce1f40) on origin, /coast/ redeployed (owner: "Push and redeploy"; aurora "Keep live").** Log:

@@ -839,3 +839,15 @@ tree tried: unseen / merged). Speed, tier low, live vs s63: moves 1-3 the same w
 p95 33 vs 17 ms, all from the aurora's live noise (aurora off: 57.8 / 17.2 ms), kept as D101 asks. The lantern errors
 T0 brought (an eager resize under a compile) fixed by holding that resize while a part compiles. Open: the descent's
 turf smear (not TAA, filtering, defocus or a blur pass).
+
+**D103 · 2026-12-11 · (main agent, s64, from measurements; the owner may overturn) CI and Stage 3's second session.**
+CI was red on the JS guard (411.5 kB gz over the owner's "keep 410 for good"): `?aa=smaa` removed, not the limit
+raised (no tier used SMAA; its textures were ~37 kB), now 374.6 → 378.3 kB with the hour bar; `npm run size` joins the
+gate. The hour bar is §4.3's option a with the wheel; options b (drag the world, look on two fingers or the right
+button) and c (hold then drag, Shift + drag) built behind `?hd` for his phone round (first skipped as "all defaults",
+then built: he picks feel by trying). Release `?hs` (default nearest), curve `?hc` (default soft, 0.6 linger). Ranges
+provisional from the s62 sheet's marks (beach 0-3, cove 0-3, arch 0-4, falls 4-8, inlet none). An hour is offered once
+its sky is decoded and its parts joined; the sky store keeps the range one decode at a time and never loads past it
+mid-drag. The ease home runs whenever the flight leaves a rest, also under reduced motion (light, not motion); key
+steps jump under reduced motion. The slider's label is "Time of day" (the spec's "Time of night" is wrong at the
+beach). Measured: 71 programs at every rest through every hour; second sweeps clean but the cove's Dusk (~20 fps).
