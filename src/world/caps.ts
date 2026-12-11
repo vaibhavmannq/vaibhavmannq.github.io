@@ -130,3 +130,13 @@ export function capInstances(
   }
   return Float32Array.from(out);
 }
+
+/**
+ * Pure: caps clipped by the wind: 0.7 as tall, the same spread and place (s63 T8, the arch's crest: a sea-cliff crest,
+ * not a hedge).
+ */
+export function windClipped(caps: Float32Array): Float32Array {
+  const out = caps.slice();
+  for (let i = 0; i + 9 < out.length; i += 10) out[i + 6] = (out[i + 6] as number) * 0.7;
+  return out;
+}

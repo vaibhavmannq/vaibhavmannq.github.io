@@ -508,7 +508,11 @@ export function createCaps(grove: GrovePart, instances: Float32Array): WorldPart
   // bakeGrove stands each plant on `groundAt` less its sink: here the ground is the rock top caps.ts found
   const g = bakeGrove({ instances, protos: grove.protos }, (x, y) => z.get(`${x},${y}`) ?? 0);
   const geometry = groveGeometry(g);
-  const mesh = new Mesh(geometry, grove.material);
+  // s63 T8 (your video, the s51 crest: a fringe at high, a few specks at low): at reduced resolution the leaf atlas is
+  // read a mip coarser and a far shrub's averaged alpha falls under the grove's cut; the crest's own copy cuts lower
+  const material = grove.material.clone();
+  material.alphaTest = 0.12;
+  const mesh = new Mesh(geometry, material);
   mesh.name = 'caps';
   mesh.frustumCulled = true;
   mesh.visible = false;
@@ -525,6 +529,7 @@ export function createCaps(grove: GrovePart, instances: Float32Array): WorldPart
     },
     dispose() {
       geometry.dispose();
+      material.dispose();
     },
   };
 }

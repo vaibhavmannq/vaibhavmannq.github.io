@@ -16,6 +16,7 @@ import { createArch, createRockMaterial, decodeArch, type RimKey } from './arch'
 import { type AuroraData, createAurora } from './aurora';
 import { loadBakedMaps } from './baked';
 import { BOWL, createBowl, fallsLayout, rimTrees } from './bowl';
+import { capInstances, windClipped } from './caps';
 import { createCliffs, decodeCliffs } from './cliffs';
 import { createCloudSea, DECK_OUTER } from './cloudSea';
 import { coronaCurves, coronaShot } from './corona';
@@ -498,9 +499,12 @@ export async function loadBase(
         const onRim = (x: number, y: number) => rimZ.get(`${x},${y}`) ?? 0;
         joins.push(compileThenAdd(app, createGroveProps(grove, rim, onRim, 'night', 'rimtrees', false), 'rimtrees'));
         await yieldTask();
-        // the stacks' and the arch's scrub caps share the grove's shrub and material (plan M4 Task 3)
+        // the arch's scrub crest (s51) shares the grove's shrub (plan M4 Task 3); s63 T8 (owner: the bushes "add some
+        // unique aspect to blue hour"; s62 had them off): back, clipped lower by the wind
         joins.push(
-          capsAt.then((caps) => (caps.length ? compileThenAdd(app, createCaps(grove, caps), 'caps') : undefined)),
+          capsAt.then((caps) =>
+            caps.length ? compileThenAdd(app, createCaps(grove, windClipped(caps)), 'caps') : undefined,
+          ),
         );
       }
       await Promise.all(joins);
@@ -521,7 +525,8 @@ export async function loadBase(
       if (archMeta && archBuf) {
         const parts = decodeArch(archBuf, archMeta);
         feet.push(waterline(parts.position, parts.index, archMeta));
-        // no scrub caps on the arch either (owner, s62: "removes bushes from above the arch")
+        // its scrub crest (s51; off in s62, back in s63 T8)
+        caps.push(capInstances(parts.position, parts.index, archMeta, 11));
         joins.push(compileThenAdd(app, createArch(parts, archMeta, rock), 'arch'));
       }
       if (stacksMeta && stacksBuf) {
