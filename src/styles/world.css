@@ -1246,7 +1246,8 @@ html.is-ui-idle:is([data-ui="capsule"], [data-ui="float"]) .flight-bar button {
  */
 .hour-bar {
   position: absolute;
-  /* just over the controls (the capsule's 44 px buttons and its 6 px padding), so the hit area never covers Go on */
+  /* just over the controls (the capsule's 44 px buttons and its 6 px padding), so the hit area never covers Go on;
+   * the owner's pick over a strip at the bottom edge and top centre (D104) */
   bottom: max(calc(2.25rem + 58px), calc(env(safe-area-inset-bottom) + 1.25rem + 58px));
   width: min(240px, 62vw);
   height: 44px;
@@ -1372,30 +1373,4 @@ html.has-hour-bar:has(.hour-bar.is-talking) .flight-caption {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-/* TEMP s64 (`?hp`, the owner tries the bar's place): b, a wide strip at the bottom edge (the controls lift a little);
- * c, top centre over the sky, its word under the thumb */
-html[data-hp="b"] .hour-bar {
-  bottom: max(2px, env(safe-area-inset-bottom));
-  width: min(560px, 88vw);
-}
-html[data-hp="b"] .flight-bar {
-  transition: bottom 0.4s cubic-bezier(0.2, 0.9, 0.25, 1);
-}
-html[data-hp="b"].has-hour-bar .flight-bar {
-  bottom: max(calc(2.25rem + 14px), calc(env(safe-area-inset-bottom) + 1.25rem + 14px));
-}
-html[data-hp="c"] .hour-bar {
-  top: max(4.25rem, calc(env(safe-area-inset-top) + 3.5rem));
-  bottom: auto;
-  width: min(320px, 70vw);
-}
-html[data-hp="c"] .hb-word {
-  top: 18px;
-  bottom: auto;
-}
-html[data-hp="b"].has-hour-bar .flight-caption,
-html[data-hp="c"].has-hour-bar .flight-caption {
-  transform: none;
 }

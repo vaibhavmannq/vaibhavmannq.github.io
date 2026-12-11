@@ -11,7 +11,7 @@
  * The dial itself is pure (`journey/hourDial.ts`). An hour is offered once its sky is decoded and its parts have joined
  * (`readyFor`); the track past the ready edge is dim and the bar `aria-busy` (§4.5).
  *
- * Prototype switches for the owner (§8): `?hp=b|c` where the bar sits (TEMP); `?hs=a|b|c` on release (stay, the nearest named hour (default),
+ * Prototype switches for the owner (§8): `?hs=a|b|c` on release (stay, the nearest named hour (default),
  * a flick carries on); `?hr=all` every hour at every rest (review and sheet tools only).
  */
 import {
@@ -59,9 +59,6 @@ export function mountHourUi(parent: HTMLElement): HourUi {
   const q = new URLSearchParams(location.search);
   const how = releaseFrom(q.get('hs'));
   const all = q.get('hr') === 'all';
-  // TEMP s64 (owner: "we can play with its positioning"): `?hp=b` a wide strip at the bottom edge, `?hp=c` top centre
-  const hp = q.get('hp');
-  if (hp === 'b' || hp === 'c') document.documentElement.dataset.hp = hp;
 
   const bar = document.createElement('div');
   bar.className = 'hour-bar';
