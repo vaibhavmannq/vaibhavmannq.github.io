@@ -1,20 +1,21 @@
 import { describe, expect, it } from 'vitest';
+import { STRONG_BENCH_MS } from '../../src/quality/gpu';
 import { scansFor } from '../../src/world/surface';
 
 // S2 (s45, owner agreed): the scanned surfaces cost this laptop's Intel UHD two thirds of its frames (20-23 fps against a
-// steady 60 without); they stay on discrete NVIDIA and AMD graphics (D71: better on strong machines)
+// steady 60 without); they are for strong GPUs (D71). s63: strong is measured at load, never the brand.
 describe('scans for a device', () => {
-  const pc = { backend: 'webgpu' as const, coarsePointer: false };
-  it('keeps them on discrete NVIDIA and AMD graphics', () => {
-    expect(scansFor({ ...pc, vendor: 'nvidia', architecture: 'blackwell' })).toBe(true);
-    expect(scansFor({ ...pc, vendor: 'amd', architecture: 'rdna-3' })).toBe(true);
+  const pc = { backend: 'webgpu' as const, coarsePointer: false, architecture: '' };
+  it('keeps them on a GPU measured much faster than this laptop, whatever its brand', () => {
+    expect(scansFor({ ...pc, vendor: 'nvidia', benchMs: STRONG_BENCH_MS / 2 })).toBe(true);
+    expect(scansFor({ ...pc, vendor: 'intel', benchMs: STRONG_BENCH_MS / 2 })).toBe(true);
+    expect(scansFor({ ...pc, vendor: '', benchMs: STRONG_BENCH_MS })).toBe(true);
   });
-  it('leaves them off on integrated graphics, phones, unknown GPUs and WebGL2', () => {
-    expect(scansFor({ ...pc, vendor: 'intel', architecture: 'gen-12lp' })).toBe(false);
-    expect(scansFor({ ...pc, vendor: 'apple', architecture: 'metal-3' })).toBe(false);
-    expect(scansFor({ ...pc, vendor: '', architecture: '' })).toBe(false);
-    expect(scansFor({ backend: 'webgpu', coarsePointer: true, vendor: 'nvidia', architecture: '' })).toBe(false);
-    expect(scansFor({ backend: 'webgl2', coarsePointer: false, vendor: 'nvidia', architecture: '' })).toBe(false);
+  it('leaves them off on slower GPUs, unmeasured ones, phones and WebGL2', () => {
+    expect(scansFor({ ...pc, vendor: 'nvidia', benchMs: STRONG_BENCH_MS * 2 })).toBe(false);
+    expect(scansFor({ ...pc, vendor: 'nvidia', benchMs: null })).toBe(false);
+    expect(scansFor({ ...pc, coarsePointer: true, vendor: 'nvidia', benchMs: 0.1 })).toBe(false);
+    expect(scansFor({ ...pc, backend: 'webgl2', vendor: 'nvidia', benchMs: 0.1 })).toBe(false);
   });
   it('leaves them off with no GPU path', () => {
     expect(scansFor(null)).toBe(false);

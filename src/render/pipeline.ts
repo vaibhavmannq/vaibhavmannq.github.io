@@ -39,6 +39,7 @@ import {
   WebGPURenderer,
 } from 'three/webgpu';
 import { gpuHints, liveShadowsFor } from '../quality/gpu';
+import { benchGpu } from '../quality/gpuBench';
 import { GOLDEN_GRADE, type LightUniforms } from '../world/light';
 
 /** Sunset's share of Golden's grade (s41). */
@@ -71,7 +72,7 @@ export interface Pipeline {
   readonly renderer: WebGPURenderer;
   readonly backend: 'webgpu' | 'webgl2';
   /** The GPU's vendor and architecture, lower case ('' when hidden or on WebGL2). */
-  readonly gpu: { vendor: string; architecture: string };
+  readonly gpu: { vendor: string; architecture: string; benchMs: number | null };
   /** Whether the key light casts live shadow cascades this visit (decided once, at load: quality/gpu.ts). */
   readonly liveShadows: boolean;
   setScene(scene: Scene, camera: Camera, light: LightUniforms): void;
@@ -150,10 +151,18 @@ export async function createPipeline(
   const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend === true ? 'webgpu' : 'webgl2';
   const info = (renderer.backend as { device?: { adapterInfo?: { vendor?: string; architecture?: string } } }).device
     ?.adapterInfo;
+  // s63: the GPU's speed, measured once on its own queue (quality/gpuBench.ts; ~0.1 s here), decides the live shadows
+  // and the strong looks, never its brand
+  const benchMs =
+    backend === 'webgpu'
+      ? await benchGpu((renderer.backend as { device?: Parameters<typeof benchGpu>[0] }).device)
+      : null;
   const gpuInfo = {
     vendor: (info?.vendor ?? '').toLowerCase(),
     architecture: (info?.architecture ?? '').toLowerCase(),
+    benchMs,
   };
+  console.info('gpu bench', benchMs === null ? 'none' : `${benchMs.toFixed(2)} ms`);
   // the key's live shadow cascades (light.ts), soft-edged, where the GPU has room (quality/gpu.ts)
   const liveShadows = liveShadowsFor(gpuHints({ backend, gpu: gpuInfo }));
   if (liveShadows) {
