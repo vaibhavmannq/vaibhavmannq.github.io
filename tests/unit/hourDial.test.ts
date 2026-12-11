@@ -42,7 +42,7 @@ describe('the hour dial', () => {
       const range = HOUR_RANGES[r];
       if (range) expect(hasDial(r)).toBe(range.hi - range.lo >= 2);
     }
-    expect(hasDial(4)).toBe(false); // the inlet: 7-8 only until its faults are fixed
+    expect(hasDial(4)).toBe(true); // the inlet: before dawn to sunrise (D105)
   });
 
   it('clamps a drag to the range', () => {

@@ -859,3 +859,10 @@ world's look-around is s63's code again). Its place: `?hp=b` (a wide strip at th
 (just above the controls)"), `?hp` removed. Release and curve: "hs b and hc b feel right, keep defaults" (the nearest
 named hour; the light lingers near each); `?hs`, `?hc` removed. "push the CI fix and s64": `world` fast-forwarded to 9effe5f (the CI fix only) and pushed; `s64` pushed
 as a branch; /coast/ not redeployed.
+
+**D105 · 2026-12-11 · (owner, s64, from hour sheet v3 on the phone) The ranges.** Sheet v3 shot from today's build
+(`.superpowers/s64/hour-sheet-v3-r*.jpg`, marks `hour-marks-v3.md`; v2 predates s63). "your ranges, plankton ok,
+sparkle ok": the beach Golden-Blue hour, the cove Golden-Blue hour, the arch Golden-Night, the falls Sunset-Sunrise
+(Blue hour's plankton on the lagoon accepted), the inlet Before dawn-Sunrise (the sand's sparkle line accepted there).
+Left out, for session 3's fixes: the beach's night aurora edge and shore line, the cove's day-green foliage at night,
+the arch's deep-midnight moon blob, the falls' golden lanterns on glare, the inlet's night and deep midnight.

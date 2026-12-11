@@ -21,16 +21,16 @@ export interface HourRange {
 }
 
 /**
- * The hours each rest offers: one unbroken stretch holding its own hour (owner, Q2). PROVISIONAL (s64): the s62 lane's
- * "now" ranges from hour sheet v2 (`.superpowers/s62hour/hour-marks-v2.md`), cells it marked fine; the owner has not yet
- * looked at the sheet at full size and sets the real ranges; s63 changed the arch, the inlet and move 3 after the sheet.
+ * The hours each rest offers: one unbroken stretch holding its own hour, at least three (owner, Q2). Set by the owner
+ * from hour sheet v3 (s64, D105: "your ranges, plankton ok, sparkle ok"; `.superpowers/s64/hour-marks-v3.md`). The
+ * hours left out are the broken ones (session 3's fixes may open them).
  */
 export const HOUR_RANGES: readonly HourRange[] = [
-  { lo: 0, hi: 3 }, // the beach: night and later wait for the aurora's placement and the shore line (faults 1-2)
-  { lo: 0, hi: 3 }, // the cove: night's day-green foliage (fault 3), midnight's moon cut (4)
-  { lo: 0, hi: 4 }, // the arch: midnight's mirror (4)
-  { lo: 4, hi: 8 }, // the falls: blue hour's plankton on fresh water (5), the project lanterns by day (6)
-  { lo: 7, hi: 8 }, // the inlet: night's aurora edge-on and the sparkle line (1-2); two hours: no dial yet
+  { lo: 0, hi: 3 }, // the beach: night to before dawn wait for the aurora's top edge and the shore line
+  { lo: 0, hi: 3 }, // the cove: the day-green foliage at night, before dawn murky
+  { lo: 0, hi: 4 }, // the arch: deep midnight's moon a white blob on the water
+  { lo: 1, hi: 8 }, // the falls: golden's dark lanterns on a glare patch; blue hour's plankton on the lagoon is OK
+  { lo: 6, hi: 8 }, // the inlet: the sand's sparkle line is OK before dawn; night and deep midnight wait
 ];
 
 /** The whole day, for the owner's review and the sheet tools (`?hr=all`). */

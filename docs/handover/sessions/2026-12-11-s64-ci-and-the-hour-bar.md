@@ -22,8 +22,8 @@ hour's word over the thumb while it turns (the rest's line steps aside and up 22
 a trackpad over the world (~260 px an hour, so ~3 notches); Shift + ← / → anywhere; on the focused bar ← → ↑ ↓,
 Page Up/Down, Home, End. On release it settles on the nearest named hour (`?hs=b`) in ~0.6 s. Go on, Back, Fly again:
 the hour eases home in ≤ 1 s as the flight leaves. Light between named hours lingers near each (`?hc=b`, soft curve).
-Ranges (PROVISIONAL, from the s62 lane's sheet v2 marks; the owner has not set them): beach 0-3, cove 0-3, arch 0-4,
-falls 4-8, inlet 7-8 = no bar (under three hours). `?hr=all` offers every hour everywhere (review only).
+Ranges (first provisional from sheet v2; then set by the owner from sheet v3, D105): beach 0-3, cove 0-3, arch 0-4,
+falls 1-8, inlet 6-8. `?hr=all` offers every hour everywhere (review only).
 
 ## Proof
 
@@ -53,6 +53,10 @@ falls 4-8, inlet 7-8 = no bar (under three hours). `?hr=all` offers every hour e
 
 The owner tried `?hd` on his phone over the LAN: the bar (a) "felt most natural"; b and c removed. He wants to play
 with its place: `?hp=b|c` built, he kept a (just above the controls), `?hp` removed. `world` = 9effe5f (the CI fix only), pushed; `s64` pushed as a branch.
+
+Then hour sheet v3 from today's build (`.superpowers/s64/hour-sheet-v3-r*.jpg`, `sheet3.mjs`, marks
+`hour-marks-v3.md`) and the owner's ranges (D105): beach 0-3, cove 0-3, arch 0-4, falls 1-8, inlet 6-8 (now has a bar).
+Checked live by keyboard at the falls and inlet.
 
 ## Open (carry)
 
