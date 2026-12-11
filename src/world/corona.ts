@@ -45,8 +45,11 @@ export const CURTAINS: readonly Curtain[] = [
   // display strong enough to make a corona fills the whole sky (reference book §5; owner aurora 2, 4, 8: overhead and
   // all round), so two curtains hang in the south-east and south, ahead of the crossing. Night's own frame (yaw −19°,
   // 20 mm: about −61°..+23°) never sees them.
-  { az: [112, 205], el: [12, 16], fold: [9, 1.4], reach: 0.22, brightness: 0.8 },
-  { az: [140, 238], el: [27, 33], fold: [6, 1.9], reach: 0.3, brightness: 0.4 },
+  // s63 T4 (owner: the moon "always behind aurora" on move 3): they hung across Night's moon (140°, 22° up); now they
+  // start 16° and 26° further round, the closest they can come with the moon 10° clear (tests/unit/moon.test.ts), so on
+  // move 3 the moon rides ahead-left and the curtains hang to its right.
+  { az: [156, 252], el: [12, 16], fold: [9, 1.4], reach: 0.22, brightness: 0.8 },
+  { az: [166, 262], el: [27, 33], fold: [6, 1.9], reach: 0.3, brightness: 0.4 },
 ];
 
 /** s50: the curtains Night's frame never shows (ahead of move 3's crossing); the first SOUTH_FROM are north of east. */

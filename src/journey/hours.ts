@@ -227,11 +227,27 @@ export const PLANKTON: Record<StopId, number> = {
   sunrise: 0,
 };
 
+/**
+ * s63 T4 (owner: the moon "comes from the right side very fast and goes from behind the aurora to left side"): where the
+ * drawn moon (disc, halo, its light on the cloud tops) hangs, [azimuth, elevation], where it is not the shot's. Midnight's
+ * shot put it at −82°, 7° up, inside Midnight's own curtains, and the way there from Night's 140° swept 222° across the
+ * sky in the ~4 s of move 4 that turn Night into Midnight. One moon for the night now: Midnight's hangs a little lower
+ * and further round than Night's, setting slowly, clear of every curtain (tests/unit/moon.test.ts). The key light keeps
+ * the shot's direction, so the baked shadows of that hour still match it (baked.ts shadowBlend).
+ */
+const SKY_MOON: Partial<Record<StopId, [number, number]>> = { midnight: [145, 17] };
+
 function preset(id: StopId): HourPreset {
   const s = SHOTS[id];
   // one moon: the world state's moonEl is its height (the lamp's own height in s.moon still aims the key light)
+  const sky = SKY_MOON[id];
   const moon: Moon | null = s.moon
-    ? { az: s.moon[0], el: s.world.moonEl ?? s.moon[1], sizeDeg: s.moon[2], strength: s.moon[3] }
+    ? {
+        az: sky?.[0] ?? s.moon[0],
+        el: sky?.[1] ?? s.world.moonEl ?? s.moon[1],
+        sizeDeg: s.moon[2],
+        strength: s.moon[3],
+      }
     : null;
   return {
     id,
@@ -244,7 +260,8 @@ function preset(id: StopId): HourPreset {
     stars: s.stars,
     moon,
     swell: s.swell,
-    world: s.world,
+    // s63: a moon moved by SKY_MOON carries its height into the world state (one moon)
+    world: sky && s.world.moonEl !== null ? { ...s.world, moonEl: sky[1] } : s.world,
     aurora: s.aurora ? 1 : 0,
     cloud: s.cloudsea ? 1 : 0,
     shadowFloor: SHADOW_FLOOR[id],
@@ -293,7 +310,8 @@ function blendMoon(a: Moon | null, b: Moon | null, w: number): Moon | null {
   if (!a && !b) return null;
   if (a && b)
     return {
-      az: lerp(a.az, b.az, w),
+      // s63: the short way round (140° to −82° went 222° through north, across the aurora)
+      az: lerpAngle(a.az, b.az, w),
       el: lerp(a.el, b.el, w),
       sizeDeg: lerp(a.sizeDeg, b.sizeDeg, w),
       strength: lerp(a.strength, b.strength, w),

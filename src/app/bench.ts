@@ -51,6 +51,8 @@ declare global {
      * that frame's census and where the camera is.
      */
     __flightPose(move: number, t: number): Promise<PoseCensus>;
+    /** s63: a sky direction (azimuth, elevation; degrees) on screen, px; null when behind the camera */
+    __skyPx(az: number, el: number): [number, number] | null;
     /** When each part joined the scene, ms after navigation start, and when the scene was first shown. */
     __joined(): Record<string, number>;
     /** Resolves once stage B (the world base and every part in it) is in the scene. */
@@ -86,6 +88,9 @@ export interface PoseCensus {
   /** the camera, three.js axes, and its height over the ground or the water (m) */
   at: [number, number, number];
   agl: number;
+  /** s63: the camera's facing as [azimuth, elevation] in the hour table's sky degrees, and its vertical field of view */
+  facing: [number, number];
+  fovY: number;
 }
 
 export interface LoadOptions {
@@ -403,13 +408,29 @@ export function installBench(app: App): void {
     holdAt(a + (b - a) * t);
     const { draws, triangles } = await afterRenders(app, 3);
     const p = app.camera.position;
+    // s63 (T4): where the camera faces, in the hour table's sky angles (coast.py: azimuth from +y toward +x, degrees)
+    const f = app.camera.getWorldDirection(new Vector3());
+    const deg = 180 / Math.PI;
     return {
       draws,
       triangles,
       materials: countMaterials(app),
       at: [p.x, p.y, p.z],
+      facing: [Math.atan2(f.x, -f.z) * deg, Math.asin(Math.max(-1, Math.min(1, f.y))) * deg],
+      fovY: app.camera.fov,
       agl: p.y - Math.max(0, app.heightAt?.(p.x, -p.z) ?? 0),
     };
+  };
+
+  // s63 (T4): where a sky direction (the hour table's azimuth, elevation, degrees) lands on screen, px; null behind
+  window.__skyPx = (az, el) => {
+    const r = Math.PI / 180;
+    const c = app.camera;
+    const d = new Vector3(Math.sin(az * r) * Math.cos(el * r), Math.sin(el * r), -Math.cos(az * r) * Math.cos(el * r));
+    const v = c.position.clone().add(d.multiplyScalar(1000)).project(c);
+    if (v.z > 1) return null;
+    const host = { clientWidth: innerWidth, clientHeight: innerHeight };
+    return [((v.x + 1) / 2) * host.clientWidth, ((1 - v.y) / 2) * host.clientHeight];
   };
 
   window.__whoIs = (id) => {
