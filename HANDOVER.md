@@ -6,7 +6,13 @@ owner's bar): `docs/superpowers/specs/2026-12-09-technical-budget.md`** (work li
 whole system first, known patterns before inventing, root fixes, say what was not checked). Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-12-10, **s61 late: three lanes (D99, D100): the hour split and the wind's first session merged into
+Last updated: 2026-12-11, **s63: back to the video (D101, D102).** The owner dropped the north star's steering and
+the wind; the build is the s51 look of his friend's video plus the invisible fixes, with six fixes on top (move 3's
+land, fireflies, the moon's path, the inlet's stones/beach/green, the arch's crest), the aurora on live noise and
+shadows by a measured GPU bench. Branch `s63` (`.claude\worktrees\s63`), **not pushed until the owner says so**. Log:
+`docs/handover/sessions/2026-12-11-s63-back-to-the-video.md` (read "Open" first). Stage 3's visible part (T6-T16)
+is next work, with his phone rounds. Gate now includes `npm run build` (T1 had broken it unseen).
+Before that: 2026-12-10, **s61 late: three lanes (D99, D100): the hour split and the wind's first session merged into
 `s61` (not pushed, not shippable: the wind is over budget and moves 3-4 are bare); Stage 1 measured (early compiles
 no gain, reverted; FSR over limit; the wind field halved).** Owner's laptop/phone tests in one batch:
 `.superpowers/coord/END-TESTS-s62.md`; lane state at the top of `.superpowers/coord/PROMPT-s62.md`.

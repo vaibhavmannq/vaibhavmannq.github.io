@@ -811,3 +811,31 @@ stays behind `?fsr` for the owner's look. The wind field draws every other frame
 median, field unchanged; `?wf=1` for his A/B). `s61` carries the wind and is not shipped until 2b and his tests; on
 "push the latest build", ask wind in or out. Move 3's draws (82 vs 75) are the owner's call: bigger terrain tiles
 (phone cost at rests) or far tiles out of the mirror (hill reflections).
+
+**D101 · 2026-12-11 · (owner, s63, Q&A on the phone) Back to the video: the s51 look plus the invisible fixes;
+the north star's steering and the wind are out.** Shown his friend's RTX 5060 ride of the s51 build
+(`reference/WhatsApp Video 2026-12-07 at 21.20.55.mp4`): "I liked this site as it was before we started; now it's
+become a lot different and many things I don't like." Picked: the look of that video plus the fixes nobody sees (the
+WebGL2 dark screen, the keyboard twins, the squash fix with an e2e test, the faster load); **no steering** beyond s51's
+(the north star's "you are the wind", D88/D89, and Stage 2's wind, D99, reversed); **keep Stage 3** (the hour in
+hand, its first part T2-T5 is in) and Stage 1's speed work, but **the aurora on live noise** ("live for aurora, baked
+for the rest", from the live-vs-baked video pairs); **shadows by measured GPU speed, never by vendor** ("i have 11gen
+i3 ... i5 or i7 or amd then it will be better"); fixes on top: move 3's barren land, the fireflies, the moon's path
+(keep it), the inlet's stones ("add in all or remove": remove), the inlet's beach and green (all three: real sand,
+sharper denser grass, a rocky shore), the arch's top ("if you can add something unique ... good, if not it's up to
+you"). Trade-off: looks first everywhere. Reviews: before/after videos per fix for the phone. Ship: ask, then push.
+Spec `docs/superpowers/specs/2026-12-11-s63-back-to-the-video-design.md` ("yes i approve, continue"); plan
+`docs/superpowers/plans/2026-12-11-s63-back-to-the-video.md`.
+
+**D102 · 2026-12-11 · (main agent, s63, from measurements; the owner may overturn) the calls inside D101.**
+Live shadows where a 1.5 s WebGPU compute bench runs ≤ 5 ms (this laptop: 10-16 ms, baked); "strong GPU" ≤ 2 ms.
+The moon: Night's disc kept at 140° (the sea road and the bake follow the key light), the s50 south curtains moved
+clear of it instead; Midnight's drawn moon 145°/17°, its azimuth blended the short way (the swing on move 4). Move 3:
+a burn from the plateau's high ground to the sea (not from the bowl: the land rises from the bowl's gap), woods,
+boulders, heather, shown on that flight only. The inlet: far sand even (by distance, every hour; at the inlet only, 130-200 m from its centre, so no other beach changes), tussocks in the
+turf (the colour map is 8 m a texel; plants are sub-pixel from the descent), a rock apron at the cliff toe; far stacks
+deleted. The arch: the s51 scrub crest back, 0.7 as tall, with its own leaf cut so it reads at low (thrift and a lone
+tree tried: unseen / merged). Speed, tier low, live vs s63: moves 1-3 the same within 1 fps; move 4 56.3 vs 57.7 fps,
+p95 33 vs 17 ms, all from the aurora's live noise (aurora off: 57.8 / 17.2 ms), kept as D101 asks. The lantern errors
+T0 brought (an eager resize under a compile) fixed by holding that resize while a part compiles. Open: the descent's
+turf smear (not TAA, filtering, defocus or a blur pass).
