@@ -426,9 +426,15 @@ export function createTerrain(
   // s63 T7 (owner, the inlet: "fake beach"; a real sand beach): from the air (move 4's way into the inlet, 40-80 m up)
   // the colour map's coarse paint showed as pale and dark blotches. Sand further than ~25 m from the eye goes even and
   // warm (near sand keeps its scanned grain: Golden's approved beach), with fine wind ripples, a darker wet band at the
-  // water's edge and a broken strand line of wrack up the beach, at every hour
+  // water's edge and a broken strand line of wrack up the beach, at every hour; the inlet only (`INLET`, inlet.ts)
   const weightsHere = groundWeightsNode(normalWorld.y as Node<'float'>, z, float(0) as Node<'float'>);
-  const sandAll = weightsHere[2] as Node<'float'>;
+  // the inlet only (owner's ask was the inlet's beach; every other beach keeps its approved look)
+  const inletArea = smoothstep(
+    INLET.radius + 70,
+    INLET.radius,
+    wxy.sub(vec2(INLET.centre[0], INLET.centre[1])).length(),
+  );
+  const sandAll = (weightsHere[2] as Node<'float'>).mul(inletArea);
   const sandW = sandAll.mul(smoothstep(25.0, 60.0, cameraPosition.sub(positionWorld).length()));
   const ripplePhase = wxy.x
     .mul(0.6)
@@ -448,11 +454,7 @@ export function createTerrain(
   // the inlet's grass in tussocks and patches, light and dark at ~2 m, ~7 m and ~25 m (`sines` repeats every 2π/scale),
   // each scale fading where it would shimmer (under ~2 px); plants are sub-pixel from move 4's 50-150 m, so the
   // clumping is in the ground. Light clumps dry and buff, dark ones the green of the hollows. Inlet only (inlet.ts)
-  const inletMask = smoothstep(
-    INLET.radius + 70,
-    INLET.radius,
-    wxy.sub(vec2(INLET.centre[0], INLET.centre[1])).length(),
-  ).mul(weightsHere[1] as Node<'float'>);
+  const inletMask = inletArea.mul(weightsHere[1] as Node<'float'>);
   const sharp = (q: Node<'vec2'>) => smoothstep(1.4, 0.5, fwidth(q).length());
   // baked noise (one volume read each, noise.ts; the owner: "baked for the rest")
   const tuftQ = wxy.mul(0.7);
