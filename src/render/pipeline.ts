@@ -203,6 +203,13 @@ export async function createPipeline(
   let taauNode: ReturnType<typeof taau> | null = null;
   /** parts being compiled now (`compile`): a resize waits for them (s63, below) */
   let compiling = 0;
+  /** the scene pass to its canvas's size now (T0: before the next frame, so no frame draws in the old shape) */
+  const sizeScenePass = () => {
+    if (!scenePass) return;
+    const size = renderer.getDrawingBufferSize(new Vector2());
+    scenePass.setSize(size.x, size.y);
+  };
+  let resizeHeld = false;
   let velocityTex: ReturnType<typeof rtt> | null = null;
   /** this frame's and last frame's camera, unjittered (the camera-motion velocity, `setScene`) */
   const motion = {
@@ -429,12 +436,10 @@ export async function createPipeline(
       // frame draws, so the first frame after a resize was drawn in the old shape and could stay on screen while the
       // pacer re-measures (F11, a phone turning). PassNode sizes itself from the drawing buffer the same way.
       // Not while a part compiles (s63: at boot Golden's lantern compiles as the canvas takes its size; a target rebuilt
-      // under it failed its pipelines, "depthStencil format undefined"): the pass then sizes itself at its next draw, as
-      // before, behind the lantern room.
-      if (scenePass && compiling === 0) {
-        const size = renderer.getDrawingBufferSize(new Vector2());
-        scenePass.setSize(size.x, size.y);
-      }
+      // under it failed its pipelines, "depthStencil format undefined"): the resize is held and done when the last compile
+      // ends.
+      if (compiling === 0) sizeScenePass();
+      else resizeHeld = true;
     },
     render() {
       if (aaNow === 'taau' && view) {
@@ -535,19 +540,23 @@ export async function createPipeline(
       const builds: Promise<unknown>[] = [];
       compiling++;
       try {
-        if (opts?.eye !== false) builds.push(at(eyeDepth, target, eye));
-        // R38 (plan M6): the mirror's first draw of a part (the aurora, the cloud deck, the cave) built its shaders
-        // mid-flight: 0.45-1.1 s on this laptop with no shader cache, 0.15-0.2 s on the phone. Its camera is a clone
-        // whose matrices are last frame's reflection. This needs keyBuildsByOwnContext (below): without it the eye's
-        // parts drew with the mirror's camera (s12).
-        if (mirror && opts?.mirror !== false) builds.push(at(eyeDepth + 1, mirror.target(eye), mirror.camera(eye)));
-      } finally {
-        for (const o of culled) o.frustumCulled = true;
-      }
-      try {
+        try {
+          if (opts?.eye !== false) builds.push(at(eyeDepth, target, eye));
+          // R38 (plan M6): the mirror's first draw of a part (the aurora, the cloud deck, the cave) built its shaders
+          // mid-flight: 0.45-1.1 s on this laptop with no shader cache, 0.15-0.2 s on the phone. Its camera is a clone
+          // whose matrices are last frame's reflection. This needs keyBuildsByOwnContext (below): without it the eye's
+          // parts drew with the mirror's camera (s12).
+          if (mirror && opts?.mirror !== false) builds.push(at(eyeDepth + 1, mirror.target(eye), mirror.camera(eye)));
+        } finally {
+          for (const o of culled) o.frustumCulled = true;
+        }
         await Promise.all(builds);
       } finally {
         compiling--;
+        if (compiling === 0 && resizeHeld) {
+          resizeHeld = false;
+          sizeScenePass();
+        }
       }
     },
     async warmUp() {
