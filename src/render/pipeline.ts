@@ -201,6 +201,8 @@ export async function createPipeline(
   const sceneScale = uniform(1);
   let bloomNode: ReturnType<typeof bloom> | null = null;
   let taauNode: ReturnType<typeof taau> | null = null;
+  /** parts being compiled now (`compile`): a resize waits for them (s63, below) */
+  let compiling = 0;
   let velocityTex: ReturnType<typeof rtt> | null = null;
   /** this frame's and last frame's camera, unjittered (the camera-motion velocity, `setScene`) */
   const motion = {
@@ -426,7 +428,10 @@ export async function createPipeline(
       // (three r186) sets the camera's view offset, and with it camera.aspect, from that target's size before the
       // frame draws, so the first frame after a resize was drawn in the old shape and could stay on screen while the
       // pacer re-measures (F11, a phone turning). PassNode sizes itself from the drawing buffer the same way.
-      if (scenePass) {
+      // Not while a part compiles (s63: at boot Golden's lantern compiles as the canvas takes its size; a target rebuilt
+      // under it failed its pipelines, "depthStencil format undefined"): the pass then sizes itself at its next draw, as
+      // before, behind the lantern room.
+      if (scenePass && compiling === 0) {
         const size = renderer.getDrawingBufferSize(new Vector2());
         scenePass.setSize(size.x, size.y);
       }
@@ -528,6 +533,7 @@ export async function createPipeline(
         }
       });
       const builds: Promise<unknown>[] = [];
+      compiling++;
       try {
         if (opts?.eye !== false) builds.push(at(eyeDepth, target, eye));
         // R38 (plan M6): the mirror's first draw of a part (the aurora, the cloud deck, the cave) built its shaders
@@ -538,7 +544,11 @@ export async function createPipeline(
       } finally {
         for (const o of culled) o.frustumCulled = true;
       }
-      await Promise.all(builds);
+      try {
+        await Promise.all(builds);
+      } finally {
+        compiling--;
+      }
     },
     async warmUp() {
       if (!view) return;
