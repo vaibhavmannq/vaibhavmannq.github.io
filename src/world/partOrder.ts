@@ -18,7 +18,6 @@ export const PART_STOPS: Record<string, ReadonlySet<StopId>> = {
   scrub: new Set(['sunset']),
   rimtrees: new Set(['night']),
   peaks: new Set(['midnight']),
-  farStacks: new Set(['firstlight']),
   life: new Set(['golden', 'sunset', 'dusk', 'firstlight', 'sunrise']),
   aurora: new Set(['night', 'midnight']),
   falls: new Set(['night']),
@@ -45,6 +44,8 @@ export const PART_STOPS: Record<string, ReadonlySet<StopId>> = {
   stream: new Set(['night']),
   boulders: new Set(['night']),
   'plateau-woods': new Set(['night']),
+  // s63 T7: the inlet's own rocks
+  'inlet-rocks': new Set(['golden', 'firstlight', 'sunrise']),
 };
 
 /** Pure: the order to compile and add `names`, opening at `stop`. Ties keep the given order; unknown names go last. */

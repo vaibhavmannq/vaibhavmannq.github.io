@@ -41,9 +41,10 @@ import { STOP_IDS } from '../journey/types';
 import { runAll } from '../shared/slice';
 import { groundWeightsNode } from './ground';
 import type { GridMeta, RingMeta } from './heights';
+import { INLET } from './inlet';
 import type { LightUniforms } from './light';
 import { EYE_ONLY_LAYER } from './meadow';
-import { noise3 } from './noise';
+import { noise2, noise3 } from './noise';
 import type { WorldPart } from './part';
 import { type FreshWater, seaWetNode, tideBands } from './rock';
 import type { Sky } from './sky';
@@ -183,6 +184,8 @@ function groundDetail(
     t.wrapS = RepeatWrapping;
     t.wrapT = RepeatWrapping;
     t.colorSpace = NoColorSpace;
+    // s63 T7: seen at a graze from move 4's descent, an isotropic read smeared the turf along the view
+    t.anisotropy = 8;
   }
   tex.wrapS = RepeatWrapping;
   tex.wrapT = RepeatWrapping;
@@ -371,6 +374,7 @@ export function createTerrain(
   patches: readonly BufferGeometry[] = [],
 ): WorldPart & { material: MeshStandardNodeMaterial } {
   colour.colorSpace = SRGBColorSpace;
+  colour.anisotropy = 8;
   const material = new MeshStandardNodeMaterial();
   const wxy = vec2(positionWorld.x, positionWorld.z.negate());
   const z = positionWorld.y;
@@ -410,7 +414,7 @@ export function createTerrain(
     .mul(smoothstep(-0.05, 0.1, z));
   const ribs = rib.mul(0.36).sub(0.09).mul(ribFade).add(rib.mul(0.5).sub(0.14).mul(beachRibs)).add(1);
   // tide bands where the ground is a sea cliff (rock.ts; flat sand keeps its colour)
-  const ground = texture(colour, uv())
+  const painted = texture(colour, uv())
     .rgb.mul(variation)
     .mul(ribs)
     .mul(tideBands(z, normalWorld.y, seaWetNode(wxy, fresh)))
@@ -419,6 +423,59 @@ export function createTerrain(
         ? groundDetail(groundTex.detail, groundTex.macro, wxy, z, W2 && surfaces() !== null ? W2K.keep : 1)
         : vec3(1),
     );
+  // s63 T7 (owner, the inlet: "fake beach"; a real sand beach): from the air (move 4's way into the inlet, 40-80 m up)
+  // the colour map's coarse paint showed as pale and dark blotches. Sand further than ~25 m from the eye goes even and
+  // warm (near sand keeps its scanned grain: Golden's approved beach), with fine wind ripples, a darker wet band at the
+  // water's edge and a broken strand line of wrack up the beach, at every hour
+  const weightsHere = groundWeightsNode(normalWorld.y as Node<'float'>, z, float(0) as Node<'float'>);
+  const sandAll = weightsHere[2] as Node<'float'>;
+  const sandW = sandAll.mul(smoothstep(25.0, 60.0, cameraPosition.sub(positionWorld).length()));
+  const ripplePhase = wxy.x
+    .mul(0.6)
+    .add(wxy.y.mul(0.8))
+    .mul((2 * Math.PI) / 0.35)
+    .add(ribWarp.mul(2.0));
+  const ripples = sin(ripplePhase)
+    .mul(0.06)
+    .mul(smoothstep(1.2, 0.4, fwidth(ripplePhase)))
+    .add(1);
+  const evenSand = vec3(0.3, 0.245, 0.17).mul(variation).mul(ripples);
+  const wetSand = smoothstep(0.55, 0.15, z).mul(smoothstep(-0.5, -0.05, z));
+  const wrack = smoothstep(0.95, 1.1, z)
+    .mul(smoothstep(1.45, 1.25, z))
+    .mul(smoothstep(0.05, 0.3, sines(wxy.mul(0.45).add(5.0))));
+  // s63 T7 (owner, the inlet's "fake ... green": the turf from the air a smooth smear; the colour map is 8 m a texel):
+  // the inlet's grass in tussocks and patches, light and dark at ~2 m, ~7 m and ~25 m (`sines` repeats every 2π/scale),
+  // each scale fading where it would shimmer (under ~2 px); plants are sub-pixel from move 4's 50-150 m, so the
+  // clumping is in the ground. Light clumps dry and buff, dark ones the green of the hollows. Inlet only (inlet.ts)
+  const inletMask = smoothstep(
+    INLET.radius + 70,
+    INLET.radius,
+    wxy.sub(vec2(INLET.centre[0], INLET.centre[1])).length(),
+  ).mul(weightsHere[1] as Node<'float'>);
+  const sharp = (q: Node<'vec2'>) => smoothstep(1.4, 0.5, fwidth(q).length());
+  // baked noise (one volume read each, noise.ts; the owner: "baked for the rest")
+  const tuftQ = wxy.mul(0.7);
+  const clumpQ = wxy.mul(0.18).add(17.0);
+  const patchQ = wxy.mul(0.05).add(31.0);
+  const tussock = noise2(tuftQ as Node<'vec2'>)
+    .mul(sharp(tuftQ))
+    .mul(0.45)
+    .add(
+      noise2(clumpQ as Node<'vec2'>)
+        .mul(sharp(clumpQ))
+        .mul(0.6),
+    )
+    .add(noise2(patchQ as Node<'vec2'>).mul(0.45))
+    .mul(inletMask);
+  const turfTone = mix(
+    vec3(1),
+    mix(vec3(0.5, 0.66, 0.46), vec3(1.6, 1.42, 1.0), tussock.mul(0.6).add(0.5).clamp(0, 1)),
+    tussock.abs().mul(1.6).min(0.85),
+  );
+  const ground = mix(painted.mul(turfTone), evenSand, sandW.mul(0.8))
+    .mul(mix(vec3(1), vec3(0.55, 0.55, 0.6), wetSand.mul(sandAll)))
+    .mul(mix(float(1), float(0.62), wrack.mul(sandAll)));
   // Under the moon the eye sees little colour (reference book §1, the Purkinje shift; plan M6 Task 4): in the moon's
   // hours the turf greys toward a cool blue, keeping a third of its own green (Midnight's hills read as daylight turf).
   const moonlit = light ? smoothstep(0.0, 4.0, light.moonStrength) : float(0);

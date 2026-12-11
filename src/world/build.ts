@@ -22,7 +22,6 @@ import { coronaCurves, coronaShot } from './corona';
 import { COVE_SEEN_FROM } from './cove';
 import { cragPrisms, createCrags, edgeScrub } from './crags';
 import { createDressing, decodeDressing } from './dressing';
-import { createFarStacks } from './farStacks';
 import {
   bakeGroveSteps,
   createCaps,
@@ -43,6 +42,7 @@ import {
   patchCut,
   withPatch,
 } from './heights';
+import { INLET_OWNER, inletGrass, inletShown, inletToe } from './inlet';
 import { createLife } from './life';
 import { LIVE_CASTERS, LIVE_RECEIVERS, type LightUniforms } from './light';
 import { createMeadow, PLANT_STOPS } from './meadow';
@@ -319,8 +319,8 @@ export async function loadBase(
   // the far plain under the ranges starts where the deck's box ends (the deck reaches north to -100, below)
   const deckBox = mid.cloudsea ? DECK_OUTER : undefined;
   parts.push(['peaks', createPeaks({ x: ridgeSite.x, y: ridgeSite.y, z: mid.eyeZ }, ridgeSite.yaw, light, deckBox)]);
-  // First light's far stacks and reef on the left horizon (s39)
-  parts.push(['farStacks', createFarStacks()]);
+  // s63 T7 (owner: "fake stones at top left"; the stones only the ride's end showed: "add in all or remove", remove):
+  // First light's far stacks and reef (s39) are gone
   performance.mark('b:ridge');
   await yieldTask(); // the lantern room may draw between build steps (R216)
   // in slices: one block, it froze the lantern room ~0.3 s (s29 Task 7b)
@@ -337,11 +337,16 @@ export async function loadBase(
   // s63 T6: move 3's plateau: a burn to the sea, and a meadow of heather, rank grass and pale flowers along the crossing
   const course = streamCourse(drawn);
   const plateau = plateauPlants(drawn, course, PLATEAU_OWNER);
-  const plants = new Float32Array(cove.data.length + ridgePlants.length + tussocks.length + plateau.length);
-  plants.set(cove.data);
-  plants.set(ridgePlants, cove.data.length);
-  plants.set(tussocks, cove.data.length + ridgePlants.length);
-  plants.set(plateau, cove.data.length + ridgePlants.length + tussocks.length);
+  // s63 T7: the inlet's clifftops in dense rank grass (its own, shown whenever the cove is in play)
+  const inlet = inletGrass(drawn, INLET_OWNER);
+  const plants = new Float32Array(
+    cove.data.length + ridgePlants.length + tussocks.length + plateau.length + inlet.length,
+  );
+  let at = 0;
+  for (const part of [cove.data, ridgePlants, tussocks, plateau, inlet]) {
+    plants.set(part, at);
+    at += part.length;
+  }
   await yieldTask(); // the lantern room may draw between build steps (R216)
   parts.push(['meadow', createMeadow({ data: plants, count: plants.length / PLANT_STRIDE }, light, app.camera)]);
   performance.mark('b:meadow');
@@ -362,6 +367,8 @@ export async function loadBase(
   // drifts and the burn instead, shown on that flight only
   parts.push(['boulders', createStones(plateauBoulders(drawn, course), rock, streamShown)]);
   parts.push(['stream', createStream(course, drawn, light, reducedMotion)]);
+  // s63 T7 (owner: "a rocky shore"): rounded rocks along the inlet's cliff toe, shown with the cove
+  parts.push(['inlet-rocks', createStones(inletToe(drawn), rock, inletShown)]);
   await yieldTask(); // the lantern room may draw between build steps (R216)
   // The life layer (plan M3 Task 6): gulls, bats, the flock, petals and dew in one sprite draw; First light's fish ring.
   parts.push(['life', createLife(light, surfaceWith(), reducedMotion)]);

@@ -40,6 +40,7 @@ import type { TierSettings } from '../quality/tiers';
 import { smoothstep as smoothstepJS } from '../shared/math';
 import { mulberry32 } from '../shared/random';
 import { GUST_TIMES, gustAt } from './gust';
+import { inletShown } from './inlet';
 import { FILL_SHARE, HEMI_INTENSITY, type LightUniforms } from './light';
 import type { WorldPart } from './part';
 import { CellCuller, groupByCell, PlantView } from './plantCells';
@@ -888,7 +889,7 @@ export function createMeadow(plants: Plants, light: LightUniforms, camera?: Came
   // the stops' own plants, then move 1's meadow (owner ROUTE_OWNER: no eye, so its flowers keep their near shape)
   // (s47, laptop A/B back to back: move 1 35.7 fps without it, 36.4 with it; move 2 45.9 / 47.2: no measurable cost)
   // s63 T6: then move 3's plateau (owner PLATEAU_OWNER, plateau.ts)
-  const owners = [...PLANT_STOPS, 'route', 'plateau'] as const;
+  const owners = [...PLANT_STOPS, 'route', 'plateau', 'inlet'] as const;
   const meshes = owners.flatMap((id, owner) => {
     const eye = STOPS.find((st) => st.id === id)?.cam;
     // Sunset's flowers stand taller (s33: from a 0.5 m eye they hid in the grass); only their stalks grow, not their heads
@@ -928,7 +929,7 @@ export function createMeadow(plants: Plants, light: LightUniforms, camera?: Came
         group.add(mesh);
         const slot = SLOT[shapeIndex] as number;
         const floor = FLOOR[shapeIndex] as number;
-        const stopIndex = id === 'route' ? -1 : id === 'plateau' ? -2 : STOP_IDS.indexOf(id);
+        const stopIndex = id === 'route' ? -1 : id === 'plateau' ? -2 : id === 'inlet' ? -3 : STOP_IDS.indexOf(id);
         return [{ mesh, g, n, culler, shapeIndex: slot, floor, stopIndex }];
       });
     });
@@ -954,11 +955,15 @@ export function createMeadow(plants: Plants, light: LightUniforms, camera?: Came
       let viewed = false;
       for (const m of meshes) {
         const w =
-          m.stopIndex === -2
-            ? plateauWeight(f.state)
-            : m.stopIndex < 0
-              ? routeWeight(f.state)
-              : plantWeight(f.state, m.stopIndex);
+          m.stopIndex === -3
+            ? inletShown(f.state)
+              ? 1
+              : 0
+            : m.stopIndex === -2
+              ? plateauWeight(f.state)
+              : m.stopIndex < 0
+                ? routeWeight(f.state)
+                : plantWeight(f.state, m.stopIndex);
         m.mesh.userData.weight = w;
         if (w > 0.001) {
           if (view && !viewed) {
