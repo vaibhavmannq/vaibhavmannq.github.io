@@ -1,6 +1,8 @@
 # Stage 3: the night in your hand (spec, s62, 2026-12-10)
 
-Status: **proposal, for the owner's approval before any code.** Written from code and docs only (see §12, "Not
+Status (s64): **approved ("Approve both, all defaults", s61 late); sessions 1 and 2 done.** T1-T5 (s62), T6-T11 (s64:
+the bar won over b and c, its place, release and curve kept, ranges set from sheet v3; D103-D105). Next: the phone
+round's fps, then session 3 (T12-T16). Was: proposal, for the owner's approval before any code. Written from code and docs only (see §12, "Not
 checked"). Builds on the north star (`2026-12-07-coast-north-star.md` §4.4, §5 row 3, §6 checks 4 and 5, §7), the
 repair plan's Phase F, D90, D93, D95, D59 and D47, and the technical budget (`2026-12-09-technical-budget.md`).
 

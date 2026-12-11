@@ -1,69 +1,74 @@
-# s64: CI green again; Stage 3 session 2 (the hand on the hour)
+# s64: CI green again; Stage 3 session 2 (the hour bar, settled by the owner)
 
-2026-12-11, the owner away (Remote Control). Branch `s64` in `.claude\worktrees\s63`, from `s63` (dd42e0b = live
-`world`). Spec `docs/superpowers/specs/2026-12-10-stage3-hour-in-hand.md` §9 session 2. Tools and outputs:
-`.superpowers/s64/`. Decision: D103 (my calls). Executed inline (no subagents).
+2026-12-11, the owner on the phone (Remote Control, and the dev server over the LAN). Branch `s64` in
+`.claude\worktrees\s63`, from `s63` (dd42e0b). Spec `docs/superpowers/specs/2026-12-10-stage3-hour-in-hand.md` §9
+session 2. Tools and outputs: `.superpowers/s64/`. Decisions: D103 (my calls), D104 and D105 (owner). Executed inline
+(no subagents).
+
+**State at the close:** `world` = 9effe5f (the CI fix only), pushed, CI green (check + e2e); `s64` = 54c2a66 + this
+close, pushed as a branch; /coast/ not redeployed (still s63). The hour bar is on `s64` only.
 
 ## Commits on `s64`
 
 | commit | what |
 |---|---|
-| 9effe5f | CI: the JS guard was red (411.5 kB gz over 410; s63's fixes +3.7 kB). `?aa=smaa` removed: no tier used it and SMAANode's lookup textures were ~37 kB. Now 374.6 kB |
-| 28ccbc8 | T6: the dial model, pure (`journey/hourDial.ts`), 16 unit tests |
-| 048bd88 | T7-T8: the hour bar (`overlay/hourUi.ts`), the wheel, Shift + arrows; `?hd=b` and `?hd=c` on the world; readiness (sky store `keep`/`has`, parts `missingAt`) |
-| b6b7524 | T11: the slider for assistive tech; words in `scenes.ts`; the hint names the gesture |
-| 5cbd5d8 | a second press on the thumb started a text selection and the browser cancelled the drag; fixed |
+| 9effe5f | CI: the JS guard was red (411.5 kB gz over the owner's 410; s63's fixes +3.7 kB). `?aa=smaa` removed (no tier used it; SMAANode's lookup textures ~37 kB). 374.6 kB. **On `world`** |
+| 28ccbc8 | T6: the hour dial, pure (`journey/hourDial.ts`) |
+| 048bd88 | T7-T8: the hour bar (`overlay/hourUi.ts`), wheel, Shift + arrows, readiness (sky store `keep`/`has`, `missingAt`), `?hd=b|c` |
+| b6b7524 | T11: the slider for assistive tech; the words in `scenes.ts` |
+| 5cbd5d8 | a second press on the thumb started a text selection; the browser cancelled the drag. Fixed |
+| e8a58c8 | docs: log, D103, HANDOVER |
+| 1757bf9, 77dff59, 38dab12 | D104: the bar won (`?hd=b|c` out), its place kept (`?hp` tried, out), release and curve kept (`?hs`, `?hc` out) |
+| 16a5c25 | D105: the owner's ranges from hour sheet v3; the inlet gets a bar |
+| 54c2a66 | docs |
 
-## What a visitor gets
+## What a visitor gets (on `s64`)
 
-At a calm rest (camera still, line shown, `CAPTION_DELAY`), the page dots give way to a thin bar just above the
+At a calm rest (camera still, the line shown, `CAPTION_DELAY`) the page dots give way to a thin bar just above the
 controls: a tick per named hour the place offers (its own brighter), a thumb lit by the hour (a crescent at night), the
-hour's word over the thumb while it turns (the rest's line steps aside and up 22 px). Drag or tap the bar; the wheel or
-a trackpad over the world (~260 px an hour, so ~3 notches); Shift + ← / → anywhere; on the focused bar ← → ↑ ↓,
-Page Up/Down, Home, End. On release it settles on the nearest named hour (`?hs=b`) in ~0.6 s. Go on, Back, Fly again:
-the hour eases home in ≤ 1 s as the flight leaves. Light between named hours lingers near each (`?hc=b`, soft curve).
-Ranges (first provisional from sheet v2; then set by the owner from sheet v3, D105): beach 0-3, cove 0-3, arch 0-4,
-falls 1-8, inlet 6-8. `?hr=all` offers every hour everywhere (review only).
+hour's word over the thumb while it turns (the rest's line steps aside, and up 22 px while the bar shows). Drag or tap
+the bar; the wheel or a trackpad over the world (260 px an hour, ~3 notches); Shift + ← / → anywhere at a rest; on the
+focused bar ← → ↑ ↓, Page Up/Down, Home, End. On release the hour settles on the nearest named hour in ~0.6 s; the light
+lingers near each named hour (`softHour`, linger 0.6). Go on, Back, Fly again: the hour eases home in ≤ 1 s as the
+flight leaves. Rest 0's hint: "… drag to look around · scroll to turn the hour" (phone: "slide the bar to turn the
+hour"). `?hr=all` offers every hour everywhere (review and sheet tools only; the one prototype switch left).
+
+Ranges (D105): beach Golden-Blue hour (0-3), cove Golden-Blue hour (0-3), arch Golden-Night (0-4), falls Sunset-Sunrise
+(1-8), inlet Before dawn-Sunrise (6-8).
 
 ## Proof
 
-- Gate on `s64`: vitest 631/631, tsc, Biome 0 errors, `npm run build`, **`npm run size` 378.3 kB / 410** (now part of
-  the gate: s63 never ran it and CI went red).
-- Laptop (quiet Chrome, `?tier=low`, all after stage B): programs stay 71 at every rest through two full sweeps, also
-  with `?hr=all` (budget 72): no drag compiles anything. Second sweeps: 0 frames > 50 ms at the beach, arch, falls,
-  inlet (all hours); the cove has 4 frames of 50-51 ms around Dusk (its steady cost there, ~20 fps, not a hitch).
-  Slow frames seen in early runs were the load's tail (the far wave), not the hour.
-- Keyboard only at all five rests (`keys.mjs`): Tab from Go on lands on the bar, values settle ("Deep midnight at the
-  falls"), Enter on the bar does not go on, Shift + → is said once in the live region, the slider's own keys are not
-  said twice; the inlet shows no bar.
-- `?hd=b`: a world drag turns the hour (2 hours across half the width), look-around off, a click still goes on.
-  `?hd=c`: a plain drag looks, hold 0.5 s then drag turns the hour, Shift + drag at once. Mouse only.
-- Clip sent to the phone: `.superpowers/s64/hour-bar-falls.mp4` (the falls, Night to Sunrise and back).
+- Gate at the close: vitest 627/627, tsc, Biome 0 errors, `npm run build`, **`npm run size` 377.7 kB / 410** (size is
+  in the gate from now: s63 never ran it and CI went red).
+- CI on `world` 9effe5f: green, both jobs (run 48822301055).
+- Laptop (quiet Chrome, `?tier=low`, after stage B): programs stay 71 at every rest through two full sweeps, also with
+  `?hr=all` (budget 72): no drag compiles anything. Second sweeps: 0 frames > 50 ms at the beach, arch, falls, inlet;
+  the cove has 4 frames of 50-51 ms around Dusk (its steady cost there, ~20 fps, not a hitch). Slow frames in early
+  runs were the load's tail (the far wave), not the hour (`hourcensus.mjs`, `prof.mjs`).
+- Keyboard only at all five rests (`keys.mjs`): Tab reaches the bar after the controls (two Tabs at the last rest,
+  Share is between), values settle ("Deep midnight at the falls"), Enter on the bar does not go on, Shift + → is said
+  once in the live region, the slider's own keys are not said twice. Rechecked at the falls and the inlet after D105.
+- Clip sent to the phone: `.superpowers/s64/hour-bar-falls.mp4`. Hour sheet v3: `.superpowers/s64/hour-sheet-v3-r*.jpg`
+  (one per place), `hour-sheet-v3.jpg` (overview), marks `hour-marks-v3.md`, tool `sheet3.mjs` + `sheet3.py`.
+- The owner tried `?hd`, `?hp`, `?hs`, `?hc` on his phone over the LAN (WebGL2 there, not WebGPU) and picked (D104).
 
 ## Not checked
 
-- **The phone** (not on USB): touch on the bar, `?hd=b` two-finger look, `?hd=c` long press, fps while dragging.
-- NVDA itself (the ARIA was read back by script, not heard). TalkBack.
-- A pixel look proof with no drag: not run. By construction the frame is unchanged (with the hour home `whenFor` is
-  `whenOf`, and the sky hold list at a rest is the same list), but nothing measured it.
-- e2e locally (CI runs it on push).
-- Sky memory with the range kept: up to 6 skies (48 MiB) at the falls and arch, not measured on the phone.
+- **Phone fps while dragging** (the phone was never on USB; his LAN tries were WebGL2). Sky memory with the range kept
+  (up to 6 skies, 48 MiB at the falls) not measured on the phone.
+- NVDA and TalkBack themselves (the ARIA was read back by script, not heard).
+- A pixel look proof with no drag. By construction the frame is unchanged (with the hour home `whenFor` is `whenOf`;
+  the sky hold list at a rest is the same list), but nothing measured it.
+- e2e locally for `s64` (CI ran it for `world` 9effe5f only; `s64` runs it when it reaches `world`).
 
-## After the close (D104)
+## Open (carry to s65)
 
-The owner tried `?hd` on his phone over the LAN: the bar (a) "felt most natural"; b and c removed. He wants to play
-with its place: `?hp=b|c` built, he kept a (just above the controls), `?hp` removed. `world` = 9effe5f (the CI fix only), pushed; `s64` pushed as a branch.
-
-Then hour sheet v3 from today's build (`.superpowers/s64/hour-sheet-v3-r*.jpg`, `sheet3.mjs`, marks
-`hour-marks-v3.md`) and the owner's ranges (D105): beach 0-3, cove 0-3, arch 0-4, falls 1-8, inlet 6-8 (now has a bar).
-Checked live by keyboard at the falls and inlet.
-
-## Open (carry)
-
-- T10's rest: `?hs`/`?hc` kept at their defaults by the owner (D104), params out; still the phone fps. Also his word on
-  the ranges (look at sheet v2 at full size; s63 changed the arch, inlet and move 3 after it, so a sheet v3 at the
-  changed rests may be needed first).
-- Session 3 (T12-T16): the fixable cells, stay, postcard, gate, close.
-- From s63: the inlet descent's turf smear; the phone unmeasured.
-- Nits seen: at the falls at Night the thumb's word sits over the near lantern; the project lanterns by day still read
-  as orange boxes (sheet v2 fault 6).
+- Phone round on USB: fps while dragging at each rest (§7 budgets), sky memory, TalkBack.
+- Session 3 (T12-T16): the hours left out (D105: the beach's night aurora edge and shore line, the cove's day-green
+  foliage at night, the arch's deep-midnight moon blob, the falls' golden lanterns on glare, the inlet's night and deep
+  midnight); each fix may open a range, the owner's word per cell. Then stay, postcard, gate, close.
+- From s63: the inlet descent's turf smear.
+- Nits: at the falls at Night the thumb's word sits over the near lantern; the project lanterns by day read as orange
+  boxes; the beach at Sunrise shows no sun (reads as first light).
+- `hourDial.ts` keeps `stay` and `flick` releases (tested, unused by the bar since D104); drop them if stay (T13) does
+  not need them.
