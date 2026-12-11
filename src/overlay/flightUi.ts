@@ -9,6 +9,7 @@
  * path the same controls walk five stills, one per rest (`stillsMode`).
  */
 import type { Phase } from '../journey/flight';
+import { hourGestureFrom } from '../journey/hourGesture';
 import { END_CARD, REST_CAPTIONS, REST_STILLS } from '../journey/scenes';
 
 export interface FlightControls {
@@ -103,8 +104,21 @@ export function mountFlightUi(): FlightUi {
   const dotsEl = $('.flight-dots');
   const credit = $<HTMLAnchorElement>('.fc-credit');
   const stillImgs = Array.from(root.querySelectorAll<HTMLImageElement>('.rest-still'));
-  if (coarse()) hint.textContent = 'Tap to go on · drag to look around';
-  else hint.innerHTML = '<kbd>→</kbd> go on · <kbd>←</kbd> back · drag to look around';
+  // s64: the hour's gesture joins the hint (Stage 3 §4.3; `?hd` for the owner's round)
+  const hd = hourGestureFrom(new URLSearchParams(location.search).get('hd'));
+  const hourHint = {
+    a: coarse()
+      ? ['drag to look around', 'slide the bar to turn the hour']
+      : ['drag to look around', 'scroll to turn the hour'],
+    b: coarse()
+      ? ['drag to turn the hour', 'two fingers to look around']
+      : ['drag to turn the hour', 'right-drag to look around'],
+    c: coarse()
+      ? ['drag to look around', 'hold, then drag to turn the hour']
+      : ['drag to look around', 'Shift + drag to turn the hour'],
+  }[hd].join(' · ');
+  if (coarse()) hint.textContent = `Tap to go on · ${hourHint}`;
+  else hint.innerHTML = `<kbd>→</kbd> go on · <kbd>←</kbd> back · ${hourHint}`;
   let isReady = false;
   let uiMarked = false;
   // B8 (s55): a screen reader hears when Go on can be pressed; a keyboard visitor finds focus on it (a pointer visitor

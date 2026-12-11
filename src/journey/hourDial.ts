@@ -155,7 +155,7 @@ export function stepDial(d: Dial, dt: number): Dial {
     const e = Math.exp(-OMEGA * dt);
     const x = (x0 + c * dt) * e;
     const v = (d.v - OMEGA * c * dt) * e;
-    if (Math.abs(x) < 1e-4 && Math.abs(v) < 1e-3) return { ...d, h: d.target, v: 0, mode: 'rest' };
+    if (Math.abs(x) < 5e-3 && Math.abs(v) < 0.05) return { ...d, h: d.target, v: 0, mode: 'rest' };
     return { ...d, h: clampTo(d, d.target + x), v };
   }
   return d;

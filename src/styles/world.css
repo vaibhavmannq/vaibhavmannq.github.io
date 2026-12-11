@@ -1361,3 +1361,12 @@ html.has-hour-bar:has(.hour-bar.is-talking) .flight-caption {
     animation: none;
   }
 }
+/* the hour bar's words for assistive tech only (§4.9) */
+.hb-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

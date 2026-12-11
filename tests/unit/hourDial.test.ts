@@ -156,3 +156,12 @@ describe('the hour dial', () => {
     expect(Number.isFinite(d.v)).toBe(true);
   });
 });
+
+describe('the hour dial settles', () => {
+  it('a key step is still (settled, exactly on the hour) within 0.8 s', () => {
+    let d = keyStep(ready(0), 1);
+    for (let i = 0; i < 48; i++) d = stepDial(d, 1 / 60);
+    expect(d.mode).toBe('rest');
+    expect(d.h).toBe(1);
+  });
+});

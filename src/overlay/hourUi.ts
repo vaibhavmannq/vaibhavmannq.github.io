@@ -28,19 +28,7 @@ import {
   stepDial,
 } from '../journey/hourDial';
 import { HOURS_PER_WIDTH } from '../journey/hourGesture';
-
-/** The named hours' words (STOP_IDS order). */
-export const HOUR_WORDS = [
-  'Golden hour',
-  'Sunset',
-  'Dusk',
-  'Blue hour',
-  'Night',
-  'Midnight',
-  'Before dawn',
-  'First light',
-  'Sunrise',
-] as const;
+import { HOUR_WORDS, hourSentence, hourText } from '../journey/scenes';
 
 /** The hours a moon marks the thumb (night, midnight, before dawn). */
 const MOON_HOURS = new Set([4, 5, 6]);
@@ -85,13 +73,26 @@ export function mountHourUi(parent: HTMLElement): HourUi {
   bar.hidden = true;
   bar.tabIndex = 0;
   bar.setAttribute('role', 'slider');
-  bar.setAttribute('aria-label', 'Hour');
+  bar.setAttribute('aria-label', 'Time of day');
+  bar.setAttribute('aria-describedby', 'hb-desc');
   bar.setAttribute('aria-orientation', 'horizontal');
   bar.setAttribute('aria-keyshortcuts', 'Shift+ArrowLeft Shift+ArrowRight');
   bar.innerHTML =
     '<div class="hb-track" aria-hidden="true"><div class="hb-ready"></div><div class="hb-ticks"></div>' +
-    '<div class="hb-thumb"><span class="hb-word"></span></div></div>';
-  parent.append(bar);
+    '<div class="hb-thumb"><span class="hb-word"></span></div></div>' +
+    '<p id="hb-desc" class="hb-sr"></p>';
+  // in the tab order right after Go on (§4.9)
+  const nav = parent.querySelector('.flight-bar');
+  if (nav) nav.after(bar);
+  else parent.append(bar);
+  // a pointer, wheel or Shift-arrow change is said once, after it settles (the focused slider's own are read by the
+  // screen reader from its value text: no double speech)
+  const live = document.createElement('p');
+  live.className = 'hb-sr';
+  live.setAttribute('aria-live', 'polite');
+  parent.append(live);
+  const desc = bar.querySelector('#hb-desc') as HTMLElement;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const track = bar.querySelector('.hb-track') as HTMLElement;
   const ticks = bar.querySelector('.hb-ticks') as HTMLElement;
   const thumb = bar.querySelector('.hb-thumb') as HTMLElement;
@@ -115,6 +116,9 @@ export function mountHourUi(parent: HTMLElement): HourUi {
   let shownReady = '';
   let shownVal = -1;
   let showing = false;
+  /** the change in hand came from a pointer, the wheel or Shift + arrows: say it once it settles */
+  let say = false;
+  let lastMode: Dial['mode'] = 'rest';
   /** the hour a world drag started from (NaN: none) */
   let worldFrom = Number.NaN;
   /** a world drag holds the hour like a finger on the bar (its own id, never a real pointer's) */
@@ -133,6 +137,7 @@ export function mountHourUi(parent: HTMLElement): HourUi {
     bar.setPointerCapture(e.pointerId);
     want = hourAtX(e.clientX);
     letGo = false;
+    say = true;
     wordUntil = Number.POSITIVE_INFINITY;
   });
   bar.addEventListener('pointermove', (e) => {
@@ -159,10 +164,11 @@ export function mountHourUi(parent: HTMLElement): HourUi {
       const px = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
       const now = performance.now();
-      if (now - wheelAt > WHEEL_IDLE_MS || dial.mode !== 'drag') wheelH = dial.h;
+      if (now - wheelAt > WHEEL_IDLE_MS) wheelH = dial.h; // a new turn of the wheel starts from the hour shown
       wheelAt = now;
       wheelH = Math.min(dial.readyHi, Math.max(dial.readyLo, wheelH + (px * unit) / WHEEL_PX_PER_HOUR));
       want = wheelH;
+      say = true;
       letGo = false;
       wordUntil = Number.POSITIVE_INFINITY;
     },
@@ -173,8 +179,8 @@ export function mountHourUi(parent: HTMLElement): HourUi {
   window.addEventListener('keydown', (e) => {
     if (!dial || !showing || e.metaKey || e.ctrlKey || e.altKey) return;
     const onBar = e.target === bar;
-    const back = e.code === 'ArrowLeft' || (onBar && e.code === 'ArrowDown');
-    const on = e.code === 'ArrowRight' || (onBar && e.code === 'ArrowUp');
+    const back = e.code === 'ArrowLeft' || (onBar && (e.code === 'ArrowDown' || e.code === 'PageDown'));
+    const on = e.code === 'ArrowRight' || (onBar && (e.code === 'ArrowUp' || e.code === 'PageUp'));
     if ((back || on) && (onBar || e.shiftKey)) {
       e.preventDefault();
       keySteps += on ? 1 : -1;
@@ -182,6 +188,7 @@ export function mountHourUi(parent: HTMLElement): HourUi {
       e.preventDefault();
       jump = e.code === 'Home' ? dial.readyLo : dial.readyHi;
     } else return;
+    say = !onBar;
     wordUntil = performance.now() + WORD_MS;
   });
 
@@ -216,10 +223,19 @@ export function mountHourUi(parent: HTMLElement): HourUi {
       thumb.classList.toggle('is-moon', MOON_HOURS.has(named));
     }
     bar.classList.toggle('is-talking', now < wordUntil);
-    if (named !== shownVal) {
+    // the value changes for assistive tech only when the named hour changes or the hour settles, never every frame
+    const settled = d.mode === 'rest' && lastMode !== 'rest';
+    lastMode = d.mode;
+    if (named !== shownVal || settled) {
       shownVal = named;
-      bar.setAttribute('aria-valuenow', String(named));
-      bar.setAttribute('aria-valuetext', HOUR_WORDS[named] ?? '');
+      const text = hourText(rest, d.h);
+      bar.setAttribute('aria-valuenow', d.h.toFixed(2));
+      bar.setAttribute('aria-valuetext', text);
+      desc.textContent = hourSentence(rest, named);
+      if (settled && say) {
+        live.textContent = text;
+        say = false;
+      }
     }
     const ready = `${d.readyLo}|${d.readyHi}`;
     if (ready !== shownReady) {
@@ -261,9 +277,12 @@ export function mountHourUi(parent: HTMLElement): HourUi {
         // input only while the bar is offered
         if (!Number.isNaN(want)) dial = drag(dial, want);
         if (letGo) dial = release(dial, how);
+        const keyed = keySteps !== 0 || jump !== null;
         for (; keySteps > 0; keySteps--) dial = keyStep(dial, 1);
         for (; keySteps < 0; keySteps++) dial = keyStep(dial, -1);
         if (jump !== null) dial = { ...dial, mode: 'settle', target: jump };
+        // reduced motion: a key's step is there at once (a drag still follows the hand)
+        if (keyed && reduced.matches) dial = { ...dial, h: dial.target, v: 0, mode: 'rest' };
       } else if (!isHome(dial) && dial.mode !== 'home') dial = goHome(dial, false); // the flight left: ease home (≤ 1 s)
       want = Number.NaN;
       letGo = false;
@@ -284,6 +303,7 @@ export function mountHourUi(parent: HTMLElement): HourUi {
       if (!dial || !showing) return false;
       worldFrom = dial.h;
       pointerId = WORLD_ID;
+      say = true;
       want = dial.h;
       wordUntil = Number.POSITIVE_INFINITY;
       return true;
