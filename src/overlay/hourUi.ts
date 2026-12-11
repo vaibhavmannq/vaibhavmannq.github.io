@@ -11,8 +11,8 @@
  * The dial itself is pure (`journey/hourDial.ts`). An hour is offered once its sky is decoded and its parts have joined
  * (`readyFor`); the track past the ready edge is dim and the bar `aria-busy` (§4.5).
  *
- * Prototype switches for the owner (§8): `?hs=a|b|c` on release (stay, the nearest named hour (default),
- * a flick carries on); `?hr=all` every hour at every rest (review and sheet tools only).
+ * On release the hour settles on the nearest named hour (owner, D104). `?hr=all` offers every hour at every rest (review
+ * and sheet tools only).
  */
 import {
   type Dial,
@@ -53,11 +53,10 @@ export interface HourUi {
   wanted(): readonly number[];
 }
 
-const releaseFrom = (v: string | null): Release => (v === 'a' ? 'stay' : v === 'c' ? 'flick' : 'nearest');
-
 export function mountHourUi(parent: HTMLElement): HourUi {
   const q = new URLSearchParams(location.search);
-  const how = releaseFrom(q.get('hs'));
+  /** on release the hour settles on the nearest named hour (owner, D104: `?hs=b` over stay and flick) */
+  const how: Release = 'nearest';
   const all = q.get('hr') === 'all';
 
   const bar = document.createElement('div');

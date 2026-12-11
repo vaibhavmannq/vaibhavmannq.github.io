@@ -669,8 +669,6 @@ export async function boot(): Promise<App> {
   let hourLetGo = HOUR_HELD === null;
   // s64 (Stage 3 T7-T8): the hour bar at a rest (overlay/hourUi.ts); not in the stills walk (no world to light)
   const hourUi = stillsWalk ? null : mountHourUi(document.querySelector('.flight-ui') as HTMLElement);
-  /** `?hc=a`: the light follows the dragged hour linearly; default (b) the soft curve that lingers near named hours */
-  const hourCurve = new URLSearchParams(location.search).get('hc') === 'a' ? (h: number) => h : softHour;
   /** the hour the bar holds this frame (null: home, the journey's own) */
   let dialHour: number | null = null;
   let keptSkies = '';
@@ -685,7 +683,7 @@ export async function boot(): Promise<App> {
     !hourLetGo && HOUR_HELD !== null && st.kind === 'stop'
       ? whenAt(HOUR_HELD)
       : dialHour !== null
-        ? whenAt(hourCurve(dialHour))
+        ? whenAt(softHour(dialHour)) // the light lingers near each named hour (owner, D104: `?hc=b` over linear)
         : whenOf(st);
   const setHourTint = (w: When) => {
     const a = HOUR_TINT[w.a] ?? HOUR_TINT[0];

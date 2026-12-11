@@ -856,5 +856,6 @@ beach). Measured: 71 programs at every rest through every hour; second sweeps cl
 "this felt most natural - Hour bar (a) ... we can play with it's positioning though". Options b and c removed (the
 world's look-around is s63's code again). Its place: `?hp=b` (a wide strip at the bottom edge, the controls lifted
 14 px) and `?hp=c` (top centre over the sky) built beside today's (a, just above the controls); he picked a ("a, now
-(just above the controls)"), `?hp` removed. "push the CI fix and s64": `world` fast-forwarded to 9effe5f (the CI fix only) and pushed; `s64` pushed
+(just above the controls)"), `?hp` removed. Release and curve: "hs b and hc b feel right, keep defaults" (the nearest
+named hour; the light lingers near each); `?hs`, `?hc` removed. "push the CI fix and s64": `world` fast-forwarded to 9effe5f (the CI fix only) and pushed; `s64` pushed
 as a branch; /coast/ not redeployed.

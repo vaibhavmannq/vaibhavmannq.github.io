@@ -104,7 +104,7 @@ export function drag(d: Dial, x: number): Dial {
 /** How far a flick carries: the speed at release times this, seconds. */
 const FLICK_S = 0.35;
 
-/** The finger lets go (`?hs`): stay where let go, ease to the nearest named hour, or carry a flick on and settle. */
+/** The finger lets go: stay where let go, ease to the nearest named hour (the bar's, owner D104), or carry a flick on. */
 export function release(d: Dial, how: Release): Dial {
   if (d.mode !== 'drag') return d;
   if (how === 'stay') return { ...d, mode: 'rest', v: 0, target: d.h };

@@ -40,7 +40,7 @@ export function whenOf(s: FrameState): When {
 
 /**
  * Pure: a continuous hour `h` (0 = Golden … 8 = Sunrise) as a `When`: the named hours are the integers, between two
- * the light and the sky blend linearly (the curve is a later choice, `?hc`). Out of range is clamped.
+ * the light and the sky blend linearly (the bar shapes `h` first with `softHour`, owner D104). Out of range is clamped.
  */
 export function whenAt(h: number): When {
   const x = Math.min(LAST_HOUR, Math.max(0, Number.isFinite(h) ? h : 0));
@@ -54,7 +54,7 @@ export function whenAt(h: number): When {
 export const HOUR_LINGER = 0.6;
 
 /**
- * Pure (s64, Stage 3 §4.2, `?hc=b`, the default): the hour the light shows for a dragged hour `h`. The named hours stay
+ * Pure (s64, Stage 3 §4.2; owner D104 over linear): the hour the light shows for a dragged hour `h`. The named hours stay
  * where they are; between two the light turns slowly near each and quicker in the middle, so a drag rests on the
  * named looks rather than the blends. Monotonic for `linger` < 1.
  */

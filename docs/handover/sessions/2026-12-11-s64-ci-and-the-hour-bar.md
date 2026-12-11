@@ -56,7 +56,7 @@ with its place: `?hp=b|c` built, he kept a (just above the controls), `?hp` remo
 
 ## Open (carry)
 
-- T10's rest: his pick of `?hs=a|b|c`, `?hc=a|b`; winners into source, params out. Also his word on
+- T10's rest: `?hs`/`?hc` kept at their defaults by the owner (D104), params out; still the phone fps. Also his word on
   the ranges (look at sheet v2 at full size; s63 changed the arch, inlet and move 3 after it, so a sheet v3 at the
   changed rests may be needed first).
 - Session 3 (T12-T16): the fixable cells, stay, postcard, gate, close.
