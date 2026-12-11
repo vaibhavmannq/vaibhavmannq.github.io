@@ -8,7 +8,7 @@ not required reading; dig into them only when a decision needs its context.
 
 Last updated: 2026-12-12, **s65: the phone drag fixed, the hours left out and stay built (D106); stopped by the owner
 mid-session 3.** Log: `docs/handover/sessions/2026-12-11-s65-phone-drag-and-the-hours-left-out.md` (read "Open" and "Not
-checked" first). Branch `s65` (on `s64`), **not pushed**; `world` = 9effe5f; /coast/ still s63. Waiting on the owner: his
+checked" first). Branch `s65` (on `s64`) pushed as a branch (owner: "go ahead"); `world` = 9effe5f; /coast/ still s63. Waiting on the owner: his
 word per T12 cell (four before/after clips sent to his phone, `.superpowers/s65/clips/t12-r*.mp4`), then the ranges.
 Stay is built but untried in a browser. Gate green (632 tests, 378.6 kB). Next: prompt `.superpowers/coord/PROMPT-s66.md`.
 Before that: 2026-12-11, **s64: CI green again; Stage 3's second session done, the hour bar settled by the owner

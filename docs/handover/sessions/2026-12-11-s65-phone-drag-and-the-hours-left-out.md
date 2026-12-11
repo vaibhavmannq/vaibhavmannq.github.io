@@ -4,7 +4,7 @@
 `docs/superpowers/specs/2026-12-10-stage3-hour-in-hand.md` §9 session 3. Tools and outputs: `.superpowers/s65/`.
 Decision: D106 (my calls). Inline, no subagents. Stopped by the owner ("let's stop after this") mid-session 3.
 
-## Commits on `s65` (not pushed)
+## Commits on `s65` (pushed as a branch after the close, owner: "go ahead")
 
 | commit | what |
 |---|---|
