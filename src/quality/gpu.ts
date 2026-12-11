@@ -38,7 +38,7 @@ export const STRONG_BENCH_MS = 2;
  * the middle looks for their heat and battery).
  */
 export function strongGpu(gpu: GpuHints | null): boolean {
-  if (!gpu || gpu.backend !== 'webgpu' || gpu.coarsePointer || gpu.benchMs === null) return false;
+  if (gpu?.backend !== 'webgpu' || gpu.coarsePointer || gpu.benchMs === null) return false;
   return gpu.benchMs <= STRONG_BENCH_MS;
 }
 

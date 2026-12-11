@@ -53,8 +53,11 @@ type F = Node<'float'>;
 
 /** s36: the new reeds' light (Task 20f), a third of the agent's first value. */
 const REED_LIGHT = 0.25;
-export const FIREFLIES = 72;
+/** s63 T5: spread over the whole bowl now, so more of them (one instanced draw of 2 px points: cheap). */
+export const FIREFLIES = 110;
 export const REEDS = 170;
+/** s63 T5: the fireflies' light (s51: 3.2 on an amber glow 3.5-12 px wide; owner: too bright) */
+export const FLY_GAIN = 2.2;
 /** A flash: on about ¾ s (book §6: one flash of ~¾ s every 5–6 s, measured 5.9 ± 0.6 s). */
 export const FLASH_S = 0.75;
 const NIGHT = STOP_IDS.indexOf('night');
@@ -65,15 +68,17 @@ export function flashPeriod(seed: number): number {
 }
 
 /**
- * Pure: a firefly's brightness at time t (s): a faint glow between flashes, and a flash of FLASH_S once per period
- * that rises fast and fades slower, its phase set by the seed so no two blink together.
+ * Pure: a firefly's brightness at time t (s), 0..1: a flash of FLASH_S once per period that rises fast and fades slower,
+ * its phase set by the seed so no two blink together, and dark in between (s63 T5, owner: "should blink"; Photinus: dark
+ * between flashes; s37's faint glow between them read as always on). With reduced motion, no flashes: a slow fade
+ * between 0.1 and 0.5 over 9-12 s, each its own.
  */
-export function fireflyLight(t: number, seed: number): number {
+export function fireflyLight(t: number, seed: number, reduced = false): number {
+  if (reduced) return 0.3 + 0.2 * Math.sin((2 * Math.PI * t) / (9 + 3 * seed) + seed * 6.28);
   const period = flashPeriod(seed);
   const p = (((t + seed * 37.1) % period) + period) % period;
-  if (p > FLASH_S) return 0.05;
-  const k = p / FLASH_S;
-  return 0.05 + 0.95 * Math.sin(Math.PI * k ** 0.6);
+  if (p > FLASH_S) return 0;
+  return Math.sin(Math.PI * (p / FLASH_S) ** 0.6);
 }
 
 /** How much of Night is in the frame: 1 at the stop, falling over the flights either side. */
@@ -97,23 +102,24 @@ export function fireflyWeight(state: { a: number; b: number; hourWeight: number 
 const cam = () => ({ x: SHOTS.night.cam[0], y: SHOTS.night.cam[1], yaw: SHOTS.night.look[0] });
 
 /**
- * Pure: where each firefly lives (coast axes), and its seed: over the near shallows and the drums in front of the
- * stop, 2.5–18 m out across the view, 0.3–2 m over the water (book §6: low, a metre or so over the plants). Inside the
- * bowl only.
+ * Pure: where each firefly lives (coast axes), and its seed. s63 T5 (owner: "all in one clump"; long exposures of real
+ * fireflies: spread through the grass and up into the trees): ~70 % anywhere over the pool and its banks, 0.3-2.5 m up
+ * (low, the book's "a metre or so over the plants"), the rest along the walls' foot among the ledges and bushes, 2.5-7 m
+ * up. Inside the bowl only.
  */
 export function fireflyHomes(n = FIREFLIES): Float32Array {
   const r = mulberry32(61);
-  const c = cam();
   const out = new Float32Array(n * 4);
   let i = 0;
   while (i < n) {
-    const a = ((c.yaw + (r() - 0.5) * 110) * Math.PI) / 180;
-    const d = 2.5 + 15.5 * r() ** 1.6;
-    const x = c.x + Math.sin(a) * d;
-    const y = c.y + Math.cos(a) * d;
-    const az = (Math.atan2(x - BOWL.x, y - BOWL.y) * 180) / Math.PI;
-    if (Math.hypot(x - BOWL.x, y - BOWL.y) > wallRadius(az) - 1.5) continue;
-    out.set([x, y, 0.3 + 1.7 * r() ** 1.5, r()], i * 4);
+    const az = 360 * r();
+    const wall = wallRadius(az);
+    const ledge = i % 10 >= 7;
+    const d = ledge ? wall - 1.5 - 4.5 * r() : (wall - 1.5) * Math.sqrt(r());
+    if (d < 1) continue;
+    const a = (az * Math.PI) / 180;
+    const z = ledge ? 2.5 + 4.5 * r() : 0.3 + 2.2 * r() ** 1.5;
+    out.set([BOWL.x + Math.sin(a) * d, BOWL.y + Math.cos(a) * d, z, r()], i * 4);
     i++;
   }
   return out;
@@ -162,19 +168,12 @@ export function reedPlants(n = REEDS): Float32Array {
  * foot, and the drums within ROUND_NEAR m of the eye are rounded stones (bowl.ts).
  */
 export const NIGHT_REEDS_ON = true;
-/** Task 20g (gap 6): warm bokeh discs near the lens, trails far; off, M5's fireflies (2–3 px specks) kept (s36 brutal
- * review: hard-edged discs like soap bubbles, too big and too many). */
-export const NIGHT_FLIES_ON = false;
-
 /** The clumped reeds at the high tier (D54: low draws a share of every clump, never fewer clumps). */
 export const CLUMP_BLADES = 800; // s37 (finish plan §3 Night 2): sparser (was 1500)
 /** The share of CLUMP_BLADES each tier draws: low a complete picture first, denser up the tiers. */
 export function reedShare(grass: number): number {
   return Math.min(1, Math.max(0.5, grass));
 }
-/** Near-lens fireflies (bokeh discs) among the FIREFLIES. */
-export const FLY_NEAR = 10;
-
 /**
  * Pure (Task 20f; render out3 night_hybrid_vivid: dense teal blades fanning from clumps in both bottom corners; s31's
  * left view: a black buttress over black water): the clumps, [x, y (coast), spread (m), tallest (m), blades' share].
@@ -263,27 +262,10 @@ export function reedClumps(n = CLUMP_BLADES): Float32Array {
   return out;
 }
 
-/**
- * Pure (Task 20g; owner `fireflies` photos: soft discs near the lens): fireflyHomes, with the first FLY_NEAR moved to
- * 0.9–3 m in front of the eye, across the lower view (their discs read as the lens's blur, not as big bugs).
- */
-export function fireflyHomesNear(n = FIREFLIES): Float32Array {
-  const out = fireflyHomes(n);
-  const r = mulberry32(79);
-  const c = cam();
-  for (let i = 0; i < Math.min(FLY_NEAR, n); i++) {
-    const a = ((c.yaw + (r() - 0.5) * 70) * Math.PI) / 180;
-    const d = 0.9 + 2.1 * r();
-    out.set([c.x + Math.sin(a) * d, c.y + Math.cos(a) * d, 0.35 + 1.0 * r(), out[i * 4 + 3] as number], i * 4);
-  }
-  return out;
-}
-
 /** Where the pointer last met the water at Night (three.js x, z) and when (s); boot.ts writes it, the part reads it. */
 export const nightLure = { x: 0, z: 0, atS: -1e9 };
 
 export function createNightLife(reduced: boolean): WorldPart {
-  const newFlies = NIGHT_FLIES_ON;
   const newReeds = NIGHT_REEDS_ON;
   const group = new Group();
   const weight = uniform(0);
@@ -293,7 +275,7 @@ export function createNightLife(reduced: boolean): WorldPart {
   const pxAngle = uniform(0.001);
 
   // --- fireflies: one sprite draw
-  const homes = newFlies ? fireflyHomesNear() : fireflyHomes();
+  const homes = fireflyHomes();
   const fg = new InstancedBufferGeometry();
   fg.setAttribute(
     'position',
@@ -308,17 +290,24 @@ export function createNightLife(reduced: boolean): WorldPart {
     sin(seed.mul(91.7).add(k * 13.1))
       .mul(43758.5453)
       .fract() as F;
-  // the flash clock (fireflyLight's twin)
+  // the flash clock (fireflyLight's twin): dark between flashes; with reduced motion a slow fade, no flash
   const period = seed.mul(1.2).add(5.3);
   const ph = time.add(seed.mul(37.1)).mod(period);
   const k = ph.div(FLASH_S).clamp(0, 1);
-  const on = step(ph, float(FLASH_S));
-  const glow = float(0.05).add(on.mul(sin(k.pow(0.6).mul(Math.PI))).mul(0.95));
+  const on = reduced ? float(0) : step(ph, float(FLASH_S));
+  const glow: F = reduced
+    ? (sin(
+        time
+          .mul(Math.PI * 2)
+          .div(seed.mul(3).add(9))
+          .add(seed.mul(6.28)),
+      )
+        .mul(0.2)
+        .add(0.3) as F)
+    : (on.mul(sin(k.pow(0.6).mul(Math.PI))) as F);
   // a slow wander, 0.3–0.6 m/s, and the rising swoop of a flash (book §6)
   const wanderT = time.mul(h(1).mul(0.08).add(0.05));
   const homeXyz = vec3(home.x, home.z, home.y.negate());
-  // Task 20g: the near-lens ones wander less (a 1.8 m wander would bring one into the eye)
-  const reach = newFlies ? smoothstep(1.5, 5, homeXyz.sub(cameraPosition).length()).mul(0.75).add(0.25) : float(1);
   const wander = reduced
     ? vec3(0)
     : vec3(
@@ -327,77 +316,30 @@ export function createNightLife(reduced: boolean): WorldPart {
           .mul(0.35)
           .add(on.mul(k).mul(0.3)),
         cos(wanderT.mul(0.8).add(h(4).mul(6.28))).mul(1.8),
-      ).mul(reach);
+      );
   const own = homeXyz.add(wander);
   // toward the pointer: each its own share of the way and its own place in a loose swarm round it (R94)
   const swarm = vec3(h(5).sub(0.5).mul(4), h(6).mul(1.2).add(0.4), h(7).sub(0.5).mul(4));
   const follow = lureW.mul(h(8).mul(0.6).add(0.3));
   const at = mix(own, lureAt.add(swarm).add(wander.mul(0.5)), follow);
   const dist = at.sub(cameraPosition).length();
-  let fm: SpriteNodeMaterial;
-  if (!newFlies) {
-    fm = new SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
-    fm.positionNode = at;
-    const px = mix(float(3.5), float(12), glow).add(smoothstep(6, 1.5, dist).mul(5));
-    // s37 (finish plan §3 Night 3; the render: warm round glows with soft halos): the quad 2.8x the core, a halo round
-    // it, warmer (the halo amber, the core pale gold) instead of a bare yellow-green dot
-    const HALO_ROOM = 2.8;
-    fm.scaleNode = vec2(px.mul(HALO_ROOM).mul(dist).mul(pxAngle));
-    const q = uv()
-      .sub(0.5)
-      .mul(2 * HALO_ROOM);
-    const core = exp(dot(q, q).mul(-7));
-    const halo = exp(dot(q, q).mul(-0.55)).mul(0.22);
-    const col = mix(vec3(1.0, 0.72, 0.22), vec3(1.0, 0.95, 0.72), core.mul(glow));
-    fm.colorNode = col.mul(core.add(halo)).mul(glow).mul(weight).mul(3.2);
-    fm.opacityNode = float(1);
-  } else {
-    // Task 20g (gap 6; render: warm round glows with halos; owner `fireflies`: soft discs near the lens, thin streaks
-    // farther, yellow-green). Depth written where the glow shows (R261: the high tier's TAAU erased moving sprites that
-    // wrote none); drawn last of Night's see-through things (renderOrder 4), so nothing behind them loses a pixel.
-    fm = new SpriteNodeMaterial({ transparent: true, depthWrite: true, blending: AdditiveBlending });
-    fm.alphaTest = 0.03;
-    fm.positionNode = at;
-    // a dot of 4–13 px with a halo; within ~3.5 m of the lens a soft disc of ~40 px (out of focus)
-    const blur = smoothstep(3.5, 1.2, dist);
-    const corePx = mix(float(4), float(13), glow);
-    const discPx = mix(corePx, glow.mul(10).add(36), blur);
-    const size = discPx.mul(mix(float(3), float(1.3), blur)); // the quad's height, px (room for the halo)
-    // a thin trail on about one in four of the far ones, while it flashes (a long exposure's streak)
-    const trail = step(h(9), float(0.28))
-      .mul(smoothstep(7, 11, dist))
-      .mul(glow.sub(0.25).max(0).mul(1.33));
-    const half = trail.mul(corePx).mul(h(10).mul(2.5).add(1.5)); // the streak's half-length past the dot, px
-    const wide = size.add(half.mul(2));
-    fm.scaleNode = vec2(wide, size).mul(dist).mul(pxAngle);
-    // the streak lies along the way it flies, as seen (the wander's derivative, in view axes)
-    const vel = vec3(
-      cos(wanderT.add(h(2).mul(6.28))).mul(1.8),
-      cos(wanderT.mul(1.7).add(h(3).mul(6.28))).mul(0.6),
-      sin(wanderT.mul(0.8).add(h(4).mul(6.28))).mul(-1.44),
-    );
-    const seen = cameraViewMatrix.mul(vec4(vel, 0)).xy;
-    fm.rotationNode = atan(seen.y, seen.x.add(1e-4));
-    // pixels from the middle; the streak a capsule (a segment's distance), a dot when it has no trail
-    const p = uv().sub(0.5).mul(vec2(wide, size));
-    const d = vec2(p.x.sub(clamp(p.x, half.negate(), half)), p.y).length();
-    const rc = corePx.mul(0.5);
-    const dr = d.div(rc);
-    const core = exp(dr.mul(dr).mul(-1.5));
-    const dh = d.div(rc.mul(2.6));
-    // the halo: round on a dot, faint along a streak (a streak is thin)
-    const halo = exp(dh.mul(dh).mul(-1.2))
-      .mul(float(0.3).sub(trail.mul(0.2)))
-      .mul(smoothstep(size.mul(0.5), size.mul(0.33), d));
-    const rd = discPx.mul(0.5);
-    const disc = smoothstep(rd, rd.mul(0.8), d).mul(smoothstep(rd.mul(0.45), rd.mul(0.95), d).mul(0.3).add(0.7));
-    const shape = mix(core.add(halo), disc.mul(0.35), blur);
-    // warm pale cores, yellow-green halos and discs; none a hand's width from the eye
-    const col = mix(vec3(0.72, 0.95, 0.2), vec3(1.0, 0.92, 0.6), core.mul(glow).mul(float(1).sub(blur)));
-    const fade = smoothstep(0.45, 0.85, dist);
-    fm.colorNode = col.mul(glow).mul(weight).mul(3.2);
-    fm.opacityNode = clamp(shape.mul(fade), 0, 1);
-  }
+  // s63 T5 (owner: "too big and blobby", "too bright and yellow"; NOTES: a point on video past ~2 m, ~560 nm): a core
+  // of 1.2-2 px at its flash (a little more within 4 m of the eye) and a faint halo three cores wide, yellow-green.
+  // Depth written where it shows, as R261 found (the high tier's TAAU erased moving sprites that wrote none).
+  const fm = new SpriteNodeMaterial({ transparent: true, depthWrite: true, blending: AdditiveBlending });
+  fm.alphaTest = 0.01;
+  fm.positionNode = at;
+  const corePx = mix(float(1.2), float(2), glow).add(smoothstep(4, 1, dist).mul(1.5));
+  const size = corePx.mul(4); // the quad, px: room for the halo
+  fm.scaleNode = vec2(size).mul(dist).mul(pxAngle);
+  const p = uv().sub(0.5).mul(size);
+  const dr = p.length().div(corePx.mul(0.5));
+  const core = exp(dr.mul(dr).mul(-1.5));
+  const dh = dr.div(3);
+  const halo = exp(dh.mul(dh).mul(-1.5)).mul(0.12);
+  const col = mix(vec3(0.55, 0.95, 0.12), vec3(0.85, 1.0, 0.5), core);
+  fm.colorNode = col.mul(glow).mul(weight).mul(FLY_GAIN);
+  fm.opacityNode = clamp(core.add(halo), 0, 1);
   fm.name = 'fireflies.material';
   const flies = new Mesh(fg, fm);
   flies.frustumCulled = false;

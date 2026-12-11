@@ -19,7 +19,7 @@ function curtainPoints(): [number, number][] {
   // Night: rays up great circles toward the corona's apex
   for (const flat of coronaCurves())
     for (let i = 0; i < flat.length; i += 3) {
-      const [az, el, h] = [flat[i]!, flat[i + 1]!, flat[i + 2]!];
+      const [az, el, h] = [flat[i] as number, flat[i + 1] as number, flat[i + 2] as number];
       const span = skyAngle([az, el], APEX);
       for (let s = 0; s <= 1; s += 0.1) {
         const w = Math.min(0.97, (h * s) / span);
@@ -33,14 +33,18 @@ function curtainPoints(): [number, number][] {
         const ang = (span * Math.PI) / 180;
         const s0 = Math.sin((1 - w) * ang) / Math.sin(ang);
         const s1 = Math.sin(w * ang) / Math.sin(ang);
-        const v = [0, 1, 2].map((k) => s0 * p[k]! + s1 * q[k]!);
-        pts.push([(Math.atan2(v[0]!, v[1]!) * 180) / Math.PI, (Math.asin(Math.min(1, v[2]!)) * 180) / Math.PI]);
+        const v = [0, 1, 2].map((k) => s0 * (p[k] as number) + s1 * (q[k] as number));
+        pts.push([
+          (Math.atan2(v[0] as number, v[1] as number) * 180) / Math.PI,
+          (Math.asin(Math.min(1, v[2] as number)) * 180) / Math.PI,
+        ]);
       }
     }
   // Midnight: straight up, leaning
   for (const flat of midnight)
     for (let i = 0; i < flat.length; i += 3)
-      for (let s = 0; s <= 1; s += 0.1) pts.push([flat[i]! + LEAN * s, flat[i + 1]! + flat[i + 2]! * s]);
+      for (let s = 0; s <= 1; s += 0.1)
+        pts.push([(flat[i] as number) + LEAN * s, (flat[i + 1] as number) + (flat[i + 2] as number) * s]);
   return pts;
 }
 
@@ -66,8 +70,8 @@ describe('the moon (s63 T4)', () => {
   });
 
   it('moves at most 2° of sky per second of ride (Night → Midnight is ~4 s of move 4)', () => {
-    const a = moonAt('night', 'midnight', 0)!;
-    const b = moonAt('night', 'midnight', 1)!;
+    const a = moonAt('night', 'midnight', 0) as NonNullable<ReturnType<typeof moonAt>>;
+    const b = moonAt('night', 'midnight', 1) as NonNullable<ReturnType<typeof moonAt>>;
     expect(skyAngle([a.az, a.el], [b.az, b.el])).toBeLessThanOrEqual(8);
   });
 

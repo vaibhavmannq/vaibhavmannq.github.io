@@ -4,13 +4,9 @@ import { BOWL, wallRadius } from '../../src/world/bowl';
 import {
   CLUMP_BLADES,
   FIREFLIES,
-  FLASH_S,
-  FLY_NEAR,
   fireflyHomes,
-  fireflyHomesNear,
   fireflyLight,
   flashPeriod,
-  NIGHT_FLIES_ON,
   NIGHT_REEDS_ON,
   nightWeight,
   REEDS,
@@ -21,19 +17,23 @@ import {
 } from '../../src/world/nightlife';
 
 describe("Night's fireflies and reeds (plan M5 Task 4; book §6; owner fireflies videos 1-3)", () => {
-  it('flash about ¾ s once every 5-6.5 s, faint in between, each on its own clock', () => {
+  // s63 T5 (owner: the glows "too big and blobby, all in one clump, should blink, too bright and yellow")
+  it('flash about ¾ s once every 5-6.5 s, dark in between, each on its own clock', () => {
     for (const seed of [0, 0.3, 0.9]) {
       const p = flashPeriod(seed);
       expect(p).toBeGreaterThanOrEqual(5.3);
       expect(p).toBeLessThanOrEqual(6.5);
       let on = 0;
-      for (let t = 0; t < p; t += 0.01) if (fireflyLight(t, seed) > 0.2) on += 0.01;
+      for (let t = 0; t < p; t += 0.01) if (fireflyLight(t, seed) > 0.1) on += 0.01;
       expect(on).toBeGreaterThan(0.4);
-      expect(on).toBeLessThan(FLASH_S);
-      expect(Math.min(...Array.from({ length: 600 }, (_, i) => fireflyLight(i * 0.01, seed)))).toBeCloseTo(0.05, 3);
+      // blink duty at most 30 %
+      expect(on / p).toBeLessThanOrEqual(0.3);
+      expect(Math.min(...Array.from({ length: 600 }, (_, i) => fireflyLight(i * 0.01, seed)))).toBe(0);
     }
-    // never all together: at any moment most are dark
+    // each its own phase: no two share a seed, and at any moment most are dark
     const homes = fireflyHomes();
+    const seeds = new Set(Array.from({ length: FIREFLIES }, (_, i) => homes[i * 4 + 3]));
+    expect(seeds.size).toBe(FIREFLIES);
     for (const t of [0, 1.7, 3.3, 10]) {
       let bright = 0;
       for (let i = 0; i < FIREFLIES; i++) if (fireflyLight(t, homes[i * 4 + 3] as number) > 0.5) bright++;
@@ -41,16 +41,38 @@ describe("Night's fireflies and reeds (plan M5 Task 4; book §6; owner fireflies
     }
   });
 
-  it('live low over the water inside the bowl, in front of the stop', () => {
+  it('reduced motion: a slow fade, no pulse', () => {
+    for (const seed of [0, 0.4, 0.8]) {
+      const v = Array.from({ length: 2000 }, (_, i) => fireflyLight(i * 0.05, seed, true));
+      for (let i = 1; i < v.length; i++) expect(Math.abs((v[i] as number) - (v[i - 1] as number))).toBeLessThan(0.02);
+      expect(Math.max(...v)).toBeLessThanOrEqual(0.6);
+      expect(Math.min(...v)).toBeGreaterThan(0.05);
+    }
+  });
+
+  it("spread over the whole bowl, pool, banks and the walls' ledges: no 5 m cell holds more than 25 %", () => {
     const h = fireflyHomes();
+    const cells = new Map<string, number>();
+    let high = 0;
     for (let i = 0; i < FIREFLIES; i++) {
       const x = h[i * 4] as number;
       const y = h[i * 4 + 1] as number;
       const az = (Math.atan2(x - BOWL.x, y - BOWL.y) * 180) / Math.PI;
       expect(Math.hypot(x - BOWL.x, y - BOWL.y)).toBeLessThan(wallRadius(az));
       expect(h[i * 4 + 2]).toBeGreaterThanOrEqual(0.3);
-      expect(h[i * 4 + 2]).toBeLessThanOrEqual(2);
+      expect(h[i * 4 + 2]).toBeLessThanOrEqual(7);
+      if ((h[i * 4 + 2] as number) > 2.5) high++;
+      const k = `${Math.floor(x / 5)},${Math.floor(y / 5)}`;
+      cells.set(k, (cells.get(k) ?? 0) + 1);
     }
+    expect(Math.max(...cells.values())).toBeLessThanOrEqual(FIREFLIES * 0.25);
+    // not all in front of the stop: some on the far side of the pool, some up among the ledges and bushes
+    const [cx, cy] = SHOTS.night.cam;
+    let far = 0;
+    for (let i = 0; i < FIREFLIES; i++)
+      if (Math.hypot((h[i * 4] as number) - cx, (h[i * 4 + 1] as number) - cy) > 30) far++;
+    expect(far).toBeGreaterThan(FIREFLIES * 0.25);
+    expect(high).toBeGreaterThan(FIREFLIES * 0.15);
   });
 
   it('frames the view with reeds and never hides the falls behind them', () => {
@@ -126,27 +148,8 @@ describe("Night's fireflies and reeds (plan M5 Task 4; book §6; owner fireflies
     for (const c of per) expect(c).toBeGreaterThan(8);
   });
 
-  it('Task 20g: ten fireflies near the lens, the rest where they were', () => {
-    const near = fireflyHomesNear();
-    const far = fireflyHomes();
-    const [cx, cy] = SHOTS.night.cam;
-    for (let i = 0; i < FIREFLIES; i++) {
-      const x = near[i * 4] as number;
-      const y = near[i * 4 + 1] as number;
-      const d = Math.hypot(x - cx, y - cy);
-      expect(near[i * 4 + 2]).toBeGreaterThanOrEqual(0.3);
-      expect(near[i * 4 + 2]).toBeLessThanOrEqual(2);
-      expect(near[i * 4 + 3]).toBe(far[i * 4 + 3]); // the same clocks: never blinking together
-      if (i < FLY_NEAR) {
-        expect(d).toBeGreaterThan(0.8);
-        expect(d).toBeLessThan(3.1);
-      } else for (let k = 0; k < 4; k++) expect(near[i * 4 + k]).toBe(far[i * 4 + k]);
-    }
-  });
-
-  it('the new reeds on, the bokeh fireflies off (s36 brutal review)', () => {
+  it('the new reeds on', () => {
     expect(NIGHT_REEDS_ON).toBe(true);
-    expect(NIGHT_FLIES_ON).toBe(false);
   });
 
   it('show only around Night', () => {
