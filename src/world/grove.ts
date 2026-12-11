@@ -43,6 +43,13 @@ import type { WorldPart } from './part';
 
 /** s50: the aurora's top light on the crowns at Night (owner D86 "better"; 0 the look before). */
 const RIM_T = 1.5;
+/**
+ * s65 (T12): how much of the aurora's light near crowns keep (see auroraTop). 1 everywhere on the flight and at the
+ * falls (s50: crowns lit olive, not black cut-outs: move 4 climbs out through them); a fifth at the places the aurora
+ * reaches only by the hand on the hour (the cove's frame tree took it day-green). Set by the cove's grove each frame.
+ */
+const NEAR_AURORA = uniform(1);
+const BY_HAND = new Set(['golden', 'sunset', 'firstlight', 'sunrise'].map((id) => STOP_IDS.indexOf(id as StopId)));
 /** One model's simplified wood and leaf cards, in its own frame (coast axes: x east, y north, z up; metres). */
 export interface GroveProto {
   woodPos: Float32Array;
@@ -437,8 +444,8 @@ export function createGrove(grove: Grove, groundAt: HeightAt, light: LightUnifor
     .mul(mix(float(0.35), float(1), depth))
     .mul(leaf)
     // s65 (T12, hour sheet v3: the cove's crowns day-green at Night): tuned on the falls' rim trees, tens of metres off;
-    // a crown a few metres from the eye took it at full. Near crowns keep a fifth of it.
-    .mul(mix(float(0.2), float(1), smoothstep(8.0, 30.0, length(positionWorld.sub(cameraPosition)))));
+    // a crown a few metres from the eye took it at full. There near crowns keep a fifth of it.
+    .mul(mix(NEAR_AURORA, float(1), smoothstep(8.0, 30.0, length(positionWorld.sub(cameraPosition)))));
   const seen = byKey
     .mul(atLeaf.x)
     .add(albedo.mul(hemi).mul(shade).mul(atLeaf.y))
@@ -477,6 +484,7 @@ export function createGrove(grove: Grove, groundAt: HeightAt, light: LightUnifor
     protos: grove.protos,
     setWind,
     update(f) {
+      NEAR_AURORA.value = f.state.resting && BY_HAND.has(f.state.a) ? 0.2 : 1;
       mesh.visible = coveInPlay(f.state);
       if (mesh.visible) setWind(f.hour.world);
     },
