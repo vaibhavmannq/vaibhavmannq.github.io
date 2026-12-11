@@ -10,6 +10,7 @@ import { flightKeys, lightFlow, uOfAt } from '../journey/flightPath';
 import flightPaths from '../journey/flightPaths.json';
 // s43b: the rides before IV → V, V → VI and VI → VII flew low (`?fp=old`, the owner's A/B)
 import type { FlightPath } from '../journey/flights';
+import { HOLD_MS, hourGestureFrom, pressKind } from '../journey/hourGesture';
 import { blendHours, HOURS } from '../journey/hours';
 import { createLook, dragEnded, touchIntent } from '../journey/look';
 import { REST_STILLS, REST_STOPS } from '../journey/scenes';
@@ -17,9 +18,10 @@ import { STOPS } from '../journey/stops';
 import { loadThread, saveThread } from '../journey/thread';
 import { buildTrack, type FrameState, frameAt, stopCentre, type Track } from '../journey/timeline';
 import { STOP_IDS, type StopId, toThree, type Vec3 } from '../journey/types';
-import { parseHour, type When, whenAt, whenOf } from '../journey/when';
+import { parseHour, softHour, type When, whenAt, whenOf } from '../journey/when';
 import { installLoadingScreen, type LoadingScreen, loadingOn } from '../loading/screen';
-import { mountFlightUi } from '../overlay/flightUi';
+import { CAPTION_DELAY, mountFlightUi } from '../overlay/flightUi';
+import { mountHourUi } from '../overlay/hourUi';
 import { targetFromLocation } from '../overlay/links';
 import { installNightCursor } from '../overlay/nightCursor';
 import { createProjectCard } from '../overlay/projectCard';
@@ -45,7 +47,7 @@ import { EYE_ONLY_LAYER } from '../world/meadow';
 import { createMist } from '../world/mist';
 import { fireflyWeight, nightLure } from '../world/nightlife';
 import type { WorldFrame, WorldPart } from '../world/part';
-import { missingOnTheWay, openingParts } from '../world/partOrder';
+import { missingAt, missingOnTheWay, openingParts } from '../world/partOrder';
 import { planktonStirs } from '../world/plankton';
 import { createProjectLanterns } from '../world/projectLanterns';
 import { createSky } from '../world/sky';
@@ -498,13 +500,67 @@ export async function boot(): Promise<App> {
   // s63 (tests/e2e/aspect.spec.ts): the camera's shape, so a test can see a squashed picture
   window.__aspect = () => camera.aspect;
   const worldLayer = document.getElementById('world');
-  let grab: { id: number; x: number; y: number; touch: boolean; turning: boolean; moved: number } | null = null;
+  // s64 (`?hd=b|c`, Stage 3 §4.3, for the owner's phone round): at a rest a drag on the world may turn the hour instead
+  // (journey/hourGesture.ts); `a` (default) leaves the world to look-around and the hour to the bar and the wheel
+  const hd = hourGestureFrom(new URLSearchParams(location.search).get('hd'));
+  const fingers = new Set<number>();
+  if (hd !== 'a' && worldLayer) {
+    // the right button looks around (b); a long press is a hold, not the browser's menu (c)
+    worldLayer.addEventListener('contextmenu', (e) => e.preventDefault());
+    worldLayer.style.setProperty('-webkit-touch-callout', 'none');
+  }
+  let grab: {
+    id: number;
+    x: number;
+    y: number;
+    /** where the press began (a world drag's hour is measured from here) */
+    sx: number;
+    touch: boolean;
+    turning: boolean;
+    moved: number;
+    /** what the press is for (`hour` starts once it moves sideways; `hold` once it stays still HOLD_MS) */
+    want: 'look' | 'hour' | 'hold';
+    /** the press is turning the hour */
+    hour: boolean;
+    hold: number;
+  } | null = null;
+  const dropGrab = () => {
+    if (!grab) return;
+    window.clearTimeout(grab.hold);
+    if (grab.hour) hourUi?.worldEnd();
+    grab = null;
+  };
   window.addEventListener(
     'pointerdown',
     (event) => {
-      if (!worldLayer?.contains(event.target as Node) || (event.pointerType === 'mouse' && event.button !== 0)) return;
+      if (!worldLayer?.contains(event.target as Node)) return;
       const touch = event.pointerType === 'touch';
-      grab = { id: event.pointerId, x: event.clientX, y: event.clientY, touch, turning: !touch, moved: 0 };
+      if (touch) fingers.add(event.pointerId);
+      if (event.pointerType === 'mouse' && event.button !== 0 && !(hd === 'b' && event.button === 2)) return;
+      const want = flightResting()
+        ? pressKind(hd, { touch, button: event.button, shift: event.shiftKey, fingers: fingers.size })
+        : 'look';
+      dropGrab(); // a second finger ends the first one's hour (b: two fingers look)
+      const g = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        sx: event.clientX,
+        touch,
+        turning: !touch && want === 'look',
+        moved: 0,
+        want,
+        hour: false,
+        hold: 0,
+      };
+      grab = g;
+      if (want === 'hold')
+        g.hold = window.setTimeout(() => {
+          if (grab === g && g.moved < 6 && hourUi?.worldStart()) {
+            g.hour = true;
+            g.sx = g.x;
+          }
+        }, HOLD_MS);
     },
     { passive: true },
   );
@@ -513,16 +569,39 @@ export async function boot(): Promise<App> {
     (event) => {
       if (!grab || event.pointerId !== grab.id) return;
       if (dragEnded(event.pointerType, event.buttons)) {
-        grab = null;
+        dropGrab();
         return;
       }
       const dx = event.clientX - grab.x;
       const dy = event.clientY - grab.y;
+      if (grab.hour) {
+        grab.moved += Math.hypot(dx, dy);
+        hourUi?.worldMove(event.clientX - grab.sx);
+        grab.x = event.clientX;
+        grab.y = event.clientY;
+        return;
+      }
+      if (grab.want === 'hour') {
+        // b: the hour starts once the press runs sideways (a tap or a click still goes on)
+        const intent = grab.touch ? touchIntent(dx, dy, true) : Math.hypot(dx, dy) < 6 ? 'wait' : 'turn';
+        if (intent === 'wait') return;
+        if (intent === 'turn' && hourUi?.worldStart()) {
+          grab.hour = true;
+          grab.moved += Math.hypot(dx, dy);
+          hourUi.worldMove(event.clientX - grab.sx);
+          grab.x = event.clientX;
+          grab.y = event.clientY;
+          return;
+        }
+        grab.want = 'look';
+        grab.turning = !grab.touch;
+      }
+      if (grab.want === 'hold' && !grab.touch) grab.turning = true; // c, a mouse: moving before the hold looks
       if (!grab.turning) {
         const intent = touchIntent(dx, dy, flightResting());
         if (intent === 'wait') return;
         if (intent !== 'turn') {
-          grab = null; // a vertical drag (the browser scrolls), or a sideways one mid-flight (the touch snap goes on)
+          dropGrab(); // a vertical drag (the browser scrolls), or a sideways one mid-flight (the touch snap goes on)
           return;
         }
         grab.turning = true;
@@ -535,12 +614,21 @@ export async function boot(): Promise<App> {
     { passive: true },
   );
   const letGo = (event: PointerEvent) => {
-    if (grab && event.pointerId === grab.id) grab = null;
+    fingers.delete(event.pointerId);
+    if (grab && event.pointerId === grab.id) dropGrab();
   };
   window.addEventListener(
     'pointerup',
     (event) => {
-      if (grab && event.pointerId === grab.id && grab.moved < 6 && !pick(event.clientX, event.clientY)) flightClick();
+      if (
+        grab &&
+        event.pointerId === grab.id &&
+        !grab.hour &&
+        grab.moved < 6 &&
+        event.button === 0 &&
+        !pick(event.clientX, event.clientY)
+      )
+        flightClick();
       letGo(event);
     },
     { passive: true },
@@ -666,8 +754,26 @@ export async function boot(): Promise<App> {
   // postcard's link opens there); from then on the place's own hour (the ease home is session 2's dial).
   const HOUR_HELD = parseHour(new URLSearchParams(location.search).get('hour'));
   let hourLetGo = HOUR_HELD === null;
+  // s64 (Stage 3 T7-T8): the hour bar at a rest (overlay/hourUi.ts); not in the stills walk (no world to light)
+  const hourUi = stillsWalk ? null : mountHourUi(document.querySelector('.flight-ui') as HTMLElement);
+  /** `?hc=a`: the light follows the dragged hour linearly; default (b) the soft curve that lingers near named hours */
+  const hourCurve = new URLSearchParams(location.search).get('hc') === 'a' ? (h: number) => h : softHour;
+  /** the hour the bar holds this frame (null: home, the journey's own) */
+  let dialHour: number | null = null;
+  let keptSkies = '';
+  let restSeen = -1;
+  let restSince = 0;
+  /** hour `h` can be offered: its sky decoded and every part that shows at it joined (§4.5) */
+  const hourReady = (h: number) => {
+    const id = STOP_IDS[h];
+    return !!id && skies.has(h) && missingAt(app.baseNames, app.joined, id).length === 0;
+  };
   const whenFor = (st: FrameState): When =>
-    hourLetGo || HOUR_HELD === null || st.kind !== 'stop' ? whenOf(st) : whenAt(HOUR_HELD);
+    !hourLetGo && HOUR_HELD !== null && st.kind === 'stop'
+      ? whenAt(HOUR_HELD)
+      : dialHour !== null
+        ? whenAt(hourCurve(dialHour))
+        : whenOf(st);
   const setHourTint = (w: When) => {
     const a = HOUR_TINT[w.a] ?? HOUR_TINT[0];
     const b = HOUR_TINT[w.b] ?? a;
@@ -723,6 +829,23 @@ export async function boot(): Promise<App> {
     const u = app.override ?? openU;
     const state = frameAt(track, u, caps.reducedMotion);
     if (flightFrame && (flightFrame.phase === 'moving' || flightFrame.phase === 'fading')) hourLetGo = true;
+    if (hourUi) {
+      // the bar is offered at a calm rest: the camera still, no veil, the line shown (flightUi's CAPTION_DELAY)
+      const resting = !!flightFrame && flightFrame.phase === 'resting' && flightFrame.veil === 0 && !loadingUp();
+      const restNow = resting && flightFrame ? flightFrame.rest : -1;
+      if (restNow !== restSeen) {
+        restSeen = restNow;
+        restSince = nowMs;
+      }
+      const calm = restNow >= 0 && hourLetGo && nowMs - restSince >= CAPTION_DELAY;
+      dialHour = hourUi.frame(dtS, calm ? { rest: restNow } : null, hourReady);
+      const keep = hourUi.wanted();
+      const key = keep.join(',');
+      if (key !== keptSkies) {
+        keptSkies = key;
+        skies.keep(keep);
+      }
+    }
     // where (state) and when (the hour shown) are split (s62): with no hour held they are today's pair exactly
     const when = whenFor(state);
     shownWhen = when;

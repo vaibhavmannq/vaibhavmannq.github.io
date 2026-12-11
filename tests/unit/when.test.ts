@@ -45,3 +45,19 @@ describe('when the frame is', () => {
     expect(relativeHour(t, whenAt(0), whenAt(4))).toBe(1); // nothing to scale from
   });
 });
+
+// s64 (§4.2, `?hc`): the soft curve between named hours
+describe('the soft hour curve', () => {
+  it('keeps the named hours, rises monotonically, and lingers near each', async () => {
+    const { softHour } = await import('../../src/journey/when');
+    for (let k = 0; k <= 8; k++) expect(softHour(k)).toBeCloseTo(k, 12);
+    let prev = -1;
+    for (let h = 0; h <= 8; h += 0.01) {
+      const s = softHour(h);
+      expect(s).toBeGreaterThanOrEqual(prev - 1e-12);
+      prev = s;
+    }
+    expect(softHour(1.1) - 1).toBeLessThan(0.1 * 0.5); // slow near a named hour
+    expect(softHour(1.5)).toBeCloseTo(1.5, 12); // the middle stays the middle
+  });
+});

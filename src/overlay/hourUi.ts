@@ -1,0 +1,310 @@
+/**
+ * The hour bar (s64, Stage 3 spec §4.3 option a, T7-T8, T11): at a rest the page dots open into a thin track with a
+ * tick per named hour the place offers and a thumb (a sun, or a moon at night). Drag the thumb or anywhere on the bar,
+ * tap a tick, turn the wheel (or swipe a trackpad) over the world, or with the keys: ← / → (↑ / ↓) on the focused bar,
+ * Home and End, and Shift + ← / → anywhere at a rest. The bar is outside `#world`, so look-around and tap-to-go-on are
+ * untouched. Events only store the wanted hour; `frame` moves the dial once per animation frame (§5.3).
+ *
+ * When the flight leaves the rest (Go on, Back, Fly again, by any input) the hour eases home over at most 1 s while the
+ * move's first second is still slow (§4.2); under reduced motion too (light, not motion, as stay's drift, §4.7).
+ *
+ * The dial itself is pure (`journey/hourDial.ts`). An hour is offered once its sky is decoded and its parts have joined
+ * (`readyFor`); the track past the ready edge is dim and the bar `aria-busy` (§4.5).
+ *
+ * Prototype switches for the owner's end batch (§8): `?hs=a|b|c` on release (stay, the nearest named hour (default),
+ * a flick carries on); `?hr=all` every hour at every rest (review and sheet tools only).
+ */
+import {
+  type Dial,
+  dialFor,
+  drag,
+  goHome,
+  hasDial,
+  isHome,
+  keyStep,
+  type Release,
+  release,
+  setReady,
+  stepDial,
+} from '../journey/hourDial';
+import { HOURS_PER_WIDTH } from '../journey/hourGesture';
+
+/** The named hours' words (STOP_IDS order). */
+export const HOUR_WORDS = [
+  'Golden hour',
+  'Sunset',
+  'Dusk',
+  'Blue hour',
+  'Night',
+  'Midnight',
+  'Before dawn',
+  'First light',
+  'Sunrise',
+] as const;
+
+/** The hours a moon marks the thumb (night, midnight, before dawn). */
+const MOON_HOURS = new Set([4, 5, 6]);
+
+/** ms the hour's word stays after a drag (§4.3) */
+export const WORD_MS = 1500;
+/** px of wheel (or trackpad swipe) for one hour; ms without a wheel event that count as letting go */
+export const WHEEL_PX_PER_HOUR = 260;
+export const WHEEL_IDLE_MS = 160;
+
+export interface HourAt {
+  /** the rest the flight stands at, calm (camera still, no veil, the line shown) */
+  rest: number;
+}
+
+export interface HourUi {
+  /**
+   * Once a frame: where the flight is (`null` in moves, fades and under the loader), and whether hour `h`'s sky and
+   * parts are in. Returns the hour to show, or `null` when the hour is home (the journey's own hour, `whenOf`).
+   */
+  frame(dtS: number, at: HourAt | null, readyFor: (h: number) => boolean): number | null;
+  /** The skies the rest wants kept (its range), or none: for the sky store's hold list. */
+  wanted(): readonly number[];
+  /**
+   * `?hd=b|c`: a drag on the world turns the hour. `worldStart` (false: no hour bar here, the drag looks around
+   * instead), then the drag's sideways px since its start, then `worldEnd` (the release, as on the bar).
+   */
+  worldStart(): boolean;
+  worldMove(dxPx: number): void;
+  worldEnd(): void;
+}
+
+const releaseFrom = (v: string | null): Release => (v === 'a' ? 'stay' : v === 'c' ? 'flick' : 'nearest');
+
+export function mountHourUi(parent: HTMLElement): HourUi {
+  const q = new URLSearchParams(location.search);
+  const how = releaseFrom(q.get('hs'));
+  const all = q.get('hr') === 'all';
+
+  const bar = document.createElement('div');
+  bar.className = 'hour-bar';
+  bar.hidden = true;
+  bar.tabIndex = 0;
+  bar.setAttribute('role', 'slider');
+  bar.setAttribute('aria-label', 'Hour');
+  bar.setAttribute('aria-orientation', 'horizontal');
+  bar.setAttribute('aria-keyshortcuts', 'Shift+ArrowLeft Shift+ArrowRight');
+  bar.innerHTML =
+    '<div class="hb-track" aria-hidden="true"><div class="hb-ready"></div><div class="hb-ticks"></div>' +
+    '<div class="hb-thumb"><span class="hb-word"></span></div></div>';
+  parent.append(bar);
+  const track = bar.querySelector('.hb-track') as HTMLElement;
+  const ticks = bar.querySelector('.hb-ticks') as HTMLElement;
+  const thumb = bar.querySelector('.hb-thumb') as HTMLElement;
+  const word = bar.querySelector('.hb-word') as HTMLElement;
+  const html = document.documentElement;
+
+  let dial: Dial | null = null;
+  let rest = -1;
+  /** the wanted hour from an event, applied at the next frame (NaN: none) */
+  let want = Number.NaN;
+  let letGo = false;
+  /** named-hour steps asked since the last frame (two quick presses are two steps) */
+  let keySteps = 0;
+  let jump: number | null = null;
+  let pointerId: number | null = null;
+  let wheelAt = 0;
+  let wheelH = 0;
+  let wordUntil = 0;
+  let shownWord = -1;
+  let shownX = '';
+  let shownReady = '';
+  let shownVal = -1;
+  let showing = false;
+  /** the hour a world drag started from (NaN: none) */
+  let worldFrom = Number.NaN;
+  /** a world drag holds the hour like a finger on the bar (its own id, never a real pointer's) */
+  const WORLD_ID = -2;
+
+  const span = () => (dial ? Math.max(1e-6, dial.hi - dial.lo) : 1);
+  const hourAtX = (clientX: number) => {
+    const r = track.getBoundingClientRect();
+    const f = Math.min(1, Math.max(0, (clientX - r.left) / Math.max(1, r.width)));
+    return (dial?.lo ?? 0) + f * span();
+  };
+
+  bar.addEventListener('pointerdown', (e) => {
+    if (!dial || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    pointerId = e.pointerId;
+    bar.setPointerCapture(e.pointerId);
+    want = hourAtX(e.clientX);
+    letGo = false;
+    wordUntil = Number.POSITIVE_INFINITY;
+  });
+  bar.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== pointerId) return;
+    want = hourAtX(e.clientX);
+  });
+  const up = (e: PointerEvent) => {
+    if (e.pointerId !== pointerId) return;
+    pointerId = null;
+    letGo = true;
+    wordUntil = performance.now() + WORD_MS;
+  };
+  bar.addEventListener('pointerup', up);
+  bar.addEventListener('pointercancel', up);
+  bar.addEventListener('lostpointercapture', up);
+
+  // the wheel or a trackpad's swipe over the world turns the hour at a rest (sideways or down = later)
+  window.addEventListener(
+    'wheel',
+    (e) => {
+      if (!dial || !showing || e.ctrlKey) return;
+      const world = document.getElementById('world');
+      if (!(world?.contains(e.target as Node) || bar.contains(e.target as Node))) return;
+      const px = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
+      const now = performance.now();
+      if (now - wheelAt > WHEEL_IDLE_MS || dial.mode !== 'drag') wheelH = dial.h;
+      wheelAt = now;
+      wheelH = Math.min(dial.readyHi, Math.max(dial.readyLo, wheelH + (px * unit) / WHEEL_PX_PER_HOUR));
+      want = wheelH;
+      letGo = false;
+      wordUntil = Number.POSITIVE_INFINITY;
+    },
+    { passive: true },
+  );
+
+  // keys: on the focused bar the slider's own; anywhere at a rest Shift + ← / → (app/input.ts leaves those alone)
+  window.addEventListener('keydown', (e) => {
+    if (!dial || !showing || e.metaKey || e.ctrlKey || e.altKey) return;
+    const onBar = e.target === bar;
+    const back = e.code === 'ArrowLeft' || (onBar && e.code === 'ArrowDown');
+    const on = e.code === 'ArrowRight' || (onBar && e.code === 'ArrowUp');
+    if ((back || on) && (onBar || e.shiftKey)) {
+      e.preventDefault();
+      keySteps += on ? 1 : -1;
+    } else if (onBar && (e.code === 'Home' || e.code === 'End')) {
+      e.preventDefault();
+      jump = e.code === 'Home' ? dial.readyLo : dial.readyHi;
+    } else return;
+    wordUntil = performance.now() + WORD_MS;
+  });
+
+  const setTicks = (d: Dial) => {
+    let out = '';
+    for (let k = d.lo; k <= d.hi; k++)
+      out += `<i style="left:${(((k - d.lo) / span()) * 100).toFixed(3)}%"${k === d.own ? ' class="is-own"' : ''}></i>`;
+    ticks.innerHTML = out;
+  };
+
+  const show = (on: boolean) => {
+    if (on === showing) return;
+    showing = on;
+    bar.hidden = !on;
+    html.classList.toggle('has-hour-bar', on);
+    if (!on && pointerId !== null) {
+      pointerId = null;
+      letGo = true;
+    }
+  };
+
+  const paint = (d: Dial, now: number) => {
+    const x = `${(((d.h - d.lo) / span()) * 100).toFixed(2)}%`;
+    if (x !== shownX) {
+      shownX = x;
+      thumb.style.left = x;
+    }
+    const named = Math.round(d.h);
+    if (named !== shownWord) {
+      shownWord = named;
+      word.textContent = HOUR_WORDS[named] ?? '';
+      thumb.classList.toggle('is-moon', MOON_HOURS.has(named));
+    }
+    bar.classList.toggle('is-talking', now < wordUntil);
+    if (named !== shownVal) {
+      shownVal = named;
+      bar.setAttribute('aria-valuenow', String(named));
+      bar.setAttribute('aria-valuetext', HOUR_WORDS[named] ?? '');
+    }
+    const ready = `${d.readyLo}|${d.readyHi}`;
+    if (ready !== shownReady) {
+      shownReady = ready;
+      track.style.setProperty('--ready-lo', `${(((d.readyLo - d.lo) / span()) * 100).toFixed(3)}%`);
+      track.style.setProperty('--ready-hi', `${(((d.readyHi - d.lo) / span()) * 100).toFixed(3)}%`);
+      if (d.readyLo > d.lo || d.readyHi < d.hi) bar.setAttribute('aria-busy', 'true');
+      else bar.removeAttribute('aria-busy');
+    }
+  };
+
+  return {
+    frame(dtS, at, readyFor) {
+      const now = performance.now();
+      if (at && at.rest !== rest && (!dial || isHome(dial) || dial.mode !== 'home')) {
+        // a new rest: a new dial at its own hour (a hour still easing home from the last rest finishes first)
+        rest = at.rest;
+        dial = hasDial(rest, all) ? dialFor(rest, all) : null;
+        want = Number.NaN;
+        letGo = false;
+        keySteps = 0;
+        jump = null;
+        shownWord = shownVal = -1;
+        shownX = shownReady = '';
+        if (dial) {
+          bar.setAttribute('aria-valuemin', String(dial.lo));
+          bar.setAttribute('aria-valuemax', String(dial.hi));
+          setTicks(dial);
+        }
+      }
+      if (!dial) {
+        show(false);
+        return null;
+      }
+      // the ready edge grows outward from the own hour, one hour a frame at most on each side
+      if (at) {
+        if (dial.readyLo > dial.lo && readyFor(dial.readyLo - 1)) dial = setReady(dial, dial.readyLo - 1, dial.readyHi);
+        if (dial.readyHi < dial.hi && readyFor(dial.readyHi + 1)) dial = setReady(dial, dial.readyLo, dial.readyHi + 1);
+        // input only while the bar is offered
+        if (!Number.isNaN(want)) dial = drag(dial, want);
+        if (letGo) dial = release(dial, how);
+        for (; keySteps > 0; keySteps--) dial = keyStep(dial, 1);
+        for (; keySteps < 0; keySteps++) dial = keyStep(dial, -1);
+        if (jump !== null) dial = { ...dial, mode: 'settle', target: jump };
+      } else if (!isHome(dial) && dial.mode !== 'home') dial = goHome(dial, false); // the flight left: ease home (≤ 1 s)
+      want = Number.NaN;
+      letGo = false;
+      keySteps = 0;
+      jump = null;
+      // the wheel lets go once it rests
+      if (dial.mode === 'drag' && pointerId === null && now - wheelAt > WHEEL_IDLE_MS) {
+        dial = release(dial, how);
+        wordUntil = now + WORD_MS;
+      }
+      dial = stepDial(dial, dtS);
+      show(!!at);
+      if (showing) paint(dial, now);
+      if (!at && isHome(dial)) rest = -1; // the next rest starts its own dial
+      return isHome(dial) ? null : dial.h;
+    },
+    worldStart() {
+      if (!dial || !showing) return false;
+      worldFrom = dial.h;
+      pointerId = WORLD_ID;
+      want = dial.h;
+      wordUntil = Number.POSITIVE_INFINITY;
+      return true;
+    },
+    worldMove(dxPx) {
+      if (pointerId !== WORLD_ID || Number.isNaN(worldFrom)) return;
+      want = worldFrom + (dxPx / Math.max(1, window.innerWidth)) * HOURS_PER_WIDTH;
+    },
+    worldEnd() {
+      if (pointerId !== WORLD_ID) return;
+      pointerId = null;
+      worldFrom = Number.NaN;
+      letGo = true;
+      wordUntil = performance.now() + WORD_MS;
+    },
+    wanted() {
+      if (!dial || !showing) return [];
+      const d = dial;
+      const out: number[] = [];
+      for (let k = d.lo; k <= d.hi; k++) out.push(k);
+      return out.sort((p, q2) => Math.abs(p - d.own) - Math.abs(q2 - d.own));
+    },
+  };
+}

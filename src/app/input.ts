@@ -44,7 +44,8 @@ export function tiltSteer(t: TiltState, nowMs: number): number | null {
 
 /** A control of its own (the buttons, the end card's link): its press and its Enter are its own, not the world's. */
 export const isControl = (e: Event): boolean =>
-  e.target instanceof Element && e.target.closest('button, a[href], input, select, textarea, [role="button"]') !== null;
+  e.target instanceof Element &&
+  e.target.closest('button, a[href], input, select, textarea, [role="button"], [role="slider"]') !== null;
 
 /** What the input needs from the page: the flight's state and its controls. */
 export interface InputHost {
@@ -136,6 +137,9 @@ export function createInput(host: InputHost): Input {
     if (!host.active()) return;
     // a focused control takes its own Enter and Space (Enter on the end card's link restarted the flight)
     if ((e.code === 'Enter' || e.code === 'Space') && host.isControl(e)) return;
+    // s64: the hour's keys (overlay/hourUi.ts): Shift + ← / → anywhere, and every arrow on the focused hour bar
+    const arrow = e.code.startsWith('Arrow');
+    if (arrow && (e.shiftKey || (e.target instanceof Element && e.target.closest('[role="slider"]')))) return;
     if (e.code === 'Space' && host.moving()) {
       e.preventDefault();
       if (!e.repeat) holding = true;

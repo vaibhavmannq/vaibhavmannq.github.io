@@ -1,6 +1,7 @@
-import { RGBAFormat, UnsignedByteType } from 'three/webgpu';
+import { RGBAFormat, Texture, UnsignedByteType } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { pickSkyTexture, skiesToHold, skyTextureFromPixels } from '../../src/assets/skies';
+import type { Manifest } from '../../src/assets/manifest';
+import { createSkyStore, pickSkyTexture, skiesToHold, skyTextureFromPixels } from '../../src/assets/skies';
 
 describe('which skies stay loaded (spec §12)', () => {
   it('holds the current stop, the next, the previous, and the one after next', () => {
@@ -146,5 +147,64 @@ describe('skyTextureFromPixels', () => {
     expect(t.type).toBe(UnsignedByteType);
     expect(t.flipY).toBe(false);
     expect(t.version).toBeGreaterThan(0);
+  });
+});
+
+// s64 (Stage 3 §4.5, T8): a rest's hour range kept while its hour bar is offered
+describe('the skies a rest keeps for its hour bar', () => {
+  const manifest = {
+    skies: Object.fromEntries(
+      ['golden', 'sunset', 'dusk', 'bluehour', 'night', 'midnight', 'beforedawn', 'firstlight', 'sunrise'].map((id) => [
+        id,
+        { file: `${id}.png` },
+      ]),
+    ),
+  } as unknown as Manifest;
+  const setup = () => {
+    const asked: string[] = [];
+    const settle: (() => void)[] = [];
+    const store = createSkyStore(manifest, new Texture(), {
+      base: '',
+      loadTexture: (url) => {
+        asked.push(url.replace('.png', ''));
+        return new Promise((resolve) => settle.push(() => resolve(new Texture())));
+      },
+    });
+    const flush = async () => {
+      while (settle.length) settle.shift()?.();
+      await new Promise((r) => setTimeout(r, 0));
+    };
+    return { store, asked, flush };
+  };
+
+  it("loads the rest's own hold list first, then the range one sky at a time, never past the range mid-drag", async () => {
+    const { store, asked, flush } = setup();
+    store.keep([0, 1, 2, 3]); // the beach: own hour 0, range 0-3
+    store.update({ a: 2, b: 3 }); // the hour dragged to 2.4
+    expect(asked).toEqual(['golden', 'sunset', 'dusk']);
+    await flush();
+    store.update({ a: 2, b: 3 });
+    expect(asked).toEqual(['golden', 'sunset', 'dusk', 'bluehour']);
+    await flush();
+    for (let i = 0; i < 3; i++) store.update({ a: 3, b: 3 });
+    expect(asked).not.toContain('night'); // blue hour's neighbour past the range
+    expect([0, 1, 2, 3].every((i) => store.has(i))).toBe(true);
+  });
+
+  it('lets the range go once it is no longer kept', async () => {
+    const { store, flush } = setup();
+    store.keep([3, 4, 2, 1, 0]);
+    store.update({ a: 3, b: 3 });
+    for (let i = 0; i < 6; i++) {
+      await flush();
+      store.update({ a: 3, b: 3 });
+    }
+    expect(store.has(0)).toBe(true);
+    store.keep([]);
+    store.update({ a: 3, b: 4 }); // the move to the falls
+    await flush();
+    store.update({ a: 3, b: 4 });
+    expect(store.has(0)).toBe(false);
+    expect(store.has(3) && store.has(4)).toBe(true);
   });
 });

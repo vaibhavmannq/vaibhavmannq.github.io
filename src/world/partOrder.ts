@@ -81,6 +81,17 @@ export function joinedShare(joined: ReadonlySet<string>, wanted: readonly string
  * Pure (B2, s54): the parts of `names` a flight to a rest at `restStops` shows on the way (every stop up to the rest's
  * last) that have not joined yet. Go on waits for these, capped, instead of flying into a half-built place.
  */
+/** s64 (Stage 3 §4.5): the parts not yet joined that show at `stop` (an hour the hour bar would offer). */
+export function missingAt(
+  names: Iterable<string>,
+  joined: ReadonlySet<string> | ReadonlyMap<string, unknown>,
+  stop: StopId,
+): string[] {
+  const out: string[] = [];
+  for (const n of names) if (!joined.has(n) && PART_STOPS[n]?.has(stop)) out.push(n);
+  return out;
+}
+
 export function missingOnTheWay(
   names: Iterable<string>,
   joined: ReadonlySet<string> | ReadonlyMap<string, unknown>,

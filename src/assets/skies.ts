@@ -59,6 +59,14 @@ export interface SkyStore {
   update(frame: Pick<FrameState, 'a' | 'b'>): void;
   /** Resolves when stop `index`'s own sky is on the GPU side. */
   ready(index: number): Promise<void>;
+  /** Stop `index`'s own sky is loaded (not a stand-in). */
+  has(index: number): boolean;
+  /**
+   * s64 (Stage 3 §4.5): skies to keep, the rest's own hour first, then nearest first (a rest's hour range while its
+   * hour bar is offered); fetched one at a time after the rest's own hold list, released when no longer kept or near.
+   * `[]` to stop.
+   */
+  keep(indices: readonly number[]): void;
 }
 
 /** Sky photos are 8-bit HDR-encoded data, not colours: no colour space, wrapped around the horizon, one level. */
@@ -201,6 +209,7 @@ export function createSkyStore(manifest: Manifest, fallback: Texture, options: S
     return p;
   };
 
+  let kept: readonly number[] = [];
   const mayTry = (index: number) => {
     const at = failedAt.get(index);
     return at === undefined || now() - at >= retryMs;
@@ -209,11 +218,23 @@ export function createSkyStore(manifest: Manifest, fallback: Texture, options: S
   return {
     get: (index) => pickSkyTexture(index, loaded, fallback),
     update(frame) {
-      const hold = skiesToHold(frame.a, frame.a === frame.b ? 'stop' : 'flight', frame.b);
-      for (const i of hold) if (mayTry(i)) load(i).catch(() => undefined);
+      // with a range kept (a rest's hour bar), the rest's own hold list (its own hour first in `kept`): the hour being
+      // dragged is inside the range, and its neighbours past the range must not load during a drag
+      const at = kept[0];
+      const own =
+        at !== undefined && inRange(at)
+          ? skiesToHold(at, 'stop', at)
+          : skiesToHold(frame.a, frame.a === frame.b ? 'stop' : 'flight', frame.b);
+      for (const i of own) if (mayTry(i)) load(i).catch(() => undefined);
+      // the kept skies one at a time, and only once the frame's own are in (no decode competes with the place's)
+      const hold = [...new Set([...own, ...kept.filter(inRange)])];
+      if (own.every((i) => loaded.has(i)) && pending.size === 0) {
+        const next = kept.find((i) => inRange(i) && !loaded.has(i) && mayTry(i));
+        if (next !== undefined) load(next).catch(() => undefined);
+      }
       // Release far skies only once every sky this frame needs has arrived: until then the far ones are what is on
       // screen (C1: releasing them first showed the near-black fallback for the whole download).
-      if (!hold.every((i) => loaded.has(i))) return;
+      if (!own.every((i) => loaded.has(i))) return;
       for (const [i, t] of loaded)
         if (!hold.includes(i)) {
           release(t);
@@ -221,5 +242,9 @@ export function createSkyStore(manifest: Manifest, fallback: Texture, options: S
         }
     },
     ready: (index) => load(index).then(() => undefined),
+    has: (index) => loaded.has(index),
+    keep(indices) {
+      kept = indices;
+    },
   };
 }

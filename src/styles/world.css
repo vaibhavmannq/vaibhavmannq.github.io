@@ -1237,3 +1237,127 @@ html.is-ui-idle:is([data-ui="capsule"], [data-ui="float"]) .flight-bar button {
   white-space: nowrap;
   border: 0;
 }
+
+/*
+ * s64 (Stage 3 §4.3 option a, T7): the hour bar. At a calm rest the page dots open into a thin track: a tick per named
+ * hour the place offers (the own hour brighter), the part not yet ready dim, a thumb lit by the hour (a sun, or a
+ * crescent at night) and the hour's word above it while it turns (the rest's line steps aside meanwhile). The hit area
+ * is 44 px tall; the bar is the only thing that takes the drag (`touch-action: none`), so the world keeps look-around.
+ */
+.hour-bar {
+  position: absolute;
+  /* just over the controls (the capsule's 44 px buttons and its 6 px padding), so the hit area never covers Go on */
+  bottom: max(calc(2.25rem + 58px), calc(env(safe-area-inset-bottom) + 1.25rem + 58px));
+  width: min(240px, 62vw);
+  height: 44px;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  border-radius: 22px;
+  outline: none;
+  animation: hour-in 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.1) backwards;
+}
+.hour-bar:active {
+  cursor: grabbing;
+}
+.hour-bar:focus-visible {
+  outline: 2px solid rgb(255 255 255 / 0.9);
+  outline-offset: -6px;
+}
+@keyframes hour-in {
+  from {
+    opacity: 0;
+    transform: scaleX(0.2);
+  }
+}
+.hb-track {
+  position: absolute;
+  inset: 21px 11px auto;
+  height: 2px;
+  border-radius: 1px;
+  background: rgb(255 255 255 / 0.16);
+  box-shadow: 0 0 6px rgb(0 0 0 / 0.25);
+}
+.hb-ready {
+  position: absolute;
+  inset: 0 calc(100% - var(--ready-hi, 100%)) 0 var(--ready-lo, 0%);
+  border-radius: inherit;
+  background: rgb(255 255 255 / 0.42);
+  transition:
+    left 0.4s,
+    right 0.4s;
+}
+.hb-ticks i {
+  position: absolute;
+  top: -2px;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.55);
+}
+.hb-ticks i.is-own {
+  background: rgb(255 255 255 / 0.95);
+}
+.hb-thumb {
+  position: absolute;
+  top: 1px;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  background: rgb(var(--hour));
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.6),
+    0 0 14px rgb(var(--hour) / 0.85),
+    0 0 36px rgb(var(--hour) / 0.35);
+  transition:
+    background-color 0.3s,
+    box-shadow 0.3s;
+}
+.hb-thumb.is-moon {
+  background: transparent;
+  box-shadow:
+    inset -5px -2px 0 0 rgb(var(--hour)),
+    0 0 14px rgb(var(--hour) / 0.6),
+    0 0 36px rgb(var(--hour) / 0.25);
+}
+.hb-word {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translate(-50%, 4px);
+  white-space: nowrap;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 0.85rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.5);
+  opacity: 0;
+  transition:
+    opacity 0.3s,
+    transform 0.3s;
+}
+.hour-bar.is-talking .hb-word {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+html.has-hour-bar .flight-dots {
+  opacity: 0;
+}
+html.has-hour-bar .flight-caption {
+  transform: translateY(-22px);
+  transition:
+    opacity 0.3s,
+    transform 0.5s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+html.has-hour-bar:has(.hour-bar.is-talking) .flight-caption {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hour-bar {
+    animation: none;
+  }
+}
