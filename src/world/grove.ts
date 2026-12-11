@@ -3,6 +3,7 @@ import {
   cameraPosition,
   dot,
   float,
+  length,
   mix,
   normalize,
   positionLocal,
@@ -434,7 +435,10 @@ export function createGrove(grove: Grove, groundAt: HeightAt, light: LightUnifor
     .mul(RIM_T)
     .mul(saturate(N.y.mul(0.6).add(0.4)))
     .mul(mix(float(0.35), float(1), depth))
-    .mul(leaf);
+    .mul(leaf)
+    // s65 (T12, hour sheet v3: the cove's crowns day-green at Night): tuned on the falls' rim trees, tens of metres off;
+    // a crown a few metres from the eye took it at full. Near crowns keep a fifth of it.
+    .mul(mix(float(0.2), float(1), smoothstep(8.0, 30.0, length(positionWorld.sub(cameraPosition)))));
   const seen = byKey
     .mul(atLeaf.x)
     .add(albedo.mul(hemi).mul(shade).mul(atLeaf.y))

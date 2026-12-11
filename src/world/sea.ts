@@ -95,8 +95,8 @@ const FOAM_DUSK = 0.6;
  * before. `?shk=period s,reach (m of depth, at most),line m,lace m` while tuning.
  */
 export const SH = true;
-/** TEMP s62: `?fk=1` scales the key's share of the foam's light by its strength (see the foam's colour). */
-const FK = new URLSearchParams(globalThis.location?.search ?? '').get('fk') === '1';
+/** TEMP s65: `?fk=0` the foam's key light before (full at every hour), for the owner's A/B; see the foam's colour. */
+const FK_BEFORE = new URLSearchParams(globalThis.location?.search ?? '').get('fk') === '0';
 /** s62: the swash sheet's lace held to the swash, metres from the waterline (see foam0); on by default (A/B: the
  * arch's cell net at Midnight gone, Golden/Sunset/Sunrise/Dusk/Midnight/Before dawn beaches unchanged); TEMP `?sw=0`. */
 const SW = new URLSearchParams(globalThis.location?.search ?? '').get('sw') !== '0';
@@ -404,7 +404,11 @@ export function createSea(
     .add(0.5);
   const roadDashes = mix(float(1), smoothstep(0.35, 0.75, dn).mul(1.9).add(0.15), ssk.mul(SSR[3] ?? 1).min(1));
   const roadPow = glitterPow.div(float(1).add(ssk.mul(SSR[1] - 1)));
-  const mean = max(dot(r0, u.keyDir), 0)
+  // s65 (T12, hour sheet v3: a white blob on the arch's water at Deep midnight): the road lies under the moon that is
+  // drawn. Deep midnight's key lamp stays at 82° west, 7° up (it lights the land), but s63 drew its moon at 145°/17°
+  // (hours.ts SKY_MOON), so a road shone with no moon above it. Night's drawn moon is its lamp: unchanged there.
+  const roadDir = mix(u.keyDir, u.moonDir, step(0.001, u.moonStrength));
+  const mean = max(dot(r0, roadDir), 0)
     .pow(roadPow)
     .mul(0.35)
     .mul(float(1).add(ssk.mul(SSR[0] - 1)))
@@ -413,7 +417,7 @@ export function createSea(
     const q = p.add(carried);
     const t = noise3v(vec3(q.mul(freq), time.mul(0.6).add(seed)));
     const nf = normalize(n.add(vec3(t.x, 0, t.y).mul(sigma.mul(2.2))));
-    const hit = max(dot(reflect(v.negate(), nf), u.keyDir), 0)
+    const hit = max(dot(reflect(v.negate(), nf), roadDir), 0)
       .pow(1800)
       .mul(5.0);
     const facetPx = float(1 / freq).div(pixel.max(1e-4));
@@ -574,9 +578,11 @@ export function createSea(
   })();
   const foamShore = foam0.mul(smoothstep(160.0, 40.0, dist));
   const foam = foamShore;
-  // TEMP s62 (`?fk=1`, hour sheet v2 fault 2): the key's share of the foam's light scaled by its strength (a set sun's
-  // colour lit the foam at Dusk/Before dawn, the moon's full colour at Night; the day hours, strength >= 1.8, keep 1)
-  const keyShare = FK ? smoothstep(0.0, 1.5, u.keyStrength) : float(1);
+  // s65 (T12; hour sheet v2 fault 2, s62's `?fk=1`): the key's share of the foam's light follows its strength. A set
+  // sun's colour lit the foam at Dusk and Before dawn, and the moon's full colour drew a bright white line on the sand
+  // at Night and Deep midnight (its moon key 0.96, which s62's 0-1.5 ramp kept at 0.7). The sunlit hours (key >= 1.8:
+  // Golden, Sunset, Sunrise) keep 1; Night 0.42 -> 0, Deep midnight -> 0.17, the twilights (0) -> 0.
+  const keyShare = FK_BEFORE ? float(1) : smoothstep(0.7, 1.7, u.keyStrength);
   col = mix(col, u.ambSky.mul(1.8).add(u.keyColor.mul(0.45).mul(keyShare)), foam.clamp(0, 1));
 
   const material = new MeshBasicNodeMaterial({ transparent: true });

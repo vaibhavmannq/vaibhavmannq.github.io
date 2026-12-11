@@ -48,6 +48,16 @@ const MIDNIGHT = STOP_IDS.indexOf('midnight');
 const BLUEHOUR = STOP_IDS.indexOf('bluehour');
 /** s50: how much of Night's corona stays lit under Midnight's light (move 4's sky ahead). */
 const CORONA_LATE = 0.85;
+/**
+ * s65 (T12, sheet v3): the places the aurora reaches only by the visitor's hand on the hour (the beach, the cove, the
+ * inlet). Night's corona hangs overhead, its feet 20-38° up everywhere, so from these low sea views it was a heavy band
+ * cut across the top of the frame. There the aurora is Midnight's low curtains (feet 1-14° up, in the west), the dome
+ * turned so they stand in the view as they stand behind the arch (its rest faces 67° west of north).
+ */
+const BY_HAND = new Set(['golden', 'sunset', 'firstlight', 'sunrise'].map((id) => STOP_IDS.indexOf(id as never)));
+const ARCH_FACING = -67;
+/** The dome's turn, radians about three.js's up axis, that shows `facing`'s view the arch's curtains. */
+export const handTurn = (facing: number): number => (-(facing - ARCH_FACING) * Math.PI) / 180;
 /** Deep midnight's softer foot: the share of the curtain over which its light rises (Night's is the shot's 0.07). */
 export const LATE_FOOT = 0.34;
 /** Deep midnight's aurora is weaker than Night's (late, and a crescent dims it): its shot strength × this. */
@@ -286,6 +296,8 @@ export function createAurora(data: AuroraData, night: AuroraShot, midnight: Auro
   const random = mulberry32(29);
   let nextBurst = 8;
   let flow = 0;
+  /** at a by-hand place: the turn, set when the aurora comes in and kept until it has gone (a look-around moves nothing) */
+  let turn: number | null = null;
   return {
     object: mesh,
     update(f) {
@@ -293,9 +305,14 @@ export function createAurora(data: AuroraData, night: AuroraShot, midnight: Auro
       // s50 (move 4: an empty navy sky between the aurora and the dawn): Midnight's own curtains all hang in the west,
       // behind move 4's crossing (it looks north-east), and Night's corona faded as Midnight's light came in. The display
       // goes on: Night's curtains stay lit through Midnight's light and go with it as Before dawn comes.
-      weights.value.set(Math.min(1, n + m * CORONA_LATE), m);
+      const on = n > 0.001 || m > 0.001;
+      if (!on) turn = null;
+      else if (turn === null && f.state.resting && BY_HAND.has(f.state.a)) turn = handTurn(f.pose.yaw);
+      if (turn === null) weights.value.set(Math.min(1, n + m * CORONA_LATE), m);
+      else weights.value.set(0, Math.min(1, n + m));
+      mesh.rotation.y = turn ?? 0;
       dim.value = auroraDim(f.hour.world.moonPhase);
-      mesh.visible = n > 0.001 || m > 0.001;
+      mesh.visible = on;
       if (active) {
         const t = f.timeS - nextBurst;
         if (t > BURST_S) nextBurst = f.timeS + 20 + 20 * random();
