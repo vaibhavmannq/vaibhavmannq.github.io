@@ -54,10 +54,10 @@ type F = Node<'float'>;
 /** s36: the new reeds' light (Task 20f), a third of the agent's first value. */
 const REED_LIGHT = 0.25;
 /** s63 T5: spread over the whole bowl now, so more of them (one instanced draw of 2 px points: cheap). */
-export const FIREFLIES = 110;
+export const FIREFLIES = 240;
 export const REEDS = 170;
 /** s63 T5: the fireflies' light (s51: 3.2 on an amber glow 3.5-12 px wide; owner: too bright) */
-export const FLY_GAIN = 2.2;
+export const FLY_GAIN = 3;
 /** A flash: on about ¾ s (book §6: one flash of ~¾ s every 5–6 s, measured 5.9 ± 0.6 s). */
 export const FLASH_S = 0.75;
 const NIGHT = STOP_IDS.indexOf('night');
@@ -103,18 +103,31 @@ const cam = () => ({ x: SHOTS.night.cam[0], y: SHOTS.night.cam[1], yaw: SHOTS.ni
 
 /**
  * Pure: where each firefly lives (coast axes), and its seed. s63 T5 (owner: "all in one clump"; long exposures of real
- * fireflies: spread through the grass and up into the trees): ~70 % anywhere over the pool and its banks, 0.3-2.5 m up
- * (low, the book's "a metre or so over the plants"), the rest along the walls' foot among the ledges and bushes, 2.5-7 m
- * up. Inside the bowl only.
+ * fireflies: spread through the grass and up into the trees): a third in the view, 4-20 m in front of the eye; the rest
+ * anywhere over the pool and its banks, 0.3-2.5 m up (low, the book's "a metre or so over the plants"), a share along
+ * the walls' foot among the ledges and bushes, 2.5-7 m up. Inside the bowl only.
  */
 export function fireflyHomes(n = FIREFLIES): Float32Array {
   const r = mulberry32(61);
   const out = new Float32Array(n * 4);
   let i = 0;
+  const c = cam();
   while (i < n) {
+    // a third in the view in front of the eye, 4-20 m out (s63 proof: spread evenly, too few were in the frame)
+    if (i % 3 === 0) {
+      const a = ((c.yaw + (r() - 0.5) * 110) * Math.PI) / 180;
+      const d = 4 + 16 * r();
+      const x = c.x + Math.sin(a) * d;
+      const y = c.y + Math.cos(a) * d;
+      const az = (Math.atan2(x - BOWL.x, y - BOWL.y) * 180) / Math.PI;
+      if (Math.hypot(x - BOWL.x, y - BOWL.y) > wallRadius(az) - 1.5) continue;
+      out.set([x, y, 0.3 + 2.2 * r() ** 1.5, r()], i * 4);
+      i++;
+      continue;
+    }
     const az = 360 * r();
     const wall = wallRadius(az);
-    const ledge = i % 10 >= 7;
+    const ledge = i % 3 === 2 && r() < 0.6;
     const d = ledge ? wall - 1.5 - 4.5 * r() : (wall - 1.5) * Math.sqrt(r());
     if (d < 1) continue;
     const a = (az * Math.PI) / 180;
@@ -329,7 +342,7 @@ export function createNightLife(reduced: boolean): WorldPart {
   const fm = new SpriteNodeMaterial({ transparent: true, depthWrite: true, blending: AdditiveBlending });
   fm.alphaTest = 0.01;
   fm.positionNode = at;
-  const corePx = mix(float(1.2), float(2), glow).add(smoothstep(4, 1, dist).mul(1.5));
+  const corePx = mix(float(1.5), float(2.4), glow).add(smoothstep(4, 1, dist).mul(1.5));
   const size = corePx.mul(4); // the quad, px: room for the halo
   fm.scaleNode = vec2(size).mul(dist).mul(pxAngle);
   const p = uv().sub(0.5).mul(size);
