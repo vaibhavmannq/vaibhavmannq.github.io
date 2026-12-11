@@ -13,11 +13,20 @@
  *
  * On release the hour settles on the nearest named hour (owner, D104). `?hr=all` offers every hour at every rest (review
  * and sheet tools only).
+ *
+ * Stay (s65, T13, §4.7): a toggle beside the bar. On, the hour drifts by itself through the place's ready range and the
+ * controls, the line and the cursor fade after a still moment (flightUi's idle); any input shows them again. The toggle,
+ * Esc, a hand on the hour or the flight leaving ends it. `?stay=N` opens straight into stay at rest N. TEMP for the
+ * owner's pick: `?sp=4|6|9` minutes for a whole day of hours (default 6: 40 s an hour) and `?st=a|b|c` at the range's
+ * end (a veil back to the start, run back, hold).
  */
 import {
   type Dial,
+  type DriftEnd,
   dialFor,
   drag,
+  driftEnded,
+  driftFrom,
   goHome,
   hasDial,
   isHome,
@@ -25,7 +34,9 @@ import {
   type Release,
   release,
   setReady,
+  startDrift,
   stepDial,
+  stepDrift,
 } from '../journey/hourDial';
 import { HOUR_WORDS, hourSentence, hourText } from '../journey/scenes';
 
@@ -58,6 +69,13 @@ export function mountHourUi(parent: HTMLElement): HourUi {
   /** on release the hour settles on the nearest named hour (owner, D104: `?hs=b` over stay and flick) */
   const how: Release = 'nearest';
   const all = q.get('hr') === 'all';
+  // TEMP s65 (T13): stay's pace and its end, for the owner's pick
+  const minutes = ({ '4': 4, '6': 6, '9': 9 } as Record<string, number>)[q.get('sp') ?? ''] ?? 6;
+  const rate = 9 / (minutes * 60);
+  const end: DriftEnd = ({ b: 'bounce', c: 'hold' } as Record<string, DriftEnd>)[q.get('st') ?? ''] ?? 'veil';
+  const stayAt = q.get('stay') === null ? -1 : Number(q.get('stay'));
+  /** ms the veil takes to close (and again to open) at the range's end */
+  const VEIL_MS = 1400;
 
   const bar = document.createElement('div');
   bar.className = 'hour-bar';
@@ -82,6 +100,20 @@ export function mountHourUi(parent: HTMLElement): HourUi {
   live.className = 'hb-sr';
   live.setAttribute('aria-live', 'polite');
   parent.append(live);
+  // stay: the toggle right after the bar in the tab order, and the veil for the range's end
+  const stayBtn = document.createElement('button');
+  stayBtn.type = 'button';
+  stayBtn.className = 'hour-stay';
+  stayBtn.hidden = true;
+  stayBtn.setAttribute('aria-pressed', 'false');
+  stayBtn.setAttribute('aria-keyshortcuts', 'Escape');
+  stayBtn.innerHTML =
+    '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg><span>Stay</span>';
+  bar.after(stayBtn);
+  const veil = document.createElement('div');
+  veil.className = 'stay-veil';
+  veil.setAttribute('aria-hidden', 'true');
+  parent.prepend(veil);
   const desc = bar.querySelector('#hb-desc') as HTMLElement;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const track = bar.querySelector('.hb-track') as HTMLElement;
@@ -102,6 +134,26 @@ export function mountHourUi(parent: HTMLElement): HourUi {
   let wheelAt = 0;
   let wheelH = 0;
   let wordUntil = 0;
+  let staying = false;
+  /** asked from an event, applied at the next frame */
+  let stayWant: boolean | null = null;
+  let stayOpened = false;
+  /** when the veil began closing (0: none) */
+  let veilAt = 0;
+  const setStaying = (on: boolean) => {
+    if (on === staying) return;
+    staying = on;
+    stayBtn.setAttribute('aria-pressed', String(on));
+    html.classList.toggle('is-staying', on);
+    veilAt = 0;
+    veil.classList.remove('is-on');
+  };
+  stayBtn.addEventListener('click', () => {
+    stayWant = !staying;
+  });
+  window.addEventListener('keydown', (e) => {
+    if (staying && e.code === 'Escape') stayWant = false;
+  });
   let shownWord = -1;
   let shownX = '';
   let shownReady = '';
@@ -190,6 +242,7 @@ export function mountHourUi(parent: HTMLElement): HourUi {
     if (on === showing) return;
     showing = on;
     bar.hidden = !on;
+    stayBtn.hidden = !on;
     html.classList.toggle('has-hour-bar', on);
     if (!on && pointerId !== null) {
       pointerId = null;
@@ -257,6 +310,23 @@ export function mountHourUi(parent: HTMLElement): HourUi {
         show(false);
         return null;
       }
+      // stay: asked by the toggle or Esc, or `?stay=N` once the whole range is ready; a hand on the hour ends it
+      if (at) {
+        if (!stayOpened && at.rest === stayAt && dial.readyLo === dial.lo && dial.readyHi === dial.hi) {
+          stayOpened = true;
+          stayWant = true;
+        }
+        if (staying && (!Number.isNaN(want) || keySteps !== 0 || jump !== null)) stayWant = false;
+        if (stayWant !== null) {
+          setStaying(stayWant);
+          if (stayWant) dial = startDrift(dial, rate, end);
+          else if (dial.mode === 'drift') dial = release({ ...dial, mode: 'drag' }, how);
+          stayWant = null;
+        }
+      } else {
+        stayWant = null;
+        setStaying(false);
+      }
       // the ready edge grows outward from the own hour, one hour a frame at most on each side
       if (at) {
         if (dial.readyLo > dial.lo && readyFor(dial.readyLo - 1)) dial = setReady(dial, dial.readyLo - 1, dial.readyHi);
@@ -280,7 +350,20 @@ export function mountHourUi(parent: HTMLElement): HourUi {
         dial = release(dial, how);
         wordUntil = now + WORD_MS;
       }
-      dial = stepDial(dial, dtS);
+      if (staying && dial.mode === 'drift') {
+        dial = stepDrift(dial, dtS, end);
+        // the range's end under `veil`: the veil closes, the hour goes back to the start behind it, the veil opens
+        if (end === 'veil' && driftEnded(dial)) {
+          if (veilAt === 0) {
+            veilAt = now;
+            veil.classList.add('is-on');
+          } else if (now - veilAt >= VEIL_MS) {
+            dial = driftFrom(dial, dial.readyLo, rate);
+            veilAt = 0;
+            veil.classList.remove('is-on');
+          }
+        }
+      } else dial = stepDial(dial, dtS);
       show(!!at);
       if (showing) paint(dial, now);
       if (!at && isHome(dial)) rest = -1; // the next rest starts its own dial

@@ -178,7 +178,8 @@ export function mountFlightUi(): FlightUi {
     show({ phase, rest, veil, last: lastRest }) {
       veilEl.style.opacity = veil.toFixed(3);
       const now = performance.now();
-      setIdle(phase === 'moving' && now - activeAt > IDLE_MS);
+      // s65 (T13): stay fades the controls too after a still moment (hourUi sets `is-staying`)
+      setIdle((phase === 'moving' || html.classList.contains('is-staying')) && now - activeAt > IDLE_MS);
       const still = (phase === 'resting' || phase === 'done') && veil === 0;
       if (!still) shownRest = -1;
       else if (shownRest !== rest) {

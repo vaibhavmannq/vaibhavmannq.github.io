@@ -56,8 +56,11 @@ export interface Dial {
   v: number;
   /** Where the hour is going: the finger's hour while dragging, else where it settles. */
   target: number;
-  /** rest: still; drag: under the finger; settle: springing to `target`; home: the ease back to `own` (Go on, Back). */
-  mode: 'rest' | 'drag' | 'settle' | 'home';
+  /**
+   * rest: still; drag: under the finger; settle: springing to `target`; home: the ease back to `own` (Go on, Back);
+   * drift: stay's own pace through the ready range (T13, §4.7), `v` hours a second.
+   */
+  mode: 'rest' | 'drag' | 'settle' | 'home' | 'drift';
   /** The ease home: where it started, its time so far and its length, seconds. */
   from: number;
   t: number;
@@ -159,6 +162,41 @@ export function stepDial(d: Dial, dt: number): Dial {
     return { ...d, h: clampTo(d, d.target + x), v };
   }
   return d;
+}
+
+/** What stay's drift does at the end of the range (§4.7, `?st`): a veil back to the start, run back, or hold there. */
+export type DriftEnd = 'veil' | 'bounce' | 'hold';
+
+/**
+ * Stay: the hour drifts on from where it is, `rate` hours a second, later first. Begun at the range's end it runs back,
+ * or under `veil` it stops at once (the UI veils it back to the start).
+ */
+export function startDrift(d: Dial, rate: number, end: DriftEnd): Dial {
+  const atEnd = d.h >= d.readyHi - 1e-6;
+  return { ...d, mode: 'drift', v: !atEnd ? rate : end === 'veil' ? 0 : -rate, target: d.h };
+}
+
+/** The veil has closed: the drift starts again from the range's start. */
+export function driftFrom(d: Dial, h: number, rate: number): Dial {
+  return { ...d, mode: 'drift', h: Math.min(d.readyHi, Math.max(d.readyLo, h)), v: rate, target: h };
+}
+
+/** One frame of the drift. At an end: `bounce` turns back, `hold` and `veil` stop there (the UI veils, then `driftFrom`). */
+export function stepDrift(d: Dial, dt: number, end: DriftEnd): Dial {
+  if (d.mode !== 'drift' || !(dt > 0) || d.v === 0) return d;
+  const h = d.h + d.v * dt;
+  if (h >= d.readyHi && d.v > 0)
+    return end === 'bounce' ? { ...d, h: d.readyHi, v: -d.v } : { ...d, h: d.readyHi, v: 0, target: d.readyHi };
+  if (h <= d.readyLo && d.v < 0)
+    return end === 'bounce' || end === 'veil'
+      ? { ...d, h: d.readyLo, v: -d.v }
+      : { ...d, h: d.readyLo, v: 0, target: d.readyLo };
+  return { ...d, h, target: h };
+}
+
+/** Stay has reached its range's end and stopped (hold or veil waiting). */
+export function driftEnded(d: Dial): boolean {
+  return d.mode === 'drift' && d.v === 0;
 }
 
 /** The hour is back at the own hour and still: the frame hands back to the journey's own hour (`whenOf`). */

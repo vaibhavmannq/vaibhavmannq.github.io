@@ -1365,6 +1365,85 @@ html.has-hour-bar:has(.hour-bar.is-talking) .flight-caption {
     animation: none;
   }
 }
+/*
+ * s65 (T13, §4.7): stay. A small toggle just right of the hour bar; the veil that closes at the range's end (a slow
+ * dark fade, the hour goes back to the start behind it). While staying, the line, the bar and the toggle join the
+ * controls' idle fade, and the cursor hides over the world.
+ */
+.hour-stay {
+  position: absolute;
+  bottom: max(calc(2.25rem + 58px), calc(env(safe-area-inset-bottom) + 1.25rem + 58px));
+  left: calc(50% + min(120px, 31vw) + 6px);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8rem;
+  letter-spacing: 0.02em;
+  opacity: 0.72;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: opacity 0.3s;
+  animation: hour-in 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.1) backwards;
+}
+.hour-stay svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+.hour-stay:hover,
+.hour-stay[aria-pressed="true"] {
+  opacity: 1;
+}
+.hour-stay[aria-pressed="true"] svg {
+  stroke: rgb(var(--hour));
+}
+.hour-stay:focus-visible {
+  outline: 2px solid rgb(255 255 255 / 0.9);
+  outline-offset: -4px;
+}
+@media (max-width: 30rem) {
+  .hour-stay span {
+    display: none;
+  }
+}
+.stay-veil {
+  position: absolute;
+  inset: 0;
+  background: rgb(4 6 12);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.3s ease-in-out;
+}
+.stay-veil.is-on {
+  opacity: 0.92;
+}
+html.is-staying.is-ui-idle .flight-caption,
+html.is-staying.is-ui-idle .hour-bar,
+html.is-staying.is-ui-idle .hour-stay,
+html.is-staying.is-ui-idle .fc-credit {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.8s;
+}
+html.is-staying.is-ui-idle #world {
+  cursor: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hour-stay {
+    animation: none;
+  }
+}
+
 /* the hour bar's words for assistive tech only (§4.9) */
 .hb-sr {
   position: absolute;

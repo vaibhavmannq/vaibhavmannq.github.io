@@ -567,7 +567,9 @@ export async function boot(): Promise<App> {
   let fadeSeen = 0;
   let soundStarted = false;
   const flightUi = mountFlightUi();
-  const openAt = Number(new URLSearchParams(location.search).get('rest') ?? '');
+  // `?rest=N` (and stay's `?stay=N`, s65 T13) open on rest N
+  const openQ = new URLSearchParams(location.search);
+  const openAt = Number(openQ.get('rest') ?? openQ.get('stay') ?? '');
   // s49 (owner: "if you tap while it's loading it will automatically take you to the next scene"): nothing moves the
   // flight while the loading screen is up (a tap on it, or a key)
   const loadingUp = () =>
