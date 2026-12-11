@@ -10,7 +10,6 @@ import { flightKeys, lightFlow, uOfAt } from '../journey/flightPath';
 import flightPaths from '../journey/flightPaths.json';
 // s43b: the rides before IV → V, V → VI and VI → VII flew low (`?fp=old`, the owner's A/B)
 import type { FlightPath } from '../journey/flights';
-import { HOLD_MS, hourGestureFrom, pressKind } from '../journey/hourGesture';
 import { blendHours, HOURS } from '../journey/hours';
 import { createLook, dragEnded, touchIntent } from '../journey/look';
 import { REST_STILLS, REST_STOPS } from '../journey/scenes';
@@ -500,67 +499,13 @@ export async function boot(): Promise<App> {
   // s63 (tests/e2e/aspect.spec.ts): the camera's shape, so a test can see a squashed picture
   window.__aspect = () => camera.aspect;
   const worldLayer = document.getElementById('world');
-  // s64 (`?hd=b|c`, Stage 3 §4.3, for the owner's phone round): at a rest a drag on the world may turn the hour instead
-  // (journey/hourGesture.ts); `a` (default) leaves the world to look-around and the hour to the bar and the wheel
-  const hd = hourGestureFrom(new URLSearchParams(location.search).get('hd'));
-  const fingers = new Set<number>();
-  if (hd !== 'a' && worldLayer) {
-    // the right button looks around (b); a long press is a hold, not the browser's menu (c)
-    worldLayer.addEventListener('contextmenu', (e) => e.preventDefault());
-    worldLayer.style.setProperty('-webkit-touch-callout', 'none');
-  }
-  let grab: {
-    id: number;
-    x: number;
-    y: number;
-    /** where the press began (a world drag's hour is measured from here) */
-    sx: number;
-    touch: boolean;
-    turning: boolean;
-    moved: number;
-    /** what the press is for (`hour` starts once it moves sideways; `hold` once it stays still HOLD_MS) */
-    want: 'look' | 'hour' | 'hold';
-    /** the press is turning the hour */
-    hour: boolean;
-    hold: number;
-  } | null = null;
-  const dropGrab = () => {
-    if (!grab) return;
-    window.clearTimeout(grab.hold);
-    if (grab.hour) hourUi?.worldEnd();
-    grab = null;
-  };
+  let grab: { id: number; x: number; y: number; touch: boolean; turning: boolean; moved: number } | null = null;
   window.addEventListener(
     'pointerdown',
     (event) => {
-      if (!worldLayer?.contains(event.target as Node)) return;
+      if (!worldLayer?.contains(event.target as Node) || (event.pointerType === 'mouse' && event.button !== 0)) return;
       const touch = event.pointerType === 'touch';
-      if (touch) fingers.add(event.pointerId);
-      if (event.pointerType === 'mouse' && event.button !== 0 && !(hd === 'b' && event.button === 2)) return;
-      const want = flightResting()
-        ? pressKind(hd, { touch, button: event.button, shift: event.shiftKey, fingers: fingers.size })
-        : 'look';
-      dropGrab(); // a second finger ends the first one's hour (b: two fingers look)
-      const g = {
-        id: event.pointerId,
-        x: event.clientX,
-        y: event.clientY,
-        sx: event.clientX,
-        touch,
-        turning: !touch && want === 'look',
-        moved: 0,
-        want,
-        hour: false,
-        hold: 0,
-      };
-      grab = g;
-      if (want === 'hold')
-        g.hold = window.setTimeout(() => {
-          if (grab === g && g.moved < 6 && hourUi?.worldStart()) {
-            g.hour = true;
-            g.sx = g.x;
-          }
-        }, HOLD_MS);
+      grab = { id: event.pointerId, x: event.clientX, y: event.clientY, touch, turning: !touch, moved: 0 };
     },
     { passive: true },
   );
@@ -569,39 +514,16 @@ export async function boot(): Promise<App> {
     (event) => {
       if (!grab || event.pointerId !== grab.id) return;
       if (dragEnded(event.pointerType, event.buttons)) {
-        dropGrab();
+        grab = null;
         return;
       }
       const dx = event.clientX - grab.x;
       const dy = event.clientY - grab.y;
-      if (grab.hour) {
-        grab.moved += Math.hypot(dx, dy);
-        hourUi?.worldMove(event.clientX - grab.sx);
-        grab.x = event.clientX;
-        grab.y = event.clientY;
-        return;
-      }
-      if (grab.want === 'hour') {
-        // b: the hour starts once the press runs sideways (a tap or a click still goes on)
-        const intent = grab.touch ? touchIntent(dx, dy, true) : Math.hypot(dx, dy) < 6 ? 'wait' : 'turn';
-        if (intent === 'wait') return;
-        if (intent === 'turn' && hourUi?.worldStart()) {
-          grab.hour = true;
-          grab.moved += Math.hypot(dx, dy);
-          hourUi.worldMove(event.clientX - grab.sx);
-          grab.x = event.clientX;
-          grab.y = event.clientY;
-          return;
-        }
-        grab.want = 'look';
-        grab.turning = !grab.touch;
-      }
-      if (grab.want === 'hold' && !grab.touch) grab.turning = true; // c, a mouse: moving before the hold looks
       if (!grab.turning) {
         const intent = touchIntent(dx, dy, flightResting());
         if (intent === 'wait') return;
         if (intent !== 'turn') {
-          dropGrab(); // a vertical drag (the browser scrolls), or a sideways one mid-flight (the touch snap goes on)
+          grab = null; // a vertical drag (the browser scrolls), or a sideways one mid-flight (the touch snap goes on)
           return;
         }
         grab.turning = true;
@@ -614,21 +536,12 @@ export async function boot(): Promise<App> {
     { passive: true },
   );
   const letGo = (event: PointerEvent) => {
-    fingers.delete(event.pointerId);
-    if (grab && event.pointerId === grab.id) dropGrab();
+    if (grab && event.pointerId === grab.id) grab = null;
   };
   window.addEventListener(
     'pointerup',
     (event) => {
-      if (
-        grab &&
-        event.pointerId === grab.id &&
-        !grab.hour &&
-        grab.moved < 6 &&
-        event.button === 0 &&
-        !pick(event.clientX, event.clientY)
-      )
-        flightClick();
+      if (grab && event.pointerId === grab.id && grab.moved < 6 && !pick(event.clientX, event.clientY)) flightClick();
       letGo(event);
     },
     { passive: true },

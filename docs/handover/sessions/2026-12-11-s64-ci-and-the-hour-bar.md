@@ -49,9 +49,14 @@ falls 4-8, inlet 7-8 = no bar (under three hours). `?hr=all` offers every hour e
 - e2e locally (CI runs it on push).
 - Sky memory with the range kept: up to 6 skies (48 MiB) at the falls and arch, not measured on the phone.
 
+## After the close (D104)
+
+The owner tried `?hd` on his phone over the LAN: the bar (a) "felt most natural"; b and c removed. He wants to play
+with its place: `?hp=b|c` built (TEMP). `world` = 9effe5f (the CI fix only), pushed; `s64` pushed as a branch.
+
 ## Open (carry)
 
-- T10: the owner's phone round: `?hd=a|b|c`, `?hs=a|b|c`, `?hc=a|b`; winners into source, params out. Also his word on
+- T10's rest: his pick of `?hp=a|b|c`, `?hs=a|b|c`, `?hc=a|b`; winners into source, params out. Also his word on
   the ranges (look at sheet v2 at full size; s63 changed the arch, inlet and move 3 after it, so a sheet v3 at the
   changed rests may be needed first).
 - Session 3 (T12-T16): the fixable cells, stay, postcard, gate, close.

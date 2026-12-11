@@ -11,7 +11,7 @@
  * The dial itself is pure (`journey/hourDial.ts`). An hour is offered once its sky is decoded and its parts have joined
  * (`readyFor`); the track past the ready edge is dim and the bar `aria-busy` (§4.5).
  *
- * Prototype switches for the owner's end batch (§8): `?hs=a|b|c` on release (stay, the nearest named hour (default),
+ * Prototype switches for the owner (§8): `?hp=b|c` where the bar sits (TEMP); `?hs=a|b|c` on release (stay, the nearest named hour (default),
  * a flick carries on); `?hr=all` every hour at every rest (review and sheet tools only).
  */
 import {
@@ -27,7 +27,6 @@ import {
   setReady,
   stepDial,
 } from '../journey/hourDial';
-import { HOURS_PER_WIDTH } from '../journey/hourGesture';
 import { HOUR_WORDS, hourSentence, hourText } from '../journey/scenes';
 
 /** The hours a moon marks the thumb (night, midnight, before dawn). */
@@ -52,13 +51,6 @@ export interface HourUi {
   frame(dtS: number, at: HourAt | null, readyFor: (h: number) => boolean): number | null;
   /** The skies the rest wants kept (its range), or none: for the sky store's hold list. */
   wanted(): readonly number[];
-  /**
-   * `?hd=b|c`: a drag on the world turns the hour. `worldStart` (false: no hour bar here, the drag looks around
-   * instead), then the drag's sideways px since its start, then `worldEnd` (the release, as on the bar).
-   */
-  worldStart(): boolean;
-  worldMove(dxPx: number): void;
-  worldEnd(): void;
 }
 
 const releaseFrom = (v: string | null): Release => (v === 'a' ? 'stay' : v === 'c' ? 'flick' : 'nearest');
@@ -67,6 +59,9 @@ export function mountHourUi(parent: HTMLElement): HourUi {
   const q = new URLSearchParams(location.search);
   const how = releaseFrom(q.get('hs'));
   const all = q.get('hr') === 'all';
+  // TEMP s64 (owner: "we can play with its positioning"): `?hp=b` a wide strip at the bottom edge, `?hp=c` top centre
+  const hp = q.get('hp');
+  if (hp === 'b' || hp === 'c') document.documentElement.dataset.hp = hp;
 
   const bar = document.createElement('div');
   bar.className = 'hour-bar';
@@ -119,10 +114,6 @@ export function mountHourUi(parent: HTMLElement): HourUi {
   /** the change in hand came from a pointer, the wheel or Shift + arrows: say it once it settles */
   let say = false;
   let lastMode: Dial['mode'] = 'rest';
-  /** the hour a world drag started from (NaN: none) */
-  let worldFrom = Number.NaN;
-  /** a world drag holds the hour like a finger on the bar (its own id, never a real pointer's) */
-  const WORLD_ID = -2;
 
   const span = () => (dial ? Math.max(1e-6, dial.hi - dial.lo) : 1);
   const hourAtX = (clientX: number) => {
@@ -298,26 +289,6 @@ export function mountHourUi(parent: HTMLElement): HourUi {
       if (showing) paint(dial, now);
       if (!at && isHome(dial)) rest = -1; // the next rest starts its own dial
       return isHome(dial) ? null : dial.h;
-    },
-    worldStart() {
-      if (!dial || !showing) return false;
-      worldFrom = dial.h;
-      pointerId = WORLD_ID;
-      say = true;
-      want = dial.h;
-      wordUntil = Number.POSITIVE_INFINITY;
-      return true;
-    },
-    worldMove(dxPx) {
-      if (pointerId !== WORLD_ID || Number.isNaN(worldFrom)) return;
-      want = worldFrom + (dxPx / Math.max(1, window.innerWidth)) * HOURS_PER_WIDTH;
-    },
-    worldEnd() {
-      if (pointerId !== WORLD_ID) return;
-      pointerId = null;
-      worldFrom = Number.NaN;
-      letGo = true;
-      wordUntil = performance.now() + WORD_MS;
     },
     wanted() {
       if (!dial || !showing) return [];
