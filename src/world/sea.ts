@@ -46,7 +46,6 @@ import { EYE_ONLY_LAYER } from './meadow';
 import { mirrorCubic } from './mirrorSample';
 import { noise3, noise3v } from './noise';
 import type { WorldPart } from './part';
-import { fieldSample, wakeSpeed, wakeWater } from './windField';
 
 /** Six analytic ripples: direction x, direction z, amplitude, frequency (the slice's). */
 const WAVES: [number, number, number, number][] = [
@@ -370,28 +369,7 @@ export function createSea(
   })();
   const rx = ripple.x;
   const rz = ripple.y;
-  // the wind's wake (windField.ts): faint rings of small ripples running out across the wake as it fades, and a little
-  // foam (owner, D90: the first wake "was too much"); none where the plankton answers instead (`wakeWater`)
-  const field = fieldSample(p).mul(wakeWater.mul(wakeSpeed));
-  const wf = field.x;
-  const wg = field.yz;
-  const rings = cos(wf.mul(34).sub(time.mul(7)));
-  const wakeX = wg.x.mul(rings).mul(0.7);
-  const wakeZ = wg.y.mul(rings).mul(0.7);
-  const wakeFoam = wf
-    .mul(
-      smoothstep(
-        0.45,
-        0.85,
-        noise3(vec3(p.mul(0.9), time.mul(0.4)))
-          .mul(0.5)
-          .add(0.5),
-      ),
-    )
-    .mul(0.14);
-  const nx0 = gx.negate().mul(flatten).sub(sx).sub(rx);
-  const nz0 = gz.negate().mul(flatten).sub(sz).sub(rz);
-  const n = normalize(vec3(nx0.sub(wakeX), 1, nz0.sub(wakeZ)));
+  const n = normalize(vec3(gx.negate().mul(flatten).sub(sx).sub(rx), 1, gz.negate().mul(flatten).sub(sz).sub(rz)));
   const v = normalize(toCam);
   const fresnel = float(0.02).add(
     float(0.98).mul(
@@ -595,7 +573,7 @@ export function createSea(
     return f;
   })();
   const foamShore = foam0.mul(smoothstep(160.0, 40.0, dist));
-  const foam = foamShore.max(wakeFoam);
+  const foam = foamShore;
   // TEMP s62 (`?fk=1`, hour sheet v2 fault 2): the key's share of the foam's light scaled by its strength (a set sun's
   // colour lit the foam at Dusk/Before dawn, the moon's full colour at Night; the day hours, strength >= 1.8, keep 1)
   const keyShare = FK ? smoothstep(0.0, 1.5, u.keyStrength) : float(1);

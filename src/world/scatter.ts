@@ -36,9 +36,7 @@ export const ROUTE_STRIP: readonly (readonly [number, number])[] = [
 ];
 /** how far either side of the line the meadow reaches (densest at the line), and its candidates */
 export const ROUTE_HALF = 55;
-/** s53 (Stage 0's wind; every visitor's since Stage 2a): the wind steers ±40 m off the line, so its ground needs plants
- * to answer: three times s47's 30 000 candidates, spread evenly across the strip instead of crowding the line */
-const ROUTE_CANDIDATES = 90000;
+const ROUTE_CANDIDATES = 30000;
 /** the noise a red drift, and a drift of thrift, yellow or white, needs (lower: more of it; s47 shots `rfl=`) */
 const ROUTE_FLOWERS = [0.44, 0.42] as const;
 
@@ -487,7 +485,7 @@ export function* scatterCoveSteps(surface: HeightAt): Generator<void, Plants> {
       const [ax, ay] = ROUTE_STRIP[k] as readonly [number, number];
       const [bx, by] = ROUTE_STRIP[k + 1] as readonly [number, number];
       const f = along / (seg[k] as number);
-      const d = ROUTE_HALF * r() ** 0.9;
+      const d = ROUTE_HALF * r() ** 1.7;
       const aa = r() * 2 * Math.PI;
       const x = ax + f * (bx - ax) + d * Math.cos(aa);
       const y = ay + f * (by - ay) + d * Math.sin(aa);

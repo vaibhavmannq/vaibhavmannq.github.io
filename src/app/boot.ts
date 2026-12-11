@@ -5,7 +5,6 @@ import type { Manifest } from '../assets/manifest';
 import { blankSky, createSkyStore, skyAmbients } from '../assets/skies';
 import { projects } from '../content/projects';
 import { type Pose, poseAt } from '../journey/camera';
-import { type ClearTable, decodeClear, keysHash } from '../journey/clear';
 import { buildTable, createFlight, type FlightFrame } from '../journey/flight';
 import { flightKeys, lightFlow, uOfAt } from '../journey/flightPath';
 import flightPaths from '../journey/flightPaths.json';
@@ -19,7 +18,6 @@ import { loadThread, saveThread } from '../journey/thread';
 import { buildTrack, type FrameState, frameAt, stopCentre, type Track } from '../journey/timeline';
 import { STOP_IDS, type StopId, toThree, type Vec3 } from '../journey/types';
 import { parseHour, type When, whenAt, whenOf } from '../journey/when';
-import { WIND_DEFAULTS } from '../journey/wind';
 import { installLoadingScreen, type LoadingScreen, loadingOn } from '../loading/screen';
 import { mountFlightUi } from '../overlay/flightUi';
 import { targetFromLocation } from '../overlay/links';
@@ -51,9 +49,8 @@ import { missingOnTheWay, openingParts } from '../world/partOrder';
 import { planktonStirs } from '../world/plankton';
 import { createProjectLanterns } from '../world/projectLanterns';
 import { createSky } from '../world/sky';
-import { STIR_N, STIR_SPACING, stir, waterHit } from '../world/stir';
+import { STIR_SPACING, stir, waterHit } from '../world/stir';
 import { highSheetScale, loadVolHigh } from '../world/volClouds';
-import { attachField, updateField, wakeWater } from '../world/windField';
 import { detectCapabilities } from './capabilities';
 import { createInput, isControl } from './input';
 import { createLoop } from './loop';
@@ -93,8 +90,7 @@ export interface App {
   flightCtl: {
     readonly rests: readonly number[];
     readonly length: number;
-    /** `off`: the wind's offset there (metres across the path, + right; metres over the ground) */
-    holdAt(s: number, off?: { d?: number; h?: number }): void;
+    holdAt(s: number): void;
     jumpTo(i: number): void;
   } | null;
   tier: Tier;
@@ -480,8 +476,8 @@ export async function boot(): Promise<App> {
   const startedAt = performance.now();
   let last: FrameState | null = null;
 
-  // the visitor's hands (app/input.ts): the pointer (it steers the wind, lights the lantern and stirs the plankton), a
-  // finger on the water, the wind's steer and gust, and the keys that go on, back and pause
+  // the visitor's hands (app/input.ts): the pointer (it nudges the camera, lights the lantern and stirs the plankton), a
+  // finger on the water, a little steer, holding to slow, and the keys that go on, back and pause
   const input = createInput({
     isControl,
     active: () => !!flight || !!stillsWalk,
@@ -553,7 +549,7 @@ export async function boot(): Promise<App> {
 
   // The four scenes (vision D79/D80; journey/flight.ts, flightPath.ts): the flight rests at each scene until the viewer
   // goes on (Go on, a click, Space, Enter, →), goes back (Back, ←) or pauses a move (Pause, P, Esc). During a move the
-  // wind steers (the pointer, a finger, a tilted phone, the arrows); holding a button, two fingers or Space gusts.
+  // pointer (a finger, a tilted phone) steers a little; holding a button, a finger or Space slows it (s51, s63).
   let flight: ReturnType<typeof createFlight> | null = null;
   let flightFrame: FlightFrame | null = null;
   let fadeSeen = 0;
@@ -682,26 +678,10 @@ export async function boot(): Promise<App> {
       html.style.setProperty('--hour', tint);
     }
   };
-  // the wind's floor over solid things (journey/clear.ts, T6) once it has come; a bake for other keys is ignored
-  let clear: ClearTable | null = null;
-  void fetch(`${WORLD}journey/clear.bin`)
-    .then((r) => (r.ok ? r.arrayBuffer() : null))
-    .then((b) => {
-      const t = b ? decodeClear(b) : null;
-      if (t && t.hash === keysHash(flightKeys())) clear = t;
-      else console.warn('journey/clear.bin missing or stale: the wind flies over the ground only');
-    })
-    .catch(() => undefined);
   const frame = (nowMs: number, dtS: number): WorldFrame => {
     if (!flight && app.heightAt) {
       const table = buildTable(flightKeys(), app.heightAt, (at) => uOfAt(track, at), 0.5, lightFlow(track));
-      flight = createFlight(table, {
-        wind: {
-          opts: WIND_DEFAULTS,
-          ground: app.heightAt,
-          obstacle: (s, d) => clear?.top(s, d) ?? Number.NEGATIVE_INFINITY,
-        },
-      });
+      flight = createFlight(table);
       // tools only (shots): hold the flight at s metres; where the rests are
       const w = window as unknown as { __flightHold?: (s: number) => void; __rests?: number[] };
       w.__flightHold = (to) => flight?.holdAt(to);
@@ -709,7 +689,7 @@ export async function boot(): Promise<App> {
       app.flightCtl = {
         rests: table.rests,
         length: table.length,
-        holdAt: (to, off) => flight?.holdAt(to, off),
+        holdAt: (to) => flight?.holdAt(to),
         jumpTo: (i) => flight?.jumpTo(i),
       };
       // `?rest=N` opens on rest N (shots and checks)
@@ -733,13 +713,8 @@ export async function boot(): Promise<App> {
           });
         }
       }
-      flightFrame = flight.step(dtS, input.steer(dtS, nowMs), input.holding, camera.aspect, (nowMs - startedAt) / 1000);
+      flightFrame = flight.step(dtS, input.steer(nowMs), input.holding, camera.aspect, (nowMs - startedAt) / 1000);
       if (flightFrame.phase === 'resting') input.atRest();
-      const [px, py, pz] = flightFrame.pose.position;
-      const agl = py - Math.max(0, app.heightAt?.(px, -pz) ?? 0);
-      const ms = updateField(px, pz, agl, flightFrame.v, dtS, (flightFrame.pose.yaw * Math.PI) / 180, nowMs / 1000);
-      const w = window as unknown as { __wind?: { ms: number; agl: number } };
-      w.__wind = { ms: w.__wind ? w.__wind.ms * 0.95 + ms * 0.05 : ms, agl };
       app.override = flightFrame.u;
       (window as unknown as { __flight?: FlightFrame }).__flight = flightFrame;
       app.flying = flightFrame.phase === 'moving';
@@ -790,10 +765,6 @@ export async function boot(): Promise<App> {
     const ambB = ambients[when.b] ?? ambients[0];
     if (ambA && ambB) light.apply(lightValues(hour, ambA, ambB, when.skyWeight), camera.position);
     light.baked.uniforms.nearTaps.value = nearTapsFor(app.tier);
-    // the wind's wake on night water: no foam where the plankton lights; the pointer that steers stirs it (owner, s55:
-    // the plankton answers the pointer, not the wind's wake)
-    const windHere = flightFrame !== null && flightFrame.phase === 'moving';
-    wakeWater.value = 1 - Math.min(1, hour.plankton / 0.25);
     // Sea sparkle answers the pointer and a wading visitor's feet (plan M4 Task 1): stir where they meet the water.
     if (hour.plankton > 0.01) {
       // the pointer's (or a finger's) stroke on the water
@@ -803,9 +774,7 @@ export async function boot(): Promise<App> {
         const hit = waterHit([camera.position.x, camera.position.y, camera.position.z], [d.x, d.y, d.z]);
         if (hit) {
           const far = Math.hypot(hit[0] - camera.position.x, hit[1] - camera.position.z);
-          // flying, the trail spreads with the speed so the ring holds about a second and a half of it
-          const fly = windHere && flightFrame ? (flightFrame.v * 1.5) / STIR_N : 0;
-          stir(planktonStirs, hit[0], hit[1], timeS, 1, Math.max(STIR_SPACING, far * 0.03, fly));
+          stir(planktonStirs, hit[0], hit[1], timeS, 1, Math.max(STIR_SPACING, far * 0.03));
         }
       }
     }
@@ -829,8 +798,6 @@ export async function boot(): Promise<App> {
   if (pipeline) {
     const active = pipeline;
     active.setScene(scene, camera, light);
-    // the wind's field pass (world/windField.ts): drawn now, in the load, so its pipeline is never built in a move
-    attachField(active.renderer);
     applyTier(tier);
     const seaEarly = earlySea(app, light);
     const nearReady = joinNear();

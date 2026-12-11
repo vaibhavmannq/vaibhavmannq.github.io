@@ -151,3 +151,18 @@ describe('the four scenes', () => {
     expect(hits.slice(0, 5)).toEqual([]);
   });
 });
+
+// s63 (owner: the ride as in the s51 video, no wind): the route carries no wind corridor, and the flight takes no wind
+describe('s63: the ride without the wind', () => {
+  it('no key on the route carries a wind corridor', () => {
+    for (const seg of FLIGHT_PATH) for (const k of seg.keys) expect('w' in k, `${seg.name} ${k.at ?? ''}`).toBe(false);
+  });
+  it("the wind's modules are gone", () => {
+    const src = import.meta.glob('../../src/**/*.ts');
+    for (const gone of ['journey/wind.ts', 'journey/windTrack.ts', 'journey/clear.ts', 'world/windField.ts'])
+      expect(
+        Object.keys(src).some((k) => k.endsWith(`src/${gone}`)),
+        gone,
+      ).toBe(false);
+  });
+});

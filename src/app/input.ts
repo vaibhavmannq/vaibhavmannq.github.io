@@ -1,17 +1,14 @@
 /**
- * The visitor's hands on the flight (spec 2026-12-10 T1; C8's last piece, moved out of boot.ts unchanged): where the
- * pointer is (it steers the wind, lights the lantern, stirs the plankton), a finger on the water, and in a move the
- * wind's steer: the arrows drift it, a finger or the pointer sets it, a tilted phone turns it; holding (a button, two
- * fingers, Space) gusts. A steer is kept when its source goes away and eased home over ~15 s, so the camera never
- * jumps back to the path (owner, D90: "jerks back to the original path").
+ * The visitor's hands on the flight (moved out of boot.ts in s62; s63: back to the s51 ride the owner liked, no wind):
+ * where the pointer is (it nudges the camera a few metres, lights the lantern, stirs the plankton), a finger on the
+ * water, and in a move a little steer (a finger, a tilted phone or the pointer; the flight eases it, flight.ts);
+ * holding (a button, a finger, Space) slows the move to a quarter. Arrows and Enter go on and back.
  *
- * The tilt (G5): it steers only while its last reading is under TILT_FRESH_MS old and no pointer has moved since; the
- * first reading of a move is its baseline (and a finger lifting sets a new one); iOS asks permission on the first Go
- * on (a gesture); a denial means no tilt.
+ * The tilt (G5, kept): it steers only while its last reading is under TILT_FRESH_MS old and no pointer has moved since;
+ * the first reading of a move is its baseline (and a finger lifting sets a new one); iOS asks permission on the first
+ * Go on (a gesture); a denial means no tilt.
  */
 
-/** seconds: a released steer eases home with this time constant (~15 s to near the path) */
-export const WIND_HOME_S = 5;
 /** ms: a tilt reading older than this steers nothing (the sensor stopped, or the page lost it) */
 export const TILT_FRESH_MS = 500;
 /** degrees: a hand's tremble steers nothing */
@@ -67,11 +64,11 @@ export interface Input {
   readonly pointerSeen: boolean;
   /** a finger down on the world (−1..1 each), null when none */
   readonly touchAt: [number, number] | null;
-  /** held: in a move the wind gusts */
+  /** held: in a move the flight slows to a quarter */
   readonly holding: boolean;
-  /** Once a frame: the wind's steer (−1..1 each), `nowMs` the frame's clock (performance.now). */
-  steer(dtS: number, nowMs: number): [number, number];
-  /** at a rest: the held steer and the tilt's baseline start again with the next move */
+  /** Once a frame: the steer (−1..1 each; s51: y at 0.6), `nowMs` the frame's clock (performance.now). */
+  steer(nowMs: number): [number, number];
+  /** at a rest: the tilt's baseline starts again with the next move */
   atRest(): void;
   /** on the visitor's first gesture (Go on): iOS asks for the tilt sensor here (a denial turns the tilt off) */
   askTilt(): void;
@@ -87,14 +84,7 @@ export function createInput(host: InputHost): Input {
   let pointerSeen = false;
   let touchAt: [number, number] | null = null;
   let holding = false;
-  // each held arrow drifts its axis; released it stays
-  const keys = { left: false, right: false, up: false, down: false };
-  const axis: [number, number] = [0, 0];
-  // the steer as last set: kept when its source goes away, eased home over WIND_HOME_S
-  const held: [number, number] = [0, 0];
   const tilt = tiltState();
-  // fingers down now: one finger steers, two gust
-  const touches = new Set<number>();
   let finger: [number, number] | null = null;
   let asked = false;
 
@@ -123,13 +113,10 @@ export function createInput(host: InputHost): Input {
   window.addEventListener(
     'pointerdown',
     (event) => {
-      if (event.pointerType === 'touch') {
-        touchAt = fromClient(event.clientX, event.clientY);
-        touches.add(event.pointerId);
-      }
+      if (event.pointerType === 'touch') touchAt = fromClient(event.clientX, event.clientY);
       if (host.isControl(event) || !host.moving()) return;
-      holding = event.pointerType !== 'touch' || touches.size >= 2;
-      if (event.pointerType === 'touch' && !finger) finger = fromClient(event.clientX, event.clientY);
+      holding = true;
+      if (event.pointerType === 'touch') finger = fromClient(event.clientX, event.clientY);
     },
     { passive: true },
   );
@@ -138,11 +125,6 @@ export function createInput(host: InputHost): Input {
       type,
       (event) => {
         if (event.pointerType === 'touch') touchAt = null;
-        touches.delete(event.pointerId);
-        if (event.pointerType === 'touch' && touches.size > 0) {
-          holding = false;
-          return;
-        }
         holding = false;
         finger = null;
         tilt.base = tilt.gamma;
@@ -154,15 +136,6 @@ export function createInput(host: InputHost): Input {
     if (!host.active()) return;
     // a focused control takes its own Enter and Space (Enter on the end card's link restarted the flight)
     if ((e.code === 'Enter' || e.code === 'Space') && host.isControl(e)) return;
-    // in a move the arrows steer
-    if (host.moving() && e.code.startsWith('Arrow')) {
-      e.preventDefault();
-      if (e.code === 'ArrowLeft') keys.left = true;
-      if (e.code === 'ArrowRight') keys.right = true;
-      if (e.code === 'ArrowUp') keys.up = true;
-      if (e.code === 'ArrowDown') keys.down = true;
-      return;
-    }
     if (e.code === 'Space' && host.moving()) {
       e.preventDefault();
       if (!e.repeat) holding = true;
@@ -183,10 +156,6 @@ export function createInput(host: InputHost): Input {
   });
   window.addEventListener('keyup', (e) => {
     if (e.code === 'Space') holding = false;
-    if (e.code === 'ArrowLeft') keys.left = false;
-    if (e.code === 'ArrowRight') keys.right = false;
-    if (e.code === 'ArrowUp') keys.up = false;
-    if (e.code === 'ArrowDown') keys.down = false;
   });
   window.addEventListener('deviceorientation', (e) => {
     if (e.gamma === null) return;
@@ -206,35 +175,14 @@ export function createInput(host: InputHost): Input {
     get holding() {
       return holding;
     },
-    steer(dtS, nowMs) {
-      const kx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-      const ky = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
-      let src: [number, number] | null = null;
-      if (kx || ky) {
-        axis[0] = Math.max(-1, Math.min(1, held[0] + kx * 0.8 * dtS));
-        axis[1] = Math.max(-1, Math.min(1, held[1] + ky * 0.8 * dtS));
-        src = [axis[0], axis[1]];
-      } else if (finger) src = [finger[0], finger[1]];
-      else if (pointerSeen) src = [pointer[0], pointer[1]];
-      else {
-        const t = tiltSteer(tilt, nowMs);
-        if (t !== null) src = [t, held[1]];
-      }
-      if (src) {
-        held[0] = src[0];
-        held[1] = src[1];
-      } else {
-        const k = Math.exp(-dtS / WIND_HOME_S);
-        held[0] *= k;
-        held[1] *= k;
-      }
-      return [held[0], held[1]];
+    steer(nowMs) {
+      // s51: a finger, else the tilt, else the pointer; y at 0.6 (the flight eases it and keeps it to a few metres)
+      if (finger) return [finger[0], finger[1] * 0.6];
+      const t = tiltSteer(tilt, nowMs);
+      if (t !== null) return [t, 0];
+      return pointerSeen ? [pointer[0], pointer[1] * 0.6] : [0, 0];
     },
     atRest() {
-      axis[0] = 0;
-      axis[1] = 0;
-      held[0] = 0;
-      held[1] = 0;
       tilt.base = null;
     },
     askTilt() {

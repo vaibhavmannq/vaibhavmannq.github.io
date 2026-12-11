@@ -46,7 +46,6 @@ import { CellCuller, groupByCell, PlantView } from './plantCells';
 import { moorOn } from './ridge';
 import { COVE_STOPS, PLANT, PLANT_STRIDE, type Plants, swayAmplitude } from './scatter';
 import { TUSSOCK_KIND } from './tussocks';
-import { fieldSample } from './windField';
 
 /** The share of a plant's surface that stands upright and takes a low sun from the side (s22). */
 export const BLADE_UP = 0.6;
@@ -701,19 +700,10 @@ export function createMeadow(plants: Plants, light: LightUniforms, camera?: Came
   const wind3 = vec3(windTo.x, 0, windTo.y);
   const material = new MeshBasicNodeMaterial({ side: DoubleSide });
   material.name = 'meadow.material';
-  // the wind's wake (windField.ts): blades push away from the wake's middle and lie down in it. (s54: a paler streak on
-  // flattened blades was tried for the owner's "not sure" and did not read at 3-9 m on the low tier, even at 5x; the
-  // corridor's taller grass and petals are Stage 2b's answer)
-  const field = fieldSample(vec2(root.x, root.z));
-  const wf = field.x;
-  const wg = field.yz;
-  const tip = bend.mul(bend).mul(h);
   material.positionNode = root
     .add(turned.mul(h))
     .add(wind3.mul(lean.mul(h)))
-    .sub(vec3(0, lean.mul(lean).mul(h).mul(0.5), 0))
-    .add(vec3(wg.x, 0, wg.y).mul(-8).mul(tip))
-    .sub(vec3(0, wf.mul(0.6).mul(tip), 0));
+    .sub(vec3(0, lean.mul(lean).mul(h).mul(0.5), 0));
   // Lit like the ground they stand on, with one up normal, so a blade's back face is not dark. With one normal the
   // light is the same for every plant: three's Lambert sum for an up normal (key, fill and sky, each × albedo / π;
   // light.ts) worked out once, instead of per pixel (s13: at mid the per-pixel Lambert cost 2.6–4 ms where the new
