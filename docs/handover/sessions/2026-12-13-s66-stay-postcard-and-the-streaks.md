@@ -50,16 +50,49 @@ still from then had half the CSS width, so **control-layout judgements from s62-
 both sides and stand). `quiet-browser.mjs` now clears it at every start. Re-checked at true size: no overlap or overflow
 at 1280, 412 and 360 px (rests 0 and 3).
 
+## The phone round (OnePlus, Brave, WebGPU, over USB)
+
+Owner, on the four T12 videos: **"all yes"**; on stay's pace and end and on the push: **"go with your choice and push"**.
+
+- **The new hours' speed: pass.** Each new hour held still 10-20 s at the beach, cove, arch and inlet: median 59.9 fps,
+  averages 57-59.8, phone at 35-38 C. Frames over 50 ms: none at the beach and cove; 6 at the arch's and 3 at the inlet's
+  Deep midnight (one of 334 ms).
+- **Dragging** (saver off, the build of 0de2697, two 10 s sweeps a rest, `?hr=all`): median 59.9 at all five, averages
+  53-60. Frames over 50 ms in the first sweep: cove 0, beach 3, arch 6, inlet 11, falls 6 (worst 217 ms); second sweep 0.
+  **Spec's "no frame over 50 ms" is missed on a place's first drag.** Not traced.
+- **Loading: a link to another rest (`?rest=`, `?stay=`, every postcard link) sat on the loading screen for 47 s**, its
+  45 s cap. Boot wrote `#golden` into every address, so Golden was made ready while the flight stood elsewhere, and
+  Golden's parts waited for the screen to go. Fixed (0de2697, `openingRest` in `overlay/links.ts`, tested): about 15 s. The
+  beach is unchanged: 13.4 s before, 13.8 s after (median of 4 pairs).
+- **The boost** (the sharper picture at rest): a drag could cost it for the visit; another hour's strike is now its own.
+- **Left as it is:** the arch at Deep midnight is too heavy for the mid tier (about 45 fps at 636 px), so the governor steps
+  down to low; the picture goes softer (424 px) and stays softer back at Blue hour, at 60 fps. A second fix (no governor
+  while the hour moves) did not cure it and made drags worse (38-48 fps averages at four rests), so it was dropped:
+  `.superpowers/s66/dropped-arch-sharpness.patch`.
+- **Memory: pass.** Two laps: JS 34-36 MB, buffers 473-513 MB after GC, flat, no reload. `performance.memory` is coarse and
+  stale: s65's 290 -> 631 MB was it.
+- **Stay, 10 minutes at the cove: pass**: averages 55.6-59.2 fps, 35 C, no reload, a few hitches up to 0.39 s. Measured on
+  the dropped build, with the cove's wider range (Golden to Before dawn). Buffers began at
+  1.9 GB and ended at 262 MB: one page holds 262 MB (laptop) and 1,832 is seven of them, the seven test pages opened in
+  that tab just before. An inference from the numbers, not traced.
+
+Then the close: `HOUR_RANGES` widened (beach, cove, arch 0-6, inlet 4-8); stay keeps 40 s an hour and the veil; `?fk`, `?sp`,
+`?st` and the bounce/hold ends are out. Gate: vitest 645/645, tsc, Biome 0 errors, build, 380.29 / 410 kB. In a browser (low
+tier, no `?hr=all`): every new hour reached from the keyboard, no page errors, stay at the inlet restarts at Night.
+
 ## Not checked
 
-- Anything on the phone: `.superpowers/s65/PHONE-ROUND.md`, all of it.
-- **The T12 hours' speed on the phone.** s65's 59.5 fps covered only the ranges open then. The owner agreed (s66) that a
-  yes to a video is a yes to the look only; the cove at Night is spec §12's named risk.
-- The postcard at rests 1 and 4, on WebGL2, and its share sheet for real. Stay at rests other than the beach. e2e.
+- TalkBack, a real postcard share, the shutter's time on the phone: the owner with the phone in hand, about 10 minutes.
+- The closing build on the phone (its ranges were tested there through `?hr=all` on 0de2697).
+- Memory over a whole visit with the wider ranges kept (stay at the cove had its own); the cause of the first drag's slow frames.
+- Load over a real network (all phone loads were over USB).
+- The postcard at rests 1 and 4 and on WebGL2. Stay at rests other than the beach, cove and inlet. e2e.
+- Seen at 960x540: the beach's lantern passes behind the Postcard label and makes it hard to read.
 
 ## Open
 
-1. The owner's word per T12 video (look) + the phone's speed there → `HOUR_RANGES`, then `?fk` out.
-2. The phone round; stay's `?sp`/`?st` pick, then the params out.
-3. Push `s66`, `world` ← it, the /coast/ redeploy: the owner's word.
-4. Deep midnight's foam line at the beach, the falls' Golden lanterns: only if he wants those hours.
+1. The 10 minutes with the phone in hand (above), then Stage 3 closes (T16).
+2. `world` <- `s66` and the /coast/ redeploy: the owner's word. `s66` is pushed as a branch.
+3. Go on on a quiet laptop: 25-37 s on both builds, s61 read 15.7 s.
+4. Deep midnight's foam line at the beach: accepted by the owner, could still be better. The falls' Golden lanterns: only if
+   he wants that hour.

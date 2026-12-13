@@ -884,3 +884,9 @@ stay has faded the controls, a tap only brings them back (no Go on, no lantern).
 opens with the hour bar. Steep ground reads its patch texture sideways everywhere (the inlet's streaks). **Owner, s66
 ("will do"): his yes to a T12 video is for the look only; an hour opens after the phone holds its speed there.** Log
 `docs/handover/sessions/2026-12-13-s66-stay-postcard-and-the-streaks.md`.
+
+**D108 · 2026-12-13 · (owner, s66, after the phone round) The hours open, stay as built.** The four T12 videos: "all yes";
+the phone held about 60 fps at every new hour, so the beach, cove and arch offer Golden-Before dawn and the inlet
+Night-Sunrise (the falls as before). Stay's pace and end: "go with your choice": 40 s an hour, the veil back to the start;
+`?sp`, `?st`, `?fk` removed. Left as it is (main agent; the owner may overturn): on the phone the arch's picture goes softer
+after Deep midnight and stays so for the visit, at 60 fps. Same log as D107, "The phone round".

@@ -6,7 +6,10 @@ owner's bar): `docs/superpowers/specs/2026-12-09-technical-budget.md`** (work li
 whole system first, known patterns before inventing, root fixes, say what was not checked). Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-12-13, **s66: Stage 3's laptop work done (D107): stay run and fixed, the postcard, a link's hour opens
+Last updated: 2026-12-13, **s66, after the phone round (D108): the new hours are open (beach, cove, arch to Before dawn; inlet
+from Night), links to other places load in ~15 s (were 47 s), stay is settled.** Branch `s66` **pushed**; `world` = 9effe5f and
+/coast/ (still s63) wait for the owner's word. Left for Stage 3: TalkBack and a real postcard share with the phone in hand.
+Earlier the same day (its "not pushed" and "left" are out of date), **s66: Stage 3's laptop work done (D107): stay run and fixed, the postcard, a link's hour opens
 with the bar, the inlet's streaks gone.** Log: `docs/handover/sessions/2026-12-13-s66-stay-postcard-and-the-streaks.md`
 (read "Open" and "Not checked" first). Branch `s66` (on `s65`), **not pushed**; `world` = 9effe5f; /coast/ still s63. Left:
 the phone round (`.superpowers/s65/PHONE-ROUND.md`) and the owner's word on the four T12 videos (look only; the phone's
