@@ -93,6 +93,9 @@ tier, no `?hr=all`): every new hour reached from the keyboard, no page errors, s
 
 1. The 10 minutes with the phone in hand (above), then Stage 3 closes (T16).
 2. `world` <- `s66` and the /coast/ redeploy: the owner's word. `s66` is pushed as a branch.
-3. Go on on a quiet laptop: 25-37 s on both builds, s61 read 15.7 s.
+3. Go on from a fresh profile, rechecked: **mostly the laptop's state, not our code.** s61's saved build and s66 run the same
+   way: the first three runs 29.2 (s61), 31.1 and 23.1 s (s66) with the processor at 100 %, then s61 16.1, 16.0, 14.3 and
+   s66 16.6, 17.8 s. s66 may be 1-2 s slower than s61 (too few runs to say). What slowed the first runs was not found.
+   Stopped on the owner's word ("no point in chasing 1-2 frames"). Tool: `.superpowers/s66/goon2.mjs`.
 4. Deep midnight's foam line at the beach: accepted by the owner, could still be better. The falls' Golden lanterns: only if
    he wants that hour.
