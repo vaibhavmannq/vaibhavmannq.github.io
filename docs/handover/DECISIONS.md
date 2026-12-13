@@ -891,6 +891,6 @@ Night-Sunrise (the falls as before). Stay's pace and end: "go with your choice":
 `?sp`, `?st`, `?fk` removed. Left as it is (main agent; the owner may overturn): on the phone the arch's picture goes softer
 after Deep midnight and stays so for the visit, at 60 fps. Same log as D107, "The phone round".
 
-**D109 · 2026-12-13 · (main agent, from the owner's recording; waits for his word) The sea in tiles; moor on the way into
+**D109 · 2026-12-13 · (main agent, from the owner's recording; published on his yes, his phone check still to come) The sea in tiles; moor on the way into
 the inlet.** One 16 km quad made the waterline jump on the phone; never draw the sea as a single quad. The land move 4 looks
 over is moor with woods and boulders; plants only seen from afar use `farProto`. Log: s66's, "After shipping".
