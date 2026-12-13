@@ -1,9 +1,19 @@
-import { stopIndex } from '../journey/stops';
+import { REST_STOPS } from '../journey/scenes';
 
 /**
- * The place a URL names (`#night`), -1 when it names none (the visit opens at Golden). s61: the test flag `?stop=` is
- * gone (boot always writes a hash first, so it was never read; `?rest=N` opens the flight at a rest).
+ * The rest a visit opens on: `?rest=N` (a postcard's link) or `?stay=N`, else the rest of the place an older address
+ * names (`#night`), else the opening one (0). Out of range: the nearest rest.
  */
-export function targetFromLocation(hash: string): number {
-  return stopIndex(hash.replace(/^#/, ''));
+export function openingRest(search: string, hash: string): number {
+  const q = new URLSearchParams(search);
+  const asked = q.get('rest') ?? q.get('stay');
+  if (asked !== null && asked !== '') {
+    const n = Number(asked);
+    if (Number.isInteger(n)) return Math.max(0, Math.min(REST_STOPS.length - 1, n));
+  }
+  const named = hash.replace(/^#/, '');
+  return Math.max(
+    0,
+    REST_STOPS.findIndex((stops) => stops.some((s) => s === named)),
+  );
 }

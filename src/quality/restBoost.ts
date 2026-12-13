@@ -47,6 +47,8 @@ export interface BoostFrame {
   frameMs: number;
   targetMs: number;
   nowMs: number;
+  /** s66: the hour in the visitor's hand: the place's own (default), another one, or on its way between two */
+  hour?: 'own' | 'away' | 'moving';
 }
 
 export class RestBoost {
@@ -55,6 +57,7 @@ export class RestBoost {
   private samples: number[] = [];
   private windowStart: number | null = null;
   private slowWindows = 0;
+  private lastHour: BoostFrame['hour'];
   /** the tiers whose boost was too slow this visit */
   private readonly failed = new Set<string>();
 
@@ -72,8 +75,15 @@ export class RestBoost {
       this.resetWindow();
       return this.set(0, f.nowMs);
     }
-    const key = `${f.tier}`;
-    if (this.level === 0) return this.failed.has(key) ? null : this.set(1, f.nowMs);
+    // s66: a moving hour has its own hitches (a sky and its light come in): too slow, it softens the picture while it
+    // moves but is no strike (on the owner's phone a drag cost the cove its sharper picture for the visit, though every
+    // hour holds it once still); another hour's strike is its own, so the place's own hour keeps the boost
+    const moving = f.hour === 'moving';
+    if (f.hour !== this.lastHour) this.resetWindow(); // a window belongs to one state: the drag's do not count at rest
+    this.lastHour = f.hour;
+    const key = `${f.tier}${f.hour === 'away' ? ':away' : ''}`;
+    if (!moving && this.failed.has(key)) return this.set(0, f.nowMs);
+    if (this.level === 0) return moving ? null : this.set(1, f.nowMs);
     // judged only at rest: an arrival's frames carry the size change and the last of the ride
     if (!f.resting || f.nowMs - this.changedAt < SETTLE_AFTER_CHANGE_MS) return null;
     this.windowStart ??= f.nowMs;
@@ -84,7 +94,7 @@ export class RestBoost {
     this.windowStart = f.nowMs;
     this.slowWindows = slow ? this.slowWindows + 1 : 0;
     if (this.slowWindows < SLOW_WINDOWS) return null;
-    this.failed.add(key);
+    if (!moving) this.failed.add(key);
     this.resetWindow();
     return this.set(0, f.nowMs);
   }

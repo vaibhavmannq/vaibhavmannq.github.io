@@ -4,11 +4,20 @@ import { TIERS } from '../../src/quality/tiers';
 
 const T = 1000 / 60;
 /** Feeds frames of `ms` each for `forMs`, resting or not, from `t0`; returns the last time and every change seen. */
-function run(b: RestBoost, t0: number, forMs: number, ms: number, resting: boolean, stop = 0, arriving = false) {
+function run(
+  b: RestBoost,
+  t0: number,
+  forMs: number,
+  ms: number,
+  resting: boolean,
+  stop = 0,
+  arriving = false,
+  hour: 'own' | 'away' | 'moving' = 'own',
+) {
   const changes: number[] = [];
   let t = t0;
   for (; t < t0 + forMs; t += ms) {
-    const c = b.frame({ resting, arriving, stop, tier: 1, frameMs: ms, targetMs: T, nowMs: t });
+    const c = b.frame({ resting, arriving, stop, tier: 1, frameMs: ms, targetMs: T, nowMs: t, hour });
     if (c !== null) changes.push(c);
   }
   return { t, changes };
@@ -53,6 +62,32 @@ describe('the rest boost (Phase 2 Task 14b, ?rest=boost)', () => {
     expect(run(b, slow.t + 4000, 3000, T, true).changes).toEqual([]);
     // nor at another stop on the same tier: each back-off is itself a visible change
     expect(run(b, slow.t + 8000, 3000, T, true, 4).changes).toEqual([]);
+  });
+  it('a slow drag of the hour softens the picture only while it lasts (s66: the phone lost it for the visit)', () => {
+    const b = new RestBoost(true);
+    const { t } = run(b, 0, 1000, T, true);
+    const moved = run(b, t, 5000, 40, true, 0, false, 'moving');
+    expect(moved.changes).toEqual([0]);
+    expect(run(b, moved.t, 3000, T, true, 0, false, 'away').changes).toEqual([1]);
+    expect(b.level).toBe(1);
+  });
+  it('a drag that holds its rate keeps the sharper picture, and one hitch is not a slow drag', () => {
+    const b = new RestBoost(true);
+    const { t } = run(b, 0, 1000, T, true);
+    const smooth = run(b, t, 3000, T, true, 0, false, 'moving');
+    expect(smooth.changes).toEqual([]);
+    const hitch = run(b, smooth.t, 500, 250, true, 0, false, 'moving');
+    expect(run(b, hitch.t, 3000, T, true, 0, false, 'moving').changes).toEqual([]);
+  });
+  it('another hour too heavy backs off there only: the rest’s own hour gets its sharper picture back', () => {
+    const b = new RestBoost(true);
+    const { t } = run(b, 0, 1000, T, true);
+    const heavy = run(b, t, 4000, 25, true, 0, false, 'away');
+    expect(heavy.changes).toEqual([0]);
+    const home = run(b, heavy.t, 3000, T, true);
+    expect(home.changes).toEqual([1]);
+    // away again: no second try, the drop comes at once
+    expect(run(b, home.t, 3000, T, true, 0, false, 'away').changes).toEqual([0]);
   });
   it('boosted frames never vote the tier down (the governor skips them)', () => {
     const b = new RestBoost(true);

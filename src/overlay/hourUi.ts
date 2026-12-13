@@ -66,6 +66,8 @@ export interface HourUi {
   frame(dtS: number, at: HourAt | null, readyFor: (h: number) => boolean): number | null;
   /** The skies the rest wants kept (its range), or none: for the sky store's hold list. */
   wanted(): readonly number[];
+  /** Where the hour is: the rest's own, another one (stay's slow drift too), or on its way under a hand or a spring. */
+  state(): 'own' | 'away' | 'moving';
   /** Whether the bar at `rest` can open at a link's hour `h`. */
   offers(rest: number, h: number): boolean;
   /** A link's hour still waits for the hours between it and the rest's own (the caller holds it meanwhile). */
@@ -394,6 +396,10 @@ export function mountHourUi(parent: HTMLElement): HourUi {
       const out: number[] = [];
       for (let k = d.lo; k <= d.hi; k++) out.push(k);
       return out.sort((p, q2) => Math.abs(p - d.own) - Math.abs(q2 - d.own));
+    },
+    state() {
+      if (!dial || isHome(dial)) return 'own';
+      return dial.mode === 'rest' || dial.mode === 'drift' ? 'away' : 'moving';
     },
     offers: (at, h) => offersHour(at, h, all),
     opening: () => !Number.isNaN(openH),

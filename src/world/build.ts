@@ -181,6 +181,8 @@ export async function loadBase(
   beforeFar: () => Promise<unknown> = () => Promise.resolve(),
   /** the heights and the sea, made and compiling since stage A (B3) */
   early: Promise<EarlySea | null> = Promise.resolve(null),
+  /** s66: more stops whose parts the first view waits for (a link's rest of two places, its hour): the near wave's too */
+  alsoHere: readonly StopId[] = [],
 ): Promise<void> {
   const dressingMeta = app.manifest.base.dressing;
   const auroraMeta = app.manifest.base.aurora;
@@ -192,7 +194,7 @@ export async function loadBase(
   // 10 Mbit/s they joined 1.7 s after the ground and popped into Golden's first view (plan M8 Task 5).
   const coveFiles = () =>
     Promise.all([cliffsMeta ? fetchBinary(cliffsMeta.file) : null, groveMeta ? fetchBinary(groveMeta.file) : null]);
-  const coveEarly = COVE_SEEN_FROM.has(opening()) ? coveFiles() : null;
+  const coveEarly = [opening(), ...alsoHere].some((s) => COVE_SEEN_FROM.has(s)) ? coveFiles() : null;
   coveEarly?.catch(() => undefined); // its failure is handled where it is awaited
   // The baked light (Task 11): shadows and the sky's share; `?baked=off` leaves every place unshadowed (an A/B). A
   // failed download leaves it off too: the light is as before, never broken.
@@ -550,7 +552,8 @@ export async function loadBase(
   const stop = opening();
   const order = partOrder([...byName.keys()], stop);
   for (const n of byName.keys()) app.baseNames.add(n);
-  const here = order.filter((n) => PART_STOPS[n]?.has(stop));
+  const hereStops = [stop, ...alsoHere];
+  const here = order.filter((n) => hereStops.some((s) => PART_STOPS[n]?.has(s)));
   // each part's compile starts a frame after the last: started together, their shader building ran as one block
   // that froze the lantern room for 0.5 s (R216); the GPU still builds them side by side
   const staggered = async (names: string[], oneByOne = false) => {

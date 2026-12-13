@@ -7,6 +7,8 @@ import { ARCH_SEEN_FROM } from './headland';
  * how many stops away they first show. s09, opening at Night: the falls joined 5.2–6.6 s after the scene showed,
  * the cave 7.4–8.4 s, because every part compiled in a fixed sequence.
  */
+// (s66: only parts that still exist: the first view waits for the opening place's, and four removed ones, the cave's and
+// First light's crags, would have held it to the loading screen's cap)
 const EVERYWHERE = new Set<StopId>(STOP_IDS);
 export const PART_STOPS: Record<string, ReadonlySet<StopId>> = {
   terrain: EVERYWHERE,
@@ -24,18 +26,15 @@ export const PART_STOPS: Record<string, ReadonlySet<StopId>> = {
   bowl: new Set(['night']),
   nightlife: new Set(['night']),
   cloud: new Set(['midnight']),
-  cave: new Set(['beforedawn']),
-  vines: new Set(['beforedawn']),
-  skylight: new Set(['beforedawn']),
   arch: ARCH_SEEN_FROM,
   stacks: ARCH_SEEN_FROM, // the stacks are seen with the arch (STACKS_SEEN_FROM aliases it)
   cliffs: COVE_SEEN_FROM,
   'crags-golden': new Set(['golden']),
-  'crags-firstlight': new Set(['firstlight']),
   'edge-dusk': new Set(['dusk']),
   'edge-sunrise': new Set(['sunrise']),
   grove: COVE_SEEN_FROM,
   lanterns: new Set(['dusk']),
+  projectLanterns: new Set(['night']),
   pebbles: new Set(['golden', 'firstlight']),
   shallows: new Set(['firstlight', 'sunrise']),
   plankton: new Set(['bluehour']),
@@ -65,9 +64,9 @@ export function partOrder(names: readonly string[], stop: StopId): string[] {
 }
 
 /** Pure: the stage-B parts the visitor sees at `stop` (plan M8 Task 5); the first view waits for these, capped. */
-export function openingParts(stop: StopId): string[] {
+export function openingParts(...stops: StopId[]): string[] {
   return Object.entries(PART_STOPS)
-    .filter(([, shows]) => shows.has(stop))
+    .filter(([, shows]) => stops.some((s) => shows.has(s)))
     .map(([name]) => name);
 }
 

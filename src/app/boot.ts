@@ -22,7 +22,7 @@ import { parseHour, softHour, type When, whenAt, whenOf } from '../journey/when'
 import { installLoadingScreen, type LoadingScreen, loadingOn } from '../loading/screen';
 import { CAPTION_DELAY, mountFlightUi } from '../overlay/flightUi';
 import { mountHourUi } from '../overlay/hourUi';
-import { targetFromLocation } from '../overlay/links';
+import { openingRest } from '../overlay/links';
 import { installNightCursor } from '../overlay/nightCursor';
 import { mountPostcard, postcardScale } from '../overlay/postcard';
 import { createProjectCard } from '../overlay/projectCard';
@@ -159,16 +159,24 @@ function aimCamera(camera: PerspectiveCamera, pose: Pose): void {
 export async function boot(): Promise<App> {
   // the test flight (`?flight=1`, review after s45) starts in Sunset's meadow: open there so its parts load first
   // the flight (spec 2026-12-06 one flight, D78) starts on Golden's camera: open there so its parts load first
-  if (!location.hash) history.replaceState(null, '', `${location.pathname}${location.search}#golden`);
   const caps = detectCapabilities();
   const params = readParams(location.search);
   // the rest boost (Task 14b): on since the owner chose it on his phone (s31, D57); `?boost=off` turns it off (`?rest=`
   // is the rest a flight opens at)
   const restBoost = new RestBoost(new URLSearchParams(location.search).get('boost') !== 'off');
   const track = buildTrack(STOPS);
-  // Before the flight exists (behind the loading screen) the world stands at the place a link names, else Golden
-  const opened = targetFromLocation(location.hash);
-  const openU = stopCentre(track, opened >= 0 ? opened : 0);
+  // The rest the visit opens on (overlay/links.ts). s66: the world is made ready for that place too. Before, an address
+  // with no hash was given `#golden` here and Golden was made ready while `?rest=N` stood the flight elsewhere: the
+  // loading screen waited for Golden's parts, they waited for the screen to go, and only its 45 s cap let the visitor in
+  // (47 s on the owner's phone; 11 s at Golden)
+  const openQ = new URLSearchParams(location.search);
+  const openAt = openingRest(location.search, location.hash);
+  const openU = stopCentre(track, OWN_HOUR[openAt] ?? 0);
+  /** the stops whose parts the first view waits for, past the one it stands at: the rest's places and the link's hour */
+  const openStops: StopId[] = [...(REST_STOPS[openAt] ?? [])];
+  const openHour = parseHour(openQ.get('hour'));
+  if (openHour !== null)
+    for (const h of [Math.floor(openHour), Math.ceil(openHour)]) openStops.push(STOP_IDS[h] ?? 'golden');
   let appRef: App | null = null;
   // Sound (plan M8 Task 9): silent until the visitor presses the toggle; it follows the places with or without a GPU.
   const sound = createSound();
@@ -412,13 +420,18 @@ export async function boot(): Promise<App> {
   // B1 (s54): stage A waits only for what Golden shows (its lantern); Dusk's lanterns (move 2), Night's project lanterns
   // and First light's shallows compile after the loading screen, before the far wave (with the spots' glints, which
   // belonged to the walks: Phase C decides whether they go).
+  // (s66: the ones a link's place or hour shows join with the near wave instead, or the screen would wait for them)
   const joinNear = () => compileThenAdd(app, lantern, 'lantern');
+  const lateParts = [
+    ['lanterns', duskLanterns],
+    ['projectLanterns', projectLanterns],
+    ['shallows', shallows],
+  ] as const;
+  const wantedParts = openingParts(STOP_IDS[frameAt(track, openU, caps.reducedMotion).a] ?? 'golden', ...openStops);
+  const joinLinked = () =>
+    Promise.all(lateParts.filter(([n]) => wantedParts.includes(n)).map(([n, part]) => compileThenAdd(app, part, n)));
   const joinLate = () =>
-    Promise.all([
-      compileThenAdd(app, duskLanterns, 'lanterns'),
-      compileThenAdd(app, projectLanterns, 'projectLanterns'),
-      compileThenAdd(app, shallows, 'shallows'),
-    ]);
+    Promise.all(lateParts.filter(([n]) => !wantedParts.includes(n)).map(([n, part]) => compileThenAdd(app, part, n)));
   // s65: the window's size kept from its resize event: `innerWidth` read in the frame after a style write forced a
   // style and layout pass (8-28 ms on the phone while the hour moved)
   const view = { w: window.innerWidth, h: window.innerHeight };
@@ -596,9 +609,6 @@ export async function boot(): Promise<App> {
   let fadeSeen = 0;
   let soundStarted = false;
   const flightUi = mountFlightUi();
-  // `?rest=N` (and stay's `?stay=N`, s65 T13) open on rest N
-  const openQ = new URLSearchParams(location.search);
-  const openAt = Number(openQ.get('rest') ?? openQ.get('stay') ?? '');
   // s49 (owner: "if you tap while it's loading it will automatically take you to the next scene"): nothing moves the
   // flight while the loading screen is up (a tap on it, or a key)
   const loadingUp = () =>
@@ -663,7 +673,7 @@ export async function boot(): Promise<App> {
   /** No GPU path (s48): the same controls walk one still per rest, cross-fading; captions and end card as in the world. */
   const stillsWalk = html.classList.contains('is-stills')
     ? (() => {
-        let rest = Number.isInteger(openAt) ? Math.max(0, Math.min(REST_STILLS - 1, openAt)) : 0;
+        let rest = openAt;
         const lastRest = REST_STILLS - 1;
         const tick = () => {
           flightUi.still(rest);
@@ -707,7 +717,7 @@ export async function boot(): Promise<App> {
   // fractions) opens the rest at that hour. The place stays the rest's (every part it shows is drawn); the light, sky,
   // clouds, aurora and the hour's content are the hour's. Held at the opening rest until the first move or fade (a
   // postcard's link opens there); from then on the place's own hour (the ease home is session 2's dial).
-  const HOUR_HELD = parseHour(new URLSearchParams(location.search).get('hour'));
+  const HOUR_HELD = openHour;
   let hourLetGo = HOUR_HELD === null;
   // s64 (Stage 3 T7-T8): the hour bar at a rest (overlay/hourUi.ts); not in the stills walk (no world to light)
   const hourUi = stillsWalk ? null : mountHourUi(document.querySelector('.flight-ui') as HTMLElement);
@@ -773,8 +783,7 @@ export async function boot(): Promise<App> {
         holdAt: (to) => flight?.holdAt(to),
         jumpTo: (i) => flight?.jumpTo(i),
       };
-      // `?rest=N` opens on rest N (shots and checks)
-      if (Number.isInteger(openAt) && openAt > 0) flight.jumpTo(openAt);
+      if (openAt > 0) flight.jumpTo(openAt);
       flightUi.ready();
     }
     if (flight) {
@@ -947,7 +956,8 @@ export async function boot(): Promise<App> {
     // The first view waits for what the opening stop shows (plan M8 Task 5): the poster stays up while the ground, the
     // sea and that stop's packs join, so a first visit no longer sees the lantern over a bare plane and then the land
     // snap in. Capped, so a slow connection still gets the world; the loading screen's bar shows the progress.
-    const wanted = openingParts(STOP_IDS[start.a] ?? 'golden');
+    const wanted = wantedParts;
+    void joinLinked();
     const revealBy = performance.now() + REVEAL_WAIT_MS;
     showProgress(0.3);
 
@@ -1004,6 +1014,7 @@ export async function boot(): Promise<App> {
             frameMs: dtS * 1000,
             targetMs: loop.pacer.targetIntervalMs,
             nowMs,
+            hour: hourUi?.state() ?? 'own',
           });
       if (boostTo !== null) {
         const s = boostSettings(settings(tier), tier, boostTo);
@@ -1086,6 +1097,7 @@ export async function boot(): Promise<App> {
       farGate,
       joinLate,
       seaEarly,
+      openStops,
     )
       .then(() => {
         performance.mark('gov:reset:base');
@@ -1115,6 +1127,7 @@ export async function boot(): Promise<App> {
     });
   } else {
     void joinNear();
+    void joinLinked();
     void joinLate();
   }
   void last;
