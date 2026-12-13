@@ -144,7 +144,7 @@ describe('the hour dial', () => {
     expect(d.target).toBe(2);
     d = run(d, 2);
     expect(d.h).toBeCloseTo(2, 4);
-    d = keyStep(keyStep(d, 1), 1);
+    for (let i = 0; i < 9; i++) d = keyStep(d, 1); // more presses than hours: it stops at the range's end
     expect(d.target).toBe(HOUR_RANGES[0]?.hi);
     const between = run(release(run(drag(ready(0), 1.4), 0.1), 'stay'), 0.1);
     expect(keyStep(between, 1).target).toBe(2);
@@ -173,57 +173,45 @@ describe('the hour dial settles', () => {
 });
 
 describe('stay: the hour drifts (T13, §4.7)', () => {
-  const drift = (d: ReturnType<typeof dialFor>, s: number, end: 'veil' | 'bounce' | 'hold') => {
+  const drift = (d: ReturnType<typeof dialFor>, s: number) => {
     let x = d;
-    for (let i = 0; i < Math.round(s * 60); i++) x = stepDrift(x, 1 / 60, end);
+    for (let i = 0; i < Math.round(s * 60); i++) x = stepDrift(x, 1 / 60);
     return x;
   };
-  const all = () => setReady(dialFor(0), 0, 3); // the beach, 0-3, all ready, at its own hour 0
+  const all = () => setReady(dialFor(0), 0, 3); // the beach at its own hour 0, hours 0-3 ready
 
   it('moves on at its pace and stays inside the ready range', () => {
-    const d = drift(startDrift(all(), 0.1, 'veil'), 5, 'veil');
+    const d = drift(startDrift(all(), 0.1), 5);
     expect(d.h).toBeCloseTo(0.5, 3);
     expect(d.mode).toBe('drift');
-    const partly = drift(startDrift(setReady(dialFor(0), 0, 1), 0.1, 'bounce'), 30, 'bounce');
-    expect(partly.h).toBeLessThanOrEqual(1);
+    expect(drift(startDrift(setReady(dialFor(0), 0, 1), 0.1), 30).h).toBe(1);
   });
 
-  it('at the end: veil and hold stop there, bounce runs back', () => {
-    const v = drift(startDrift(all(), 0.5, 'veil'), 7, 'veil');
+  it('stops at the end and waits for the veil, begun there too', () => {
+    const v = drift(startDrift(all(), 0.5), 7);
     expect(v.h).toBe(3);
     expect(driftEnded(v)).toBe(true);
-    const h = drift(startDrift(all(), 0.5, 'hold'), 7, 'hold');
-    expect(h.h).toBe(3);
-    expect(driftEnded(h)).toBe(true);
-    const b = drift(startDrift(all(), 0.5, 'bounce'), 7, 'bounce');
-    expect(b.h).toBeCloseTo(2.5, 1);
-    expect(b.v).toBeLessThan(0);
+    expect(driftEnded(startDrift({ ...all(), h: 3, target: 3 }, 0.5))).toBe(true);
   });
 
   it('after the veil it starts again from the range start', () => {
-    const v = driftFrom(drift(startDrift(all(), 0.5, 'veil'), 7, 'veil'), 0, 0.5);
+    const v = driftFrom(drift(startDrift(all(), 0.5), 7), 0, 0.5);
     expect(v.h).toBe(0);
-    expect(drift(v, 1, 'veil').h).toBeCloseTo(0.5, 3);
-  });
-
-  it('begun at the range end: veil waits for the veil, the others run back', () => {
-    const atEnd = { ...all(), h: 3, target: 3 };
-    expect(driftEnded(startDrift(atEnd, 0.5, 'veil'))).toBe(true);
-    expect(startDrift(atEnd, 0.5, 'bounce').v).toBeLessThan(0);
+    expect(drift(v, 1).h).toBeCloseTo(0.5, 3);
   });
 
   it('a drag or the flight leaving ends the drift', () => {
-    const d = startDrift(all(), 0.5, 'veil');
+    const d = startDrift(all(), 0.5);
     expect(drag(d, 2).mode).toBe('drag');
-    expect(goHome(drift(d, 1, 'veil'), false).mode).toBe('home');
+    expect(goHome(drift(d, 1), false).mode).toBe('home');
   });
 });
 
 describe("a link's hour (s66, the postcard)", () => {
   it('is offered only inside the range', () => {
     expect(offersHour(0, 3)).toBe(true);
-    expect(offersHour(0, 4)).toBe(false);
-    expect(offersHour(0, 4, true)).toBe(true);
+    expect(offersHour(0, 7)).toBe(false);
+    expect(offersHour(0, 7, true)).toBe(true);
     expect(offersHour(-1, 0)).toBe(false);
   });
   it('waits until every hour between the own one and it is ready', () => {

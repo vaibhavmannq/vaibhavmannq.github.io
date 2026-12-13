@@ -16,13 +16,11 @@
  *
  * Stay (s65, T13, §4.7): a toggle beside the bar. On, the hour drifts by itself through the place's ready range and the
  * controls, the line and the cursor fade after a still moment (flightUi's idle); any input shows them again. The toggle,
- * Esc, a hand on the hour or the flight leaving ends it. `?stay=N` opens straight into stay at rest N. TEMP for the
- * owner's pick: `?sp=4|6|9` minutes for a whole day of hours (default 6: 40 s an hour) and `?st=a|b|c` at the range's
- * end (a veil back to the start, run back, hold).
+ * Esc, a hand on the hour or the flight leaving ends it. `?stay=N` opens straight into stay at rest N. Its pace is
+ * 40 s an hour; at the range's end a veil closes and it starts again from the range's start (D108).
  */
 import {
   type Dial,
-  type DriftEnd,
   dialFor,
   drag,
   driftEnded,
@@ -79,10 +77,8 @@ export function mountHourUi(parent: HTMLElement): HourUi {
   /** on release the hour settles on the nearest named hour (owner, D104: `?hs=b` over stay and flick) */
   const how: Release = 'nearest';
   const all = q.get('hr') === 'all';
-  // TEMP s65 (T13): stay's pace and its end, for the owner's pick
-  const minutes = ({ '4': 4, '6': 6, '9': 9 } as Record<string, number>)[q.get('sp') ?? ''] ?? 6;
-  const rate = 9 / (minutes * 60);
-  const end: DriftEnd = ({ b: 'bounce', c: 'hold' } as Record<string, DriftEnd>)[q.get('st') ?? ''] ?? 'veil';
+  /** stay's pace, hours a second: 40 s an hour (owner, D108) */
+  const rate = 1 / 40;
   const stayAt = q.get('stay') === null ? -1 : Number(q.get('stay'));
   /** ms the veil takes to close (and again to open) at the range's end */
   const VEIL_MS = 1400;
@@ -334,7 +330,7 @@ export function mountHourUi(parent: HTMLElement): HourUi {
         if (staying && (!Number.isNaN(want) || keySteps !== 0 || jump !== null)) stayWant = false;
         if (stayWant !== null) {
           setStaying(stayWant);
-          if (stayWant) dial = startDrift(dial, rate, end);
+          if (stayWant) dial = startDrift(dial, rate);
           else if (dial.mode === 'drift') dial = release({ ...dial, mode: 'drag' }, how);
           stayWant = null;
         }
@@ -372,9 +368,9 @@ export function mountHourUi(parent: HTMLElement): HourUi {
         wordUntil = now + WORD_MS;
       }
       if (staying && dial.mode === 'drift') {
-        dial = stepDrift(dial, dtS, end);
-        // the range's end under `veil`: the veil closes, the hour goes back to the start behind it, the veil opens
-        if (end === 'veil' && driftEnded(dial)) {
+        dial = stepDrift(dial, dtS);
+        // the range's end: the veil closes, the hour goes back to the start behind it, the veil opens
+        if (driftEnded(dial)) {
           if (veilAt === 0) {
             veilAt = now;
             veil.classList.add('is-on');

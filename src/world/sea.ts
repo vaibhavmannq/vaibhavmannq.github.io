@@ -95,8 +95,6 @@ const FOAM_DUSK = 0.6;
  * before. `?shk=period s,reach (m of depth, at most),line m,lace m` while tuning.
  */
 export const SH = true;
-/** TEMP s65: `?fk=0` the foam's key light before (full at every hour), for the owner's A/B; see the foam's colour. */
-const FK_BEFORE = new URLSearchParams(globalThis.location?.search ?? '').get('fk') === '0';
 /** s62: the swash sheet's lace held to the swash, metres from the waterline (see foam0); on by default (A/B: the
  * arch's cell net at Midnight gone, Golden/Sunset/Sunrise/Dusk/Midnight/Before dawn beaches unchanged); TEMP `?sw=0`. */
 const SW = new URLSearchParams(globalThis.location?.search ?? '').get('sw') !== '0';
@@ -582,7 +580,7 @@ export function createSea(
   // sun's colour lit the foam at Dusk and Before dawn, and the moon's full colour drew a bright white line on the sand
   // at Night and Deep midnight (its moon key 0.96, which s62's 0-1.5 ramp kept at 0.7). The sunlit hours (key >= 1.8:
   // Golden, Sunset, Sunrise) keep 1; Night 0.42 -> 0, Deep midnight -> 0.17, the twilights (0) -> 0.
-  const keyShare = FK_BEFORE ? float(1) : smoothstep(0.7, 1.7, u.keyStrength);
+  const keyShare = smoothstep(0.7, 1.7, u.keyStrength);
   col = mix(col, u.ambSky.mul(1.8).add(u.keyColor.mul(0.45).mul(keyShare)), foam.clamp(0, 1));
 
   const material = new MeshBasicNodeMaterial({ transparent: true });

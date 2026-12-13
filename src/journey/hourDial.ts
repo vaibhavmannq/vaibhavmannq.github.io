@@ -22,15 +22,15 @@ export interface HourRange {
 
 /**
  * The hours each rest offers: one unbroken stretch holding its own hour, at least three (owner, Q2). Set by the owner
- * from hour sheet v3 (s64, D105: "your ranges, plankton ok, sparkle ok"; `.superpowers/s64/hour-marks-v3.md`). The
- * hours left out are the broken ones (session 3's fixes may open them).
+ * from hour sheet v3 (s64, D105: "your ranges, plankton ok, sparkle ok"; `.superpowers/s64/hour-marks-v3.md`). Widened
+ * in s66 (D108): the owner's yes to each of T12's fixed hours ("all yes"), and the phone holding its speed there.
  */
 export const HOUR_RANGES: readonly HourRange[] = [
-  { lo: 0, hi: 3 }, // the beach: night to before dawn wait for the aurora's top edge and the shore line
-  { lo: 0, hi: 3 }, // the cove: the day-green foliage at night, before dawn murky
-  { lo: 0, hi: 4 }, // the arch: deep midnight's moon a white blob on the water
+  { lo: 0, hi: 6 }, // the beach
+  { lo: 0, hi: 6 }, // the cove
+  { lo: 0, hi: 6 }, // the arch
   { lo: 1, hi: 8 }, // the falls: golden's dark lanterns on a glare patch; blue hour's plankton on the lagoon is OK
-  { lo: 6, hi: 8 }, // the inlet: the sand's sparkle line is OK before dawn; night and deep midnight wait
+  { lo: 4, hi: 8 }, // the inlet: the sand's sparkle line is OK
 ];
 
 /** The whole day, for the owner's review and the sheet tools (`?hr=all`). */
@@ -176,16 +176,12 @@ export function stepDial(d: Dial, dt: number): Dial {
   return d;
 }
 
-/** What stay's drift does at the end of the range (§4.7, `?st`): a veil back to the start, run back, or hold there. */
-export type DriftEnd = 'veil' | 'bounce' | 'hold';
-
 /**
- * Stay: the hour drifts on from where it is, `rate` hours a second, later first. Begun at the range's end it runs back,
- * or under `veil` it stops at once (the UI veils it back to the start).
+ * Stay: the hour drifts on from where it is, `rate` hours a second, later. At the range's end (or begun there) it stops,
+ * and the UI veils it back to the start (`driftFrom`; s66, D108).
  */
-export function startDrift(d: Dial, rate: number, end: DriftEnd): Dial {
-  const atEnd = d.h >= d.readyHi - 1e-6;
-  return { ...d, mode: 'drift', v: !atEnd ? rate : end === 'veil' ? 0 : -rate, target: d.h };
+export function startDrift(d: Dial, rate: number): Dial {
+  return { ...d, mode: 'drift', v: d.h >= d.readyHi - 1e-6 ? 0 : rate, target: d.h };
 }
 
 /** The veil has closed: the drift starts again from the range's start. */
@@ -193,20 +189,15 @@ export function driftFrom(d: Dial, h: number, rate: number): Dial {
   return { ...d, mode: 'drift', h: Math.min(d.readyHi, Math.max(d.readyLo, h)), v: rate, target: h };
 }
 
-/** One frame of the drift. At an end: `bounce` turns back, `hold` and `veil` stop there (the UI veils, then `driftFrom`). */
-export function stepDrift(d: Dial, dt: number, end: DriftEnd): Dial {
+/** One frame of the drift: at the range's end it stops there. */
+export function stepDrift(d: Dial, dt: number): Dial {
   if (d.mode !== 'drift' || !(dt > 0) || d.v === 0) return d;
   const h = d.h + d.v * dt;
-  if (h >= d.readyHi && d.v > 0)
-    return end === 'bounce' ? { ...d, h: d.readyHi, v: -d.v } : { ...d, h: d.readyHi, v: 0, target: d.readyHi };
-  if (h <= d.readyLo && d.v < 0)
-    return end === 'bounce' || end === 'veil'
-      ? { ...d, h: d.readyLo, v: -d.v }
-      : { ...d, h: d.readyLo, v: 0, target: d.readyLo };
+  if (h >= d.readyHi) return { ...d, h: d.readyHi, v: 0, target: d.readyHi };
   return { ...d, h, target: h };
 }
 
-/** Stay has reached its range's end and stopped (hold or veil waiting). */
+/** Stay has reached its range's end and waits there for the veil. */
 export function driftEnded(d: Dial): boolean {
   return d.mode === 'drift' && d.v === 0;
 }
