@@ -510,15 +510,26 @@ export async function boot(): Promise<App> {
   // s63 (tests/e2e/aspect.spec.ts): the camera's shape, so a test can see a squashed picture
   window.__aspect = () => camera.aspect;
   const worldLayer = document.getElementById('world');
-  let grab: { id: number; x: number; y: number; touch: boolean; turning: boolean; moved: number } | null = null;
+  // `wakes` (s66): pressed while stay had faded the controls: this tap only brings them back (no Go on, no lantern)
+  let grab: {
+    id: number;
+    x: number;
+    y: number;
+    touch: boolean;
+    turning: boolean;
+    moved: number;
+    wakes: boolean;
+  } | null = null;
   window.addEventListener(
     'pointerdown',
     (event) => {
       if (!worldLayer?.contains(event.target as Node) || (event.pointerType === 'mouse' && event.button !== 0)) return;
       const touch = event.pointerType === 'touch';
-      grab = { id: event.pointerId, x: event.clientX, y: event.clientY, touch, turning: !touch, moved: 0 };
+      // in the capture phase, so it reads the fade before flightUi's own listener lifts it
+      const wakes = html.classList.contains('is-staying') && html.classList.contains('is-ui-idle');
+      grab = { id: event.pointerId, x: event.clientX, y: event.clientY, touch, turning: !touch, moved: 0, wakes };
     },
-    { passive: true },
+    { passive: true, capture: true },
   );
   window.addEventListener(
     'pointermove',
@@ -552,12 +563,26 @@ export async function boot(): Promise<App> {
   window.addEventListener(
     'pointerup',
     (event) => {
-      if (grab && event.pointerId === grab.id && grab.moved < 6 && !pick(event.clientX, event.clientY)) flightClick();
+      const tap = grab && event.pointerId === grab.id && grab.moved < 6 && !grab.wakes;
+      if (tap && !pick(event.clientX, event.clientY)) flightClick();
+      if (grab?.wakes && event.pointerId === grab.id) wokeAt = event.timeStamp;
       letGo(event);
     },
     { passive: true },
   );
   window.addEventListener('pointercancel', letGo, { passive: true });
+  // the same tap's click: by then the controls are back under the finger (a tap where Go on had faded), so it is dropped
+  let wokeAt = Number.NEGATIVE_INFINITY;
+  window.addEventListener(
+    'click',
+    (event) => {
+      if (event.detail === 0 || event.timeStamp - wokeAt > 700) return; // detail 0: a key or a screen reader, not a tap
+      wokeAt = Number.NEGATIVE_INFINITY;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    },
+    { capture: true },
+  );
 
   // The four scenes (vision D79/D80; journey/flight.ts, flightPath.ts): the flight rests at each scene until the viewer
   // goes on (Go on, a click, Space, Enter, →), goes back (Back, ←) or pauses a move (Pause, P, Esc). During a move the

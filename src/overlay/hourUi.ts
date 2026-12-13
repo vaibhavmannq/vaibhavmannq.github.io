@@ -105,6 +105,7 @@ export function mountHourUi(parent: HTMLElement): HourUi {
   stayBtn.type = 'button';
   stayBtn.className = 'hour-stay';
   stayBtn.hidden = true;
+  stayBtn.setAttribute('aria-label', 'Stay'); // phones show the clock alone (world.css)
   stayBtn.setAttribute('aria-pressed', 'false');
   stayBtn.setAttribute('aria-keyshortcuts', 'Escape');
   stayBtn.innerHTML =
