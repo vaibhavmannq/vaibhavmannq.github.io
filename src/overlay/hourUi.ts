@@ -31,6 +31,8 @@ import {
   hasDial,
   isHome,
   keyStep,
+  offersHour,
+  openAt,
   type Release,
   release,
   setReady,
@@ -52,6 +54,8 @@ export const WHEEL_IDLE_MS = 160;
 export interface HourAt {
   /** the rest the flight stands at, calm (camera still, no veil, the line shown) */
   rest: number;
+  /** a link's hour to open the bar at (`?hour=`, a postcard's link), while the flight has not moved yet */
+  open?: number;
 }
 
 export interface HourUi {
@@ -62,6 +66,10 @@ export interface HourUi {
   frame(dtS: number, at: HourAt | null, readyFor: (h: number) => boolean): number | null;
   /** The skies the rest wants kept (its range), or none: for the sky store's hold list. */
   wanted(): readonly number[];
+  /** Whether the bar at `rest` can open at a link's hour `h`. */
+  offers(rest: number, h: number): boolean;
+  /** A link's hour still waits for the hours between it and the rest's own (the caller holds it meanwhile). */
+  opening(): boolean;
 }
 
 export function mountHourUi(parent: HTMLElement): HourUi {
@@ -155,6 +163,8 @@ export function mountHourUi(parent: HTMLElement): HourUi {
   window.addEventListener('keydown', (e) => {
     if (staying && e.code === 'Escape') stayWant = false;
   });
+  /** a link's hour waiting to open (NaN: none) */
+  let openH = Number.NaN;
   let shownWord = -1;
   let shownX = '';
   let shownReady = '';
@@ -305,8 +315,10 @@ export function mountHourUi(parent: HTMLElement): HourUi {
           bar.setAttribute('aria-valuemin', String(dial.lo));
           bar.setAttribute('aria-valuemax', String(dial.hi));
           setTicks(dial);
+          openH = at.open ?? Number.NaN;
         }
       }
+      if (!at) openH = Number.NaN;
       if (!dial) {
         show(false);
         return null;
@@ -332,6 +344,12 @@ export function mountHourUi(parent: HTMLElement): HourUi {
       if (at) {
         if (dial.readyLo > dial.lo && readyFor(dial.readyLo - 1)) dial = setReady(dial, dial.readyLo - 1, dial.readyHi);
         if (dial.readyHi < dial.hi && readyFor(dial.readyHi + 1)) dial = setReady(dial, dial.readyLo, dial.readyHi + 1);
+        if (!Number.isNaN(openH)) {
+          const opened = openAt(dial, openH);
+          if (!opened) return null; // the bar stays away and the caller holds the hour
+          dial = opened;
+          openH = Number.NaN;
+        }
         // input only while the bar is offered
         if (!Number.isNaN(want)) dial = drag(dial, want);
         if (letGo) dial = release(dial, how);
@@ -371,11 +389,13 @@ export function mountHourUi(parent: HTMLElement): HourUi {
       return isHome(dial) ? null : dial.h;
     },
     wanted() {
-      if (!dial || !showing) return [];
+      if (!dial || (!showing && Number.isNaN(openH))) return [];
       const d = dial;
       const out: number[] = [];
       for (let k = d.lo; k <= d.hi; k++) out.push(k);
       return out.sort((p, q2) => Math.abs(p - d.own) - Math.abs(q2 - d.own));
     },
+    offers: (at, h) => offersHour(at, h, all),
+    opening: () => !Number.isNaN(openH),
   };
 }

@@ -1370,7 +1370,8 @@ html.has-hour-bar:has(.hour-bar.is-talking) .flight-caption {
  * dark fade, the hour goes back to the start behind it). While staying, the line, the bar and the toggle join the
  * controls' idle fade, and the cursor hides over the world.
  */
-.hour-stay {
+.hour-stay,
+.postcard {
   position: absolute;
   bottom: max(calc(2.25rem + 58px), calc(env(safe-area-inset-bottom) + 1.25rem + 58px));
   left: calc(50% + min(120px, 31vw) + 6px);
@@ -1392,7 +1393,8 @@ html.has-hour-bar:has(.hour-bar.is-talking) .flight-caption {
   transition: opacity 0.3s;
   animation: hour-in 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.1) backwards;
 }
-.hour-stay svg {
+.hour-stay svg,
+.postcard svg {
   width: 15px;
   height: 15px;
   fill: none;
@@ -1401,20 +1403,73 @@ html.has-hour-bar:has(.hour-bar.is-talking) .flight-caption {
   stroke-linecap: round;
 }
 .hour-stay:hover,
+.postcard:hover,
 .hour-stay[aria-pressed="true"] {
   opacity: 1;
 }
 .hour-stay[aria-pressed="true"] svg {
   stroke: rgb(var(--hour));
 }
-.hour-stay:focus-visible {
+.hour-stay:focus-visible,
+.postcard:focus-visible {
   outline: 2px solid rgb(255 255 255 / 0.9);
   outline-offset: -4px;
 }
 @media (max-width: 30rem) {
-  .hour-stay span {
+  .hour-stay span,
+  .postcard span {
     display: none;
   }
+}
+.hour-stay,
+.postcard {
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 0.55),
+    0 0 12px rgb(0 0 0 / 0.45);
+}
+.hour-stay svg,
+.postcard svg {
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5));
+}
+/* s66 (T14, §4.10): the postcard's shutter, left of the bar as stay is right of it; its flash and its word */
+.postcard {
+  left: auto;
+  right: calc(50% + min(120px, 31vw) + 6px);
+}
+html:not(.has-hour-bar) .postcard {
+  display: none;
+}
+.pc-flash {
+  position: absolute;
+  inset: 0;
+  background: rgb(255 253 248);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease-out;
+}
+.pc-flash.is-on {
+  opacity: 0.9;
+  transition-duration: 0.08s;
+}
+.pc-note {
+  position: absolute;
+  bottom: max(calc(2.25rem + 110px), calc(env(safe-area-inset-bottom) + 1.25rem + 110px));
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--ink);
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.5);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+.pc-note.is-on {
+  opacity: 1;
+}
+html:has(.pc-note.is-on) .flight-caption {
+  opacity: 0;
 }
 .stay-veil {
   position: absolute;
@@ -1430,6 +1485,7 @@ html.has-hour-bar:has(.hour-bar.is-talking) .flight-caption {
 html.is-staying.is-ui-idle .flight-caption,
 html.is-staying.is-ui-idle .hour-bar,
 html.is-staying.is-ui-idle .hour-stay,
+html.is-staying.is-ui-idle .postcard,
 html.is-staying.is-ui-idle .fc-credit {
   opacity: 0;
   pointer-events: none;
@@ -1439,8 +1495,12 @@ html.is-staying.is-ui-idle #world {
   cursor: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .hour-stay {
+  .hour-stay,
+  .postcard {
     animation: none;
+  }
+  .pc-flash.is-on {
+    opacity: 0.4;
   }
 }
 

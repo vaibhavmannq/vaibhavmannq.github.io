@@ -10,6 +10,7 @@ import { flightKeys, lightFlow, uOfAt } from '../journey/flightPath';
 import flightPaths from '../journey/flightPaths.json';
 // s43b: the rides before IV → V, V → VI and VI → VII flew low (`?fp=old`, the owner's A/B)
 import type { FlightPath } from '../journey/flights';
+import { OWN_HOUR } from '../journey/hourDial';
 import { blendHours, HOURS } from '../journey/hours';
 import { createLook, dragEnded, touchIntent } from '../journey/look';
 import { REST_STILLS, REST_STOPS } from '../journey/scenes';
@@ -23,6 +24,7 @@ import { CAPTION_DELAY, mountFlightUi } from '../overlay/flightUi';
 import { mountHourUi } from '../overlay/hourUi';
 import { targetFromLocation } from '../overlay/links';
 import { installNightCursor } from '../overlay/nightCursor';
+import { mountPostcard, postcardScale } from '../overlay/postcard';
 import { createProjectCard } from '../overlay/projectCard';
 import { DEFAULT_GOVERNOR, Governor } from '../quality/governor';
 import { gpuHints, strongGpu } from '../quality/gpu';
@@ -58,6 +60,8 @@ import { createLoop } from './loop';
 import { readParams } from './params';
 import { watchReveal } from './reveal';
 
+/** Frames a postcard draws before the one it keeps: the temporal smoothing starts again at the new size (s66). */
+const SHOT_FRAMES = 12;
 /** Sunset's place in the night (its near-field defocus, Task 16j). */
 const SUNSET_INDEX = STOP_IDS.indexOf('sunset');
 /**
@@ -709,6 +713,16 @@ export async function boot(): Promise<App> {
   const hourUi = stillsWalk ? null : mountHourUi(document.querySelector('.flight-ui') as HTMLElement);
   /** the hour the bar holds this frame (null: home, the journey's own) */
   let dialHour: number | null = null;
+  // the postcard's shutter (s66, T14; overlay/postcard.ts): a few frames drawn at full size, the last one copied
+  let shot: { left: number; done: (c: HTMLCanvasElement | null) => void } | null = null;
+  if (hourUi && pipeline)
+    mountPostcard(document.querySelector('.flight-ui') as HTMLElement, {
+      at: () => (restSeen < 0 ? null : { rest: restSeen, hour: Math.round(dialHour ?? OWN_HOUR[restSeen] ?? 0) }),
+      shoot: () =>
+        new Promise((done) => {
+          shot = { left: SHOT_FRAMES, done };
+        }),
+    });
   let keptSkies = '';
   let restSeen = -1;
   let restSince = 0;
@@ -798,8 +812,11 @@ export async function boot(): Promise<App> {
         restSeen = restNow;
         restSince = nowMs;
       }
-      const calm = restNow >= 0 && hourLetGo && nowMs - restSince >= CAPTION_DELAY;
-      dialHour = hourUi.frame(dtS, calm ? { rest: restNow } : null, hourReady);
+      // a link's hour (`?hour=`, a postcard) is held until the bar opens at it (s66); out of the range it stays held
+      const open = !hourLetGo && HOUR_HELD !== null && hourUi.offers(restNow, HOUR_HELD) ? HOUR_HELD : undefined;
+      const calm = restNow >= 0 && (hourLetGo || open !== undefined) && nowMs - restSince >= CAPTION_DELAY;
+      dialHour = hourUi.frame(dtS, calm ? { rest: restNow, open } : null, hourReady);
+      if (calm && !hourUi.opening()) hourLetGo = true;
       const keep = hourUi.wanted();
       const key = keep.join(',');
       if (key !== keptSkies) {
@@ -934,6 +951,14 @@ export async function boot(): Promise<App> {
     const revealBy = performance.now() + REVEAL_WAIT_MS;
     showProgress(0.3);
 
+    /** the sizes drawn now (the tier's, or the rest boost's), for the way back from a postcard */
+    let boosted: TierSettings | null = null;
+    const sizeTo = (s: TierSettings) => {
+      pipeline?.setTier(s, caps.devicePixelRatio);
+      for (const part of parts) part.setTier(s);
+      pipeline?.resetHistory();
+      loop.pacer.rearm();
+    };
     const benchHeld = new Set<string>();
     let boostPrevT = 0.5;
     let boostPrevKind: FrameState['kind'] = 'stop';
@@ -964,17 +989,25 @@ export async function boot(): Promise<App> {
       boostPrevT = f.state.t;
       boostPrevKind = f.state.kind;
       const arriving = inRide && (fwd ? f.state.t >= ARRIVE_FROM : f.state.t <= 1 - ARRIVE_FROM);
-      const boostTo = restBoost.frame({
-        resting: f.state.resting && f.state.kind === 'stop',
-        arriving,
-        stop: arriving && !fwd ? f.state.a : f.state.kind === 'flight' ? f.state.b : f.state.a,
-        tier,
-        frameMs: dtS * 1000,
-        targetMs: loop.pacer.targetIntervalMs,
-        nowMs,
-      });
+      // a postcard's frames: full size, the mirror sharp; the boost and the governor wait (they would judge its frames)
+      const shooting = shot;
+      const sized = boosted ?? settings(tier);
+      if (shooting?.left === SHOT_FRAMES)
+        sizeTo({ ...sized, scale: postcardScale(hostW, caps.devicePixelRatio), reflect: Math.max(0.5, sized.reflect) });
+      const boostTo = shooting
+        ? null
+        : restBoost.frame({
+            resting: f.state.resting && f.state.kind === 'stop',
+            arriving,
+            stop: arriving && !fwd ? f.state.a : f.state.kind === 'flight' ? f.state.b : f.state.a,
+            tier,
+            frameMs: dtS * 1000,
+            targetMs: loop.pacer.targetIntervalMs,
+            nowMs,
+          });
       if (boostTo !== null) {
         const s = boostSettings(settings(tier), tier, boostTo);
+        boosted = boostTo > 0 ? s : null;
         pipeline?.setTier(s, caps.devicePixelRatio);
         for (const part of parts) part.setTier(s);
         loop.pacer.rearm();
@@ -987,6 +1020,23 @@ export async function boot(): Promise<App> {
         nearBlurWeight(f.state, SUNSET_INDEX) * (1 - 0.65 * lookingDown * lookingDown * (3 - 2 * lookingDown)),
       );
       active.render();
+      if (shooting) {
+        const gone = flightFrame?.phase !== 'resting';
+        if (--shooting.left <= 0 || gone) {
+          // read in the task that drew it: a WebGPU canvas's picture is gone after
+          let copy: HTMLCanvasElement | null = null;
+          if (!gone) {
+            const from = active.renderer.domElement;
+            copy = document.createElement('canvas');
+            copy.width = from.width;
+            copy.height = from.height;
+            copy.getContext('2d')?.drawImage(from, 0, 0);
+          }
+          shot = null;
+          sizeTo(sized);
+          shooting.done(copy);
+        }
+      }
       // s63 (tests/e2e/aspect.spec.ts): with a log asked for, each drawn frame's camera shape (TAAU leaves the shape it
       // drew with) beside the host's
       const shapes = (window as unknown as { __aspectLog?: [number, number][] }).__aspectLog;
@@ -998,6 +1048,7 @@ export async function boot(): Promise<App> {
       const flightDrives = flightFrame !== null && app.override === flightFrame.u;
       const resting = flightDrives ? flightFrame?.phase !== 'moving' : f.state.resting;
       if (
+        !shooting &&
         !loop.pacer.resumed &&
         (app.override === null || flightDrives) &&
         params.tier === undefined &&

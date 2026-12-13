@@ -10,6 +10,8 @@ import {
   isHome,
   keyStep,
   OWN_HOUR,
+  offersHour,
+  openAt,
   release,
   setReady,
   startDrift,
@@ -214,5 +216,25 @@ describe('stay: the hour drifts (T13, §4.7)', () => {
     const d = startDrift(all(), 0.5, 'veil');
     expect(drag(d, 2).mode).toBe('drag');
     expect(goHome(drift(d, 1, 'veil'), false).mode).toBe('home');
+  });
+});
+
+describe("a link's hour (s66, the postcard)", () => {
+  it('is offered only inside the range', () => {
+    expect(offersHour(0, 3)).toBe(true);
+    expect(offersHour(0, 4)).toBe(false);
+    expect(offersHour(0, 4, true)).toBe(true);
+    expect(offersHour(-1, 0)).toBe(false);
+  });
+  it('waits until every hour between the own one and it is ready', () => {
+    const d = dialFor(0);
+    expect(openAt(d, 3)).toBeNull();
+    expect(openAt(setReady(d, 0, 2), 3)).toBeNull();
+    const open = openAt(setReady(d, 0, 3), 3);
+    expect(open).toMatchObject({ h: 3, target: 3, mode: 'rest' });
+  });
+  it('opens back from the own hour too', () => {
+    expect(openAt(setReady(dialFor(3), 2, 4), 1.5)).toBeNull();
+    expect(openAt(setReady(dialFor(3), 1, 4), 1.5)?.h).toBe(1.5);
   });
 });

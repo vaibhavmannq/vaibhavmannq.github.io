@@ -42,6 +42,12 @@ export function hasDial(rest: number, all = false): boolean {
   return !!r && r.hi - r.lo >= 2;
 }
 
+/** A link's hour (`?hour=`) the rest can open its bar at; outside the range the hour is only held (review tools). */
+export function offersHour(rest: number, h: number, all = false): boolean {
+  const r = all ? ALL_HOURS : HOUR_RANGES[rest];
+  return !!r && hasDial(rest, all) && h >= r.lo && h <= r.hi;
+}
+
 export type Release = 'stay' | 'nearest' | 'flick';
 
 export interface Dial {
@@ -88,6 +94,12 @@ export function dialFor(rest: number, all = false): Dial {
     dur: 0,
     fresh: false,
   };
+}
+
+/** The dial put at a link's hour, once every hour from the own one to it is ready; until then unchanged (null). */
+export function openAt(d: Dial, h: number): Dial | null {
+  if (d.readyLo > Math.floor(h) || d.readyHi < Math.ceil(h)) return null;
+  return { ...d, h, target: h, v: 0, mode: 'rest' };
 }
 
 const clampTo = (d: Dial, x: number) => Math.min(d.readyHi, Math.max(d.readyLo, x));
