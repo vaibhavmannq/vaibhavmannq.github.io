@@ -44,7 +44,7 @@ import type { GridMeta, RingMeta } from './heights';
 import { INLET } from './inlet';
 import type { LightUniforms } from './light';
 import { EYE_ONLY_LAYER } from './meadow';
-import { noise2, noise3 } from './noise';
+import { noise3 } from './noise';
 import type { WorldPart } from './part';
 import { type FreshWater, seaWetNode, tideBands } from './rock';
 import type { Sky } from './sky';
@@ -215,8 +215,16 @@ function groundDetail(
   // The macro layer (s29): from the stops most land is 50-400 m away, where the close-up detail averages to flat (the
   // meadows read as one smooth olive sheet). Patches of tone from a low-frequency pattern (prep_ground.py
   // ground-macro.jpg: R dry/lush grass, G light/dark, B a second scale), holding out to MACRO_FAR.
-  const m = texture(macroTex, wxy.div(MACRO_TILE)).rgb;
-  const m2 = texture(macroTex, vec2(wxy.y, wxy.x.negate()).div(MACRO_TILE * 0.37)).b;
+  // s66: on steep ground the patches are read sideways, as the rock's detail is: read straight down they stretched into
+  // streaks down the fall line (the inlet's bank on move 4's descent)
+  const steep = smoothstep(0.85, 0.6, n.y);
+  const faceXy = vec2(across, z);
+  const m = mix(texture(macroTex, wxy.div(MACRO_TILE)).rgb, texture(macroTex, faceXy.div(MACRO_TILE)).rgb, steep);
+  const m2 = mix(
+    texture(macroTex, vec2(wxy.y, wxy.x.negate()).div(MACRO_TILE * 0.37)).b,
+    texture(macroTex, vec2(z, across.negate()).div(MACRO_TILE * 0.37)).b,
+    steep,
+  );
   const dry = smoothstep(0.3, 0.7, m.r);
   // Sunset's meadow (Task 16e D, s33; prep-16e.md): around its eye the turf is a dry summer clifftop, gold-olive like the
   // plants on it (where plants thinned, a lawn-green ground read as lawn); full to 120 m, gone by 180 m
@@ -455,21 +463,16 @@ export function createTerrain(
   // each scale fading where it would shimmer (under ~2 px); plants are sub-pixel from move 4's 50-150 m, so the
   // clumping is in the ground. Light clumps dry and buff, dark ones the green of the hollows. Inlet only (inlet.ts)
   const inletMask = inletArea.mul(weightsHere[1] as Node<'float'>);
-  const sharp = (q: Node<'vec2'>) => smoothstep(1.4, 0.5, fwidth(q).length());
+  // (s66: in 3D, so a slope does not stretch them)
+  const turf = (scale: number, off: number): [Node<'float'>, Node<'float'>] => {
+    const q = vec3(wxy, z).mul(scale).add(off) as Node<'vec3'>;
+    return [noise3(q) as Node<'float'>, smoothstep(1.4, 0.5, fwidth(q).length()) as Node<'float'>];
+  };
   // baked noise (one volume read each, noise.ts; the owner: "baked for the rest")
-  const tuftQ = wxy.mul(0.7);
-  const clumpQ = wxy.mul(0.18).add(17.0);
-  const patchQ = wxy.mul(0.05).add(31.0);
-  const tussock = noise2(tuftQ as Node<'vec2'>)
-    .mul(sharp(tuftQ))
-    .mul(0.45)
-    .add(
-      noise2(clumpQ as Node<'vec2'>)
-        .mul(sharp(clumpQ))
-        .mul(0.6),
-    )
-    .add(noise2(patchQ as Node<'vec2'>).mul(0.45))
-    .mul(inletMask);
+  const [tuft, tuftS] = turf(0.7, 0);
+  const [clump, clumpS] = turf(0.18, 17);
+  const [patch] = turf(0.05, 31);
+  const tussock = tuft.mul(tuftS).mul(0.45).add(clump.mul(clumpS).mul(0.6)).add(patch.mul(0.45)).mul(inletMask);
   const turfTone = mix(
     vec3(1),
     mix(vec3(0.5, 0.66, 0.46), vec3(1.6, 1.42, 1.0), tussock.mul(0.6).add(0.5).clamp(0, 1)),

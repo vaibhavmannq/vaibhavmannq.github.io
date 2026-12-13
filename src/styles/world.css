@@ -1392,6 +1392,7 @@ html.has-hour-bar:has(.hour-bar.is-talking) .flight-caption {
   cursor: pointer;
   transition: opacity 0.3s;
   animation: hour-in 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.1) backwards;
+  isolation: isolate;
 }
 .hour-stay svg,
 .postcard svg {
@@ -1430,6 +1431,16 @@ html.has-hour-bar:has(.hour-bar.is-talking) .flight-caption {
 .hour-stay svg,
 .postcard svg {
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5));
+}
+/* a soft dark pill behind each, so they read over the bright lantern and the sun's road (s66) */
+.hour-stay::before,
+.postcard::before {
+  content: "";
+  position: absolute;
+  inset: 6px 0;
+  z-index: -1;
+  border-radius: 16px;
+  background: rgb(12 12 20 / 0.34);
 }
 /* s66 (T14, §4.10): the postcard's shutter, left of the bar as stay is right of it; its flash and its word */
 .postcard {
