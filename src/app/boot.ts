@@ -333,6 +333,8 @@ export async function boot(): Promise<App> {
     .mul(towardSun)
     .max(smoothstep(2500, 6000, toPx.length()).mul(0.85))
     .mul(light.sunrise)
+    // s67 (owner's recording: the plain past the bank a hard dark wedge under the pale sky): at First light too, and nearer
+    .max(smoothstep(700, 3000, toPx.length()).mul(light.dawnRose.max(light.sunrise)))
     .mul(0.92);
   // (s47: the cloud passes' fog and shell are gone, owner: "i don't like the concept of clouds at all")
   scene.fogNode = fog(

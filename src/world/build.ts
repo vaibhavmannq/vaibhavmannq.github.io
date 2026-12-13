@@ -43,7 +43,17 @@ import {
   patchCut,
   withPatch,
 } from './heights';
-import { INLET_OWNER, inletGrass, inletShown, inletToe } from './inlet';
+import {
+  APPROACH_OWNER,
+  approachBoulders,
+  approachPlants,
+  approachShown,
+  approachWoods,
+  INLET_OWNER,
+  inletGrass,
+  inletShown,
+  inletToe,
+} from './inlet';
 import { createLife } from './life';
 import { LIVE_CASTERS, LIVE_RECEIVERS, type LightUniforms } from './light';
 import { createMeadow, PLANT_STOPS } from './meadow';
@@ -342,11 +352,13 @@ export async function loadBase(
   const plateau = plateauPlants(drawn, course, PLATEAU_OWNER);
   // s63 T7: the inlet's clifftops in dense rank grass (its own, shown whenever the cove is in play)
   const inlet = inletGrass(drawn, INLET_OWNER);
+  // s67: heath on the land move 4 looks over on its way in
+  const approach = approachPlants(drawn, APPROACH_OWNER);
   const plants = new Float32Array(
-    cove.data.length + ridgePlants.length + tussocks.length + plateau.length + inlet.length,
+    cove.data.length + ridgePlants.length + tussocks.length + plateau.length + inlet.length + approach.length,
   );
   let at = 0;
-  for (const part of [cove.data, ridgePlants, tussocks, plateau, inlet]) {
+  for (const part of [cove.data, ridgePlants, tussocks, plateau, inlet, approach]) {
     plants.set(part, at);
     at += part.length;
   }
@@ -372,6 +384,8 @@ export async function loadBase(
   parts.push(['stream', createStream(course, drawn, light, reducedMotion)]);
   // s63 T7 (owner: "a rocky shore"): rounded rocks along the inlet's cliff toe, shown with the cove
   parts.push(['inlet-rocks', createStones(inletToe(drawn), rock, inletShown)]);
+  // s67 (owner: "barren ... just green sheet"): boulders and (with the grove, below) woods on the land move 4 looks over
+  parts.push(['approach-rocks', createStones(approachBoulders(drawn), rock, approachShown)]);
   await yieldTask(); // the lantern room may draw between build steps (R216)
   // The life layer (plan M3 Task 6): gulls, bats, the flock, petals and dew in one sprite draw; First light's fish ring.
   parts.push(['life', createLife(light, surfaceWith(), reducedMotion)]);
@@ -471,6 +485,24 @@ export async function loadBase(
               streamShown,
             ),
             'plateau-woods',
+          ),
+        );
+        await yieldTask();
+        joins.push(
+          compileThenAdd(
+            app,
+            createGroveProps(
+              grove,
+              approachWoods(drawn),
+              drawn,
+              'sunrise',
+              'approach-woods',
+              false,
+              undefined,
+              approachShown,
+              true,
+            ),
+            'approach-woods',
           ),
         );
         // Deep midnight's lone tree on the ridge's knoll (plan M6 Task 3)

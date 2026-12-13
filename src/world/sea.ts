@@ -182,6 +182,35 @@ export interface Mirror {
   target(eye: Camera): RenderTarget;
 }
 
+/** The sea sheet's tile lines along one axis, metres from the world's centre: SEA_TILE apart over the coast, then wider. */
+const SEA_TILE = 100;
+const SEA_FINE = 2400;
+const SEA_HALF = 8000;
+export function seaLines(): number[] {
+  const out: number[] = [];
+  for (let v = -SEA_FINE; v <= SEA_FINE; v += SEA_TILE) out.push(v);
+  for (let v = SEA_FINE * 1.35; v < SEA_HALF; v *= 1.35) out.push(v, -v);
+  out.push(SEA_HALF, -SEA_HALF);
+  return out.sort((a, b) => a - b);
+}
+
+/**
+ * The sea's sheet (facing +z, as PlaneGeometry), in tiles. s67 (owner's recording, the way into the inlet: the waterline
+ * jumped metres back and its foam flashed for single frames): as one 16 km quad, what the GPU interpolates across it (the
+ * place each pixel reads its depth at, and its own distance) was off by a different amount at every camera pose.
+ */
+function seaSheet(): PlaneGeometry {
+  const lines = seaLines();
+  const n = lines.length;
+  const g = new PlaneGeometry(1, 1, n - 1, n - 1);
+  const pos = g.getAttribute('position');
+  // PlaneGeometry's rows run from +y down
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) pos.setXY(j * n + i, lines[i] as number, lines[n - 1 - j] as number);
+  g.computeBoundingSphere();
+  return g;
+}
+
 /** The camera has not moved more than 2 mm nor turned more than ~0.01° between these two world matrices. Pure. */
 export function stillSince(a: Matrix4, b: Matrix4): boolean {
   const x = a.elements;
@@ -587,7 +616,7 @@ export function createSea(
   material.name = 'sea.material';
   material.colorNode = col;
   material.opacityNode = smoothstep(0.0, 0.35, depth).mul(0.85).add(fresnel.mul(0.15)).max(foam).clamp(0, 1);
-  const sea = new Mesh(new PlaneGeometry(16000, 16000, 1, 1), material);
+  const sea = new Mesh(seaSheet(), material);
   sea.rotation.x = -Math.PI / 2;
   sea.renderOrder = 1;
   const group = new Group();

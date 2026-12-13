@@ -691,6 +691,48 @@ export function trimCrown(proto: GroveProto, t: CrownTrim): GroveProto {
   return { ...proto, cardPos, cardBent, cardDepth };
 }
 
+/**
+ * Pure: a copy of `proto` for plants only ever seen from tens of metres (s67: move 4's woods at full detail were 1.2 M
+ * triangles and took the approach from 60 to 35 fps on the laptop): a sixth of the leaf cards, each larger so the crown
+ * stays as full, and the wood's vertices merged on a 0.35 m grid (a shrub's wood is hidden: none).
+ */
+export function farProto(proto: GroveProto, shrub: boolean): GroveProto {
+  const crown = trimCrown(proto, { minZ: Number.NEGATIVE_INFINITY, keep: FAR_KEEP, scale: FAR_CARD });
+  if (shrub) {
+    const none = new Float32Array(0);
+    return { ...crown, woodPos: none, woodNrm: none, woodIndex: new Uint16Array(0) };
+  }
+  const CELL = 0.35;
+  const first = new Map<string, number>();
+  const pos: number[] = [];
+  const nrm: number[] = [];
+  const to = Array.from({ length: proto.woodPos.length / 3 }, (_, v) => {
+    const p = proto.woodPos.subarray(v * 3, v * 3 + 3);
+    const key = Array.from(p, (c) => Math.round(c / CELL)).join();
+    let at = first.get(key);
+    if (at === undefined) {
+      at = pos.length / 3;
+      first.set(key, at);
+      pos.push(...p);
+      nrm.push(...proto.woodNrm.subarray(v * 3, v * 3 + 3));
+    }
+    return at;
+  });
+  const index: number[] = [];
+  for (let i = 0; i < proto.woodIndex.length; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => to[proto.woodIndex[i + k] as number] as number) as [number, number, number];
+    if (a !== b && b !== c && a !== c) index.push(a, b, c);
+  }
+  return {
+    ...crown,
+    woodPos: Float32Array.from(pos),
+    woodNrm: Float32Array.from(nrm),
+    woodIndex: Uint16Array.from(index),
+  };
+}
+const FAR_KEEP = 0.16;
+const FAR_CARD = 2.1;
+
 /** A shrub or tree placed from a stop's eye: degrees right of the gaze, metres out, scale, model (GROVE_KINDS index). */
 export type ScrubSpot = readonly [offsetDeg: number, metres: number, scale: number, model: number, turn?: number];
 
@@ -727,8 +769,14 @@ export function createGroveProps(
   crown?: { model: number; trim: CrownTrim },
   /** s63: where they show, if not `stop` and its two flights (move 3's plateau woods: that flight only) */
   shown?: (s: FrameState) => boolean,
+  /** s67: only ever seen from tens of metres: the light models (farProto) */
+  far = false,
 ): WorldPart {
-  const protos = crown ? grove.protos.map((p, k) => (k === crown.model ? trimCrown(p, crown.trim) : p)) : grove.protos;
+  const protos = far
+    ? grove.protos.map((p, k) => farProto(p, k === 3))
+    : crown
+      ? grove.protos.map((p, k) => (k === crown.model ? trimCrown(p, crown.trim) : p))
+      : grove.protos;
   const g = bakeGrove({ instances, protos, woodRim: crown ? WOOD_RIM : 0 }, groundAt);
   const geometry = groveGeometry(g);
   const mesh = new Mesh(geometry, grove.material);

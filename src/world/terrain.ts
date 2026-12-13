@@ -17,6 +17,7 @@ import {
   smoothstep,
   step,
   texture,
+  uniform,
   uv,
   vec2,
   vec3,
@@ -41,7 +42,7 @@ import { STOP_IDS } from '../journey/types';
 import { runAll } from '../shared/slice';
 import { groundWeightsNode } from './ground';
 import type { GridMeta, RingMeta } from './heights';
-import { INLET } from './inlet';
+import { approachShown, INLET } from './inlet';
 import type { LightUniforms } from './light';
 import { EYE_ONLY_LAYER } from './meadow';
 import { noise3 } from './noise';
@@ -383,6 +384,8 @@ export function createTerrain(
 ): WorldPart & { material: MeshStandardNodeMaterial } {
   colour.colorSpace = SRGBColorSpace;
   colour.anisotropy = 8;
+  /** 1 while the way into the inlet is in play (inlet.ts approachShown), else 0 */
+  const approach = uniform(0);
   const material = new MeshStandardNodeMaterial();
   const wxy = vec2(positionWorld.x, positionWorld.z.negate());
   const z = positionWorld.y;
@@ -478,7 +481,25 @@ export function createTerrain(
     mix(vec3(0.5, 0.66, 0.46), vec3(1.6, 1.42, 1.0), tussock.mul(0.6).add(0.5).clamp(0, 1)),
     tussock.abs().mul(1.6).min(0.85),
   );
-  const ground = mix(painted.mul(turfTone), evenSand, sandW.mul(0.8))
+  // s67 (owner, move 4: "just green sheet"): the turf the way into the inlet looks over breaks into heath: broad drifts of
+  // heather brown, straw-dry grass between, dark damp hollows, at ~60 m and ~17 m. That flight and its rest only
+  const heathed = Fn(() => {
+    const out = vec3(1).toVar();
+    const share = approach.mul(weightsHere[1] as Node<'float'>).mul(smoothstep(2, 4.5, z));
+    If(share.greaterThan(0.01), () => {
+      const broad = noise3(vec3(wxy.mul(0.017), 3.0));
+      const small = noise3(vec3(wxy.mul(0.06), 9.0));
+      const drift = broad.add(small.mul(0.55));
+      // moor turf, not lawn: less green all over
+      out.assign(vec3(0.86, 0.66, 0.95));
+      out.assign(mix(out, vec3(0.92, 0.66, 1.0), smoothstep(0.04, 0.26, drift)));
+      out.assign(mix(out, vec3(1.45, 1.22, 1.15), smoothstep(-0.08, -0.3, drift).mul(smoothstep(8, 18, z))));
+      out.mulAssign(small.mul(0.7).add(1).clamp(0.55, 1.4));
+      out.assign(mix(vec3(1), out, share));
+    });
+    return out;
+  })();
+  const ground = mix(painted.mul(turfTone).mul(heathed), evenSand, sandW.mul(0.8))
     .mul(mix(vec3(1), vec3(0.55, 0.55, 0.6), wetSand.mul(sandAll)))
     .mul(mix(float(1), float(0.62), wrack.mul(sandAll)));
   // Under the moon the eye sees little colour (reference book §1, the Purkinje shift; plan M6 Task 4): in the moon's
@@ -615,6 +636,7 @@ export function createTerrain(
     object: group,
     material,
     update(f) {
+      approach.value = approachShown(f.state) ? 1 : 0;
       // R203 (s27): resting at Night, the lagoon's mirror sees the bowl's walls, never the ground behind them (shots with
       // and without match); leaving the ground out there saves ~1 ms at low. Everywhere else the water mirrors the land.
       const restingAtNight = f.state.kind === 'stop' && f.state.a === NIGHT;

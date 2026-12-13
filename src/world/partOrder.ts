@@ -45,6 +45,9 @@ export const PART_STOPS: Record<string, ReadonlySet<StopId>> = {
   'plateau-woods': new Set(['night']),
   // s63 T7: the inlet's own rocks
   'inlet-rocks': new Set(['golden', 'firstlight', 'sunrise']),
+  // s67: the land on move 4's way into the inlet
+  'approach-rocks': new Set(['midnight', 'beforedawn', 'firstlight', 'sunrise']),
+  'approach-woods': new Set(['midnight', 'beforedawn', 'firstlight', 'sunrise']),
 };
 
 /** Pure: the order to compile and add `names`, opening at `stop`. Ties keep the given order; unknown names go last. */
