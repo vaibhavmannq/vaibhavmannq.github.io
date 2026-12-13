@@ -107,3 +107,22 @@ tier, no `?hr=all`): every new hour reached from the keyboard, no page errors, s
 36 old worktrees removed (all their branches kept; `nwt-night-lagoon` and `s63-nz` each hold one commit that is only local),
 plus the main checkout's old builds and the wt-main logs. Left: the main checkout, `worktrees/s63` (s66), `wt-head`,
 `wt-main`. Two leftovers saved in `.superpowers/old-worktrees/`.
+
+`.superpowers` then (owner: "i don't need those, we can always make them again"): 45,795 test screenshots, 7 render-pack
+archives and 4 speed recordings deleted, 11 GB back on the disk. Kept: references, renders, texture sources
+(`w100/s44/tex`), scripts, clips, every image a document names. The packs' scripts: `brainstorm/lookdev/renderpack-scripts/`.
+
+## After shipping: the flicker and the bare land on the way into the inlet (owner's phone recording)
+
+1. **The flicker.** For single frames the waterline jumped back by metres and the foam line came and went. Cause: the sea was
+   one 16 km quad, so the world position the shader reads was too coarse near the eye. Now a sheet of tiles (100 m out to
+   2.4 km, then growing; `seaLines`, sea.ts). 30 stills at 1 m steps, phone shape and tier: steady after, jumping before.
+   First guess (`camera.near`) was wrong and tested. Side effect, as designed: foam lines that were broken now show whole, on
+   the first beach too.
+2. **"Barren and just green sheet".** Moor instead of lawn (terrain.ts `heathed`), 500-odd trees and shrubs, boulders, heather
+   and rank grass (inlet.ts `approach*`), from the flight out of the falls to the end only. The trees at full detail were
+   1.2 M triangles and took the approach from 60 to 35 fps on the laptop; `farProto` (grove.ts) draws them in 134 k, same
+   picture. Cost left: 2-4 ms on ~37 ms at tier high, 1080p (two clean runs each); none seen elsewhere.
+3. Checked: 16 points over the whole ride, old against new; 650 tests, tsc, Biome, build, 381.6 kB. **Not checked: the phone**
+   (flicker and speed; it already fell to 30-50 fps there in the recording), WebGL2, the hours by hand at the inlet.
+4. Could be next: move 3's `plateau-woods` are 924 k triangles at full detail; `farProto` fits them too.
