@@ -92,10 +92,18 @@ tier, no `?hr=all`): every new hour reached from the keyboard, no page errors, s
 ## Open
 
 1. The 10 minutes with the phone in hand (above), then Stage 3 closes (T16).
-2. `world` <- `s66` and the /coast/ redeploy: the owner's word. `s66` is pushed as a branch.
+2. **Shipped, owner "Yes":** `world` = f2dddf8, CI green; /coast/ = coast-deploy 4e7c2d9. Checked live on the laptop: opening
+   (Go on 17.1 s), the beach to Night, a postcard saved, Go on to the cove, a link to the arch at Deep midnight (13.2 s);
+   no errors. Seen there at 1280x720 too: the beach's lantern sits behind the Postcard label.
 3. Go on from a fresh profile, rechecked: **mostly the laptop's state, not our code.** s61's saved build and s66 run the same
    way: the first three runs 29.2 (s61), 31.1 and 23.1 s (s66) with the processor at 100 %, then s61 16.1, 16.0, 14.3 and
    s66 16.6, 17.8 s. s66 may be 1-2 s slower than s61 (too few runs to say). What slowed the first runs was not found.
    Stopped on the owner's word ("no point in chasing 1-2 frames"). Tool: `.superpowers/s66/goon2.mjs`.
 4. Deep midnight's foam line at the beach: accepted by the owner, could still be better. The falls' Golden lanterns: only if
    he wants that hour.
+
+## Folder clean-up (owner: "clean up Project folder")
+
+36 old worktrees removed (all their branches kept; `nwt-night-lagoon` and `s63-nz` each hold one commit that is only local),
+plus the main checkout's old builds and the wt-main logs. Left: the main checkout, `worktrees/s63` (s66), `wt-head`,
+`wt-main`. Two leftovers saved in `.superpowers/old-worktrees/`.
