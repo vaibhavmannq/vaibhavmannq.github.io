@@ -126,3 +126,12 @@ archives and 4 speed recordings deleted, 11 GB back on the disk. Kept: reference
 3. Checked: 16 points over the whole ride, old against new; 650 tests, tsc, Biome, build, 381.6 kB. **Not checked: the phone**
    (flicker and speed; it already fell to 30-50 fps there in the recording), WebGL2, the hours by hand at the inlet.
 4. Could be next: move 3's `plateau-woods` are 924 k triangles at full detail; `farProto` fits them too.
+
+## The folders, reorganised (owner: "remove worktree if not needed ... reorganize the folders")
+
+All worktrees are gone: `my-portfolio` on `world` is the one checkout (older notes' `.claude/worktrees/sNN`, `wt-head` and
+`wt-main` no longer exist). In the Project folder: `my-portfolio`, `coast-deploy`, `reference` (`friend-laptop-2026-12-07`,
+`phone-recordings`, `videos`) and the owner's other three projects, untouched. `cmp` and `.playwright-mcp` moved to
+`.superpowers/old-screenshots`. A second clean-up took about 8 GB more: the November recordings, old builds, clips and traces,
+Coast's temp files and the test browser's profile. `.superpowers` is not in git: this laptop has the only copy.
+The owner went through the live site after D109: "all good".

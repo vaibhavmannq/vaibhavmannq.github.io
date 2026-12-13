@@ -814,7 +814,7 @@ median, field unchanged; `?wf=1` for his A/B). `s61` carries the wind and is not
 
 **D101 · 2026-12-11 · (owner, s63, Q&A on the phone) Back to the video: the s51 look plus the invisible fixes;
 the north star's steering and the wind are out.** Shown his friend's RTX 5060 ride of the s51 build
-(`reference/WhatsApp Video 2026-12-07 at 21.20.55.mp4`): "I liked this site as it was before we started; now it's
+(`reference/friend-laptop-2026-12-07/WhatsApp Video 2026-12-07 at 21.20.55.mp4`): "I liked this site as it was before we started; now it's
 become a lot different and many things I don't like." Picked: the look of that video plus the fixes nobody sees (the
 WebGL2 dark screen, the keyboard twins, the squash fix with an e2e test, the faster load); **no steering** beyond s51's
 (the north star's "you are the wind", D88/D89, and Stage 2's wind, D99, reversed); **keep Stage 3** (the hour in
@@ -891,6 +891,6 @@ Night-Sunrise (the falls as before). Stay's pace and end: "go with your choice":
 `?sp`, `?st`, `?fk` removed. Left as it is (main agent; the owner may overturn): on the phone the arch's picture goes softer
 after Deep midnight and stays so for the visit, at 60 fps. Same log as D107, "The phone round".
 
-**D109 · 2026-12-13 · (main agent, from the owner's recording; published on his yes, his phone check still to come) The sea in tiles; moor on the way into
+**D109 · 2026-12-13 · (main agent, from the owner's recording; published on his yes, after a look through the live site: "all good") The sea in tiles; moor on the way into
 the inlet.** One 16 km quad made the waterline jump on the phone; never draw the sea as a single quad. The land move 4 looks
 over is moor with woods and boulders; plants only seen from afar use `farProto`. Log: s66's, "After shipping".
