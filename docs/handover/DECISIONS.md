@@ -877,3 +877,10 @@ the drawn moon; near crowns keep a fifth of the aurora's light only at those pla
 The falls' Golden stays out (a lantern daylight term for one hour). Ranges unchanged until the owner's word per cell.
 Stay built as a dial mode with `?sp`/`?st` for his pick, untried in a browser. Log
 `docs/handover/sessions/2026-12-11-s65-phone-drag-and-the-hours-left-out.md`.
+
+**D107 · 2026-12-13 · (main agent, s66; the owner may overturn) Stay's waking tap, the postcard, steep ground.** While
+stay has faded the controls, a tap only brings them back (no Go on, no lantern). The postcard is built as spec §4.10
+(caption strip under the picture; the share sheet on touch, a download and the copied link on a laptop). A link's hour
+opens with the hour bar. Steep ground reads its patch texture sideways everywhere (the inlet's streaks). **Owner, s66
+("will do"): his yes to a T12 video is for the look only; an hour opens after the phone holds its speed there.** Log
+`docs/handover/sessions/2026-12-13-s66-stay-postcard-and-the-streaks.md`.

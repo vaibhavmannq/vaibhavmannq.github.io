@@ -6,7 +6,12 @@ owner's bar): `docs/superpowers/specs/2026-12-09-technical-budget.md`** (work li
 whole system first, known patterns before inventing, root fixes, say what was not checked). Older sessions are history,
 not required reading; dig into them only when a decision needs its context.
 
-Last updated: 2026-12-12, **s65: the phone drag fixed, the hours left out and stay built (D106); stopped by the owner
+Last updated: 2026-12-13, **s66: Stage 3's laptop work done (D107): stay run and fixed, the postcard, a link's hour opens
+with the bar, the inlet's streaks gone.** Log: `docs/handover/sessions/2026-12-13-s66-stay-postcard-and-the-streaks.md`
+(read "Open" and "Not checked" first). Branch `s66` (on `s65`), **not pushed**; `world` = 9effe5f; /coast/ still s63. Left:
+the phone round (`.superpowers/s65/PHONE-ROUND.md`) and the owner's word on the four T12 videos (look only; the phone's
+speed decides too). Next: prompt `.superpowers/coord/PROMPT-s67.md`.
+Before that: 2026-12-12, **s65: the phone drag fixed, the hours left out and stay built (D106); stopped by the owner
 mid-session 3.** Log: `docs/handover/sessions/2026-12-11-s65-phone-drag-and-the-hours-left-out.md` (read "Open" and "Not
 checked" first). Branch `s65` (on `s64`) pushed as a branch (owner: "go ahead"); `world` = 9effe5f; /coast/ still s63. Waiting on the owner: his
 word per T12 cell (four before/after clips sent to his phone, `.superpowers/s65/clips/t12-r*.mp4`), then the ranges.
