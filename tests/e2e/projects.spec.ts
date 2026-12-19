@@ -75,3 +75,18 @@ test('the case study scrolls on a phone', async ({ page }) => {
   await page.mouse.wheel(0, 600);
   await expect.poll(() => dialog.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
 });
+
+test('Coast’s case study leads to both versions, and its card mentions the second', async ({ page }) => {
+  await page.goto('/?stills#/projects/coast');
+  const dialog = page.getByRole('dialog', { name: 'Coast' });
+  await expect(dialog.getByRole('link', { name: /Visit the live site/ })).toHaveAttribute(
+    'href',
+    'https://vaibhavmannq.github.io/coast/',
+  );
+  await expect(dialog.getByRole('link', { name: /See it in 256 colours/ })).toHaveAttribute(
+    'href',
+    'https://vaibhavmannq.github.io/coast-256/',
+  );
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#projects .project-card', { hasText: 'Coast' }).first()).toContainText('256 colours');
+});

@@ -1061,6 +1061,7 @@ html.is-stills .world {
 
 .project-dialog__links {
   display: grid;
+  gap: 0.625rem;
   margin: 0.25rem 0 0;
 }
 
@@ -1223,7 +1224,8 @@ html.is-stills .world {
   }
 
   .project-dialog__links {
-    display: block;
+    display: flex;
+    flex-wrap: wrap;
   }
 }
 

@@ -157,6 +157,7 @@ export function createProjectDialog(
     );
     const anchors: HTMLAnchorElement[] = [];
     if (project.links?.live) anchors.push(link(project.links.live, 'Visit the live site'));
+    if (project.links?.also) anchors.push(link(project.links.also.href, project.links.also.label));
     if (project.links?.repo) anchors.push(link(project.links.repo, 'Source code on GitHub'));
     links.replaceChildren(...anchors);
     links.hidden = anchors.length === 0;

@@ -41,7 +41,8 @@ export interface Project {
     /** Phone screens of an app, shown upright side by side. */
     screens?: readonly { src: string; alt: string; label: string }[];
   };
-  links?: { live?: string; repo?: string };
+  /** `also`: a second version of the same thing, between the live site and its source. */
+  links?: { live?: string; repo?: string; also?: { href: string; label: string } };
 }
 
 export const projects: readonly Project[] = [
@@ -54,9 +55,10 @@ export const projects: readonly Project[] = [
     role: 'Design, code and art direction',
     tools: ['TypeScript', 'Three.js', 'WebGPU and TSL shaders', 'Blender', 'Python', 'Vite'],
     summary:
-      'A coast you fly through from golden hour to sunrise: four scenes, drawn live in the browser, at your pace.',
+      'A coast you fly through from golden hour to sunrise: four scenes, drawn live in the browser, at your pace. And once more in 256 colours.',
     details: [
       'A real-time world on WebGPU in four scenes, each showing one craft: the cove (light on water), the arch in the flats (composition), the falls under the aurora (effects) and the inlet at sunrise (time of day). Each flight ends at rest; you choose Go on, Back or Pause. The land was built and its light baked in Blender and Python; the sky, sea, grass and light are drawn live each frame by shaders written in three.js’s TSL.',
+      'The same coast exists a second time, as four pixel paintings in 256 colours, after the colour cycling of Mark Ferrari. Nothing in those pictures moves: water, wind and a whole day and night are only the colours changing.',
     ],
     hardPart:
       'Making it run on the laptop it was built on. Its Intel graphics took 1 to 7 seconds to compile each shader, and the page froze whenever one was needed mid-frame. Now every shader is built off the frame while the loading screen is up, and the sea and the waterfall only work out the noise a pixel can actually show.',
@@ -72,6 +74,7 @@ export const projects: readonly Project[] = [
     thumb: { src: '/projects/coast-cover.jpg', focus: '67% 50%' },
     links: {
       live: 'https://vaibhavmannq.github.io/coast/',
+      also: { href: 'https://vaibhavmannq.github.io/coast-256/', label: 'See it in 256 colours' },
       repo: 'https://github.com/vaibhavmannq/vaibhavmannq.github.io/tree/world',
     },
   },

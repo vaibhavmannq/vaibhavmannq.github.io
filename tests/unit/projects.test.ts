@@ -36,7 +36,7 @@ describe('projects content (spec §5.7)', () => {
   it('gives every cover alt text and every link https', () => {
     for (const project of projects) {
       if (project.cover) expect(project.cover.alt.trim(), project.slug).not.toBe('');
-      for (const href of [project.links?.live, project.links?.repo]) {
+      for (const href of [project.links?.live, project.links?.also?.href, project.links?.repo]) {
         if (href !== undefined) expect(href, project.slug).toMatch(/^https:\/\//);
       }
     }
