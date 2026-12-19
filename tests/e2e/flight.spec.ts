@@ -52,7 +52,8 @@ test.describe('the four scenes', () => {
     await expect(page.locator('.flight-share')).toBeVisible();
     await expect(page.locator('.flight-caption')).toHaveClass(/is-end/, { timeout: 8000 });
     await expect(page.locator('.fc-link:not(.fc-made)')).toHaveAttribute('href', 'https://vaibhavmannq.github.io/');
-    await expect(page.locator('.fc-made')).toHaveAttribute(
+    await expect(page.locator('.fc-pixel')).toHaveAttribute('href', 'https://vaibhavmannq.github.io/coast-256/');
+    await expect(page.locator('.fc-made:not(.fc-pixel)')).toHaveAttribute(
       'href',
       'https://github.com/vaibhavmannq/vaibhavmannq.github.io/blob/world/docs/case-study.md',
     );

@@ -752,6 +752,18 @@ html.is-flight .sound {
   border-bottom-color: rgb(255 252 246 / 0.35);
 }
 
+/* on a phone: the portfolio on its own row, the two quieter links centred under it */
+@media (max-width: 30rem) {
+  .fc-link:first-of-type {
+    display: table;
+    margin-inline: auto;
+  }
+
+  .fc-pixel {
+    margin-left: 0;
+  }
+}
+
 /* s53 (repair plan A3): the credit, top left opposite the sound toggle; shown at rests, faded 2 s into a move and while
  * the controls sleep, back at once when the move ends */
 .fc-credit {
