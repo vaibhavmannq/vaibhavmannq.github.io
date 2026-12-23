@@ -11,6 +11,7 @@ import type { FrameState } from '../journey/timeline';
 import { STOP_IDS } from '../journey/types';
 import { WORLD } from '../shared/base';
 import type { SkyMode } from '../world/skyClouds';
+import { fetchFile } from './loader';
 import type { Manifest, SkyAmbient } from './manifest';
 import type { SkyDecodeReply } from './skyDecode.worker';
 import { paintHorizon } from './skyHorizon';
@@ -108,9 +109,7 @@ export interface SkyStoreOptions {
  */
 function canvasLoader(): (url: string) => Promise<Texture> {
   return async (url) => {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`${response.status} ${url}`);
-    const bitmap = await createImageBitmap(await response.blob());
+    const bitmap = await createImageBitmap(await fetchFile(url));
     const { width, height } = bitmap;
     const canvas = document.createElement('canvas');
     canvas.width = width;

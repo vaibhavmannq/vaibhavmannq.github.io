@@ -29,6 +29,7 @@ import {
   Vector2,
   Vector3,
 } from 'three/webgpu';
+import { fetchFile, OPTIONAL } from '../assets/loader';
 import { sunDir } from '../journey/hours';
 import type { StopId } from '../journey/types';
 import { STOP_IDS, toThree } from '../journey/types';
@@ -220,9 +221,13 @@ function transmittanceTexture(): DataTexture {
 }
 
 async function load2D(url: string, n: number): Promise<DataTexture> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`${url}: ${res.status}`);
-  const t = new DataTexture(new Uint8Array(await res.arrayBuffer()), n, n, RGBAFormat, UnsignedByteType);
+  const t = new DataTexture(
+    new Uint8Array(await (await fetchFile(url, { ...OPTIONAL, quietS: 6 })).arrayBuffer()),
+    n,
+    n,
+    RGBAFormat,
+    UnsignedByteType,
+  );
   t.wrapS = t.wrapT = RepeatWrapping;
   // mips: the high sheet reads the level a pixel's footprint needs (far cells would shimmer)
   t.minFilter = LinearMipmapLinearFilter;
@@ -236,7 +241,7 @@ export interface VolNoise {
   weather: DataTexture;
 }
 
-/** the high sheet's texture, 1 MB */
+/** the high sheet's texture, 1 MB; the whole start waits for it (boot.ts), so a quiet connection is given up sooner */
 export async function loadVolHigh(base = './world/clouds/'): Promise<VolNoise> {
   return { weather: await load2D(`${base}weather.bin`, 512) };
 }

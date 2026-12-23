@@ -1,6 +1,6 @@
 import { cameraPosition, densityFogFactor, dot, fog, normalize, positionWorld, smoothstep, vec3 } from 'three/tsl';
 import { PerspectiveCamera, Scene, Vector3 } from 'three/webgpu';
-import { loadManifest } from '../assets/loader';
+import { fetchJson, loadManifest, OPTIONAL } from '../assets/loader';
 import type { Manifest } from '../assets/manifest';
 import { blankSky, createSkyStore, skyAmbients } from '../assets/skies';
 import { projects } from '../content/projects';
@@ -13,7 +13,7 @@ import type { FlightPath } from '../journey/flights';
 import { OWN_HOUR } from '../journey/hourDial';
 import { blendHours, HOURS } from '../journey/hours';
 import { createLook, dragEnded, touchIntent } from '../journey/look';
-import { REST_STILLS, REST_STOPS } from '../journey/scenes';
+import { REST_STOPS } from '../journey/scenes';
 import { STOPS } from '../journey/stops';
 import { loadThread, saveThread } from '../journey/thread';
 import { buildTrack, type FrameState, frameAt, stopCentre, type Track } from '../journey/timeline';
@@ -59,6 +59,7 @@ import { createInput, isControl } from './input';
 import { createLoop } from './loop';
 import { readParams } from './params';
 import { watchReveal } from './reveal';
+import { mountStillsPage, walkStills } from './stills';
 
 /** Frames a postcard draws before the one it keeps: the temporal smoothing starts again at the new size (s66). */
 const SHOT_FRAMES = 12;
@@ -110,6 +111,8 @@ export interface App {
   partsOff: Set<string>;
   /** When each part joined the scene (performance.now ms), for the benchmarks. */
   readonly joined: Map<string, number>;
+  /** Parts that will not join (a file or a shader failed): the first view, Go on and the hour bar do not wait for them. */
+  readonly failed: Set<string>;
   /** The base's parts by name, once loadBase has built them (Go on waits for the next rest's). */
   baseNames: Set<string>;
   addPart(part: WorldPart, name: string): void;
@@ -127,6 +130,8 @@ export interface App {
 const html = document.documentElement;
 /** How long past stage A the first view may wait for the opening stop's parts (plan M8 Task 5), ms. */
 const REVEAL_WAIT_MS = 3000;
+/** How long the first view's setup waits for the opening sky at most (behind the loading screen), ms. */
+const SKY_WAIT_MS = 15000;
 /** The first view's load share, 0..1, as last shown. */
 let loadShare = 0;
 /** ms after the loading screen has gone before the far wave starts: the first caption fades in on smooth frames (B6) */
@@ -283,6 +288,7 @@ export async function boot(): Promise<App> {
     partsOff: new Set(),
     flying: false,
     joined: new Map(),
+    failed: new Set(),
     baseNames: new Set(),
     addPart(part, name) {
       shadowRoles(part, name, pipeline?.liveShadows === true);
@@ -351,7 +357,7 @@ export async function boot(): Promise<App> {
   Promise.all([
     fillCloudMap(atlas, `${WORLD}sky/cards.png`),
     fillCloudMap(cloudMap, `${WORLD}sky/clouds.png`),
-    fetch(`${WORLD}sky/cards.json`).then((r) => r.json() as Promise<CardMeta>),
+    fetchJson<CardMeta>('sky/cards.json', OPTIONAL),
   ]).then(
     ([, , meta]) => cards.ready(meta),
     (e: unknown) => console.warn('cloud cards failed to load', e),
@@ -681,27 +687,7 @@ export async function boot(): Promise<App> {
   const goBack = () => (loadingUp() ? undefined : stillsWalk ? stillsWalk.back() : flight?.back());
   const togglePause = () => (loadingUp() ? undefined : flight?.togglePause());
   /** No GPU path (s48): the same controls walk one still per rest, cross-fading; captions and end card as in the world. */
-  const stillsWalk = html.classList.contains('is-stills')
-    ? (() => {
-        let rest = openAt;
-        const lastRest = REST_STILLS - 1;
-        const tick = () => {
-          flightUi.still(rest);
-          flightUi.show({ phase: 'resting', rest, veil: 0, last: rest === lastRest });
-          requestAnimationFrame(tick);
-        };
-        flightUi.ready();
-        requestAnimationFrame(tick);
-        return {
-          goOn: () => {
-            rest = rest >= lastRest ? 0 : rest + 1;
-          },
-          back: () => {
-            rest = Math.max(0, rest - 1);
-          },
-        };
-      })()
-    : null;
+  const stillsWalk = html.classList.contains('is-stills') ? walkStills(flightUi, openAt) : null;
   html.classList.add('is-flight');
   // nothing scrolls in the flight: a position the browser restored from an earlier visit (or a key's scroll) slid
   // the world up under a dark band (s47 shots: 432 px)
@@ -920,6 +906,7 @@ export async function boot(): Promise<App> {
     active.setScene(scene, camera, light);
     applyTier(tier);
     const seaEarly = earlySea(app, light);
+    seaEarly.catch(() => undefined); // its failure is handled where it is awaited (loadBase)
     const nearReady = joinNear();
     // The camera's shape follows the host's, checked every frame. s62 (owner: squashed on every load until a resize,
     // e.g. F11): three r186's TAAUNode calls camera.setViewOffset with the scene target's size on its first frame,
@@ -953,11 +940,13 @@ export async function boot(): Promise<App> {
     }).observe(host);
 
     // Stage A: the skies of the place the visit starts at (a link may open on any place), then a hidden warm-up frame,
-    // then the fade-in (spec §12, review I2). A failed sky still fades in; the store retries.
+    // then the fade-in (spec §12, review I2). A failed sky still fades in; the store retries. One that neither arrives nor
+    // fails is not waited for past SKY_WAIT_MS: it fades in when it comes.
     const start = frameAt(track, openU, caps.reducedMotion);
     performance.mark('boot:stageA');
     const startWhen = whenFor(start);
-    await Promise.all([skies.ready(startWhen.a), skies.ready(startWhen.b), nearReady]).catch(() => undefined);
+    const skiesIn = Promise.all([skies.ready(startWhen.a), skies.ready(startWhen.b)]).catch(() => undefined);
+    await Promise.all([Promise.race([skiesIn, new Promise((r) => setTimeout(r, SKY_WAIT_MS))]), nearReady]);
     performance.mark('boot:skies');
     const first = frame(performance.now(), 1 / 60);
     for (const part of parts) part.update(first);
@@ -1115,9 +1104,16 @@ export async function boot(): Promise<App> {
         performance.mark('gov:reset:base');
         governor.reset(app.tier, performance.now());
       })
-      .catch((error: unknown) => console.warn('world base failed to load', error));
+      .catch((error: unknown) => {
+        // no ground or sea: there is no world to show, and no flight without its ground. The stills take its place here,
+        // without a new page: the connection that lost the files might not bring one
+        console.warn('world base failed to load', error);
+        loop.stop();
+        mountStillsPage();
+      });
     watchReveal({
       joined: app.joined,
+      failed: app.failed,
       wanted,
       showProgress,
       loadingScreen,

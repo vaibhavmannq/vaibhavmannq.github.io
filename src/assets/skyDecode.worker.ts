@@ -13,6 +13,7 @@ export type SkyDecodeReply =
   | { id: number; width: number; height: number; data: Uint8Array }
   | { id: number; error: string };
 
+import { fetchFile } from './loader';
 import { paintHorizon } from './skyHorizon';
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
@@ -20,9 +21,7 @@ const scope = self as unknown as DedicatedWorkerGlobalScope;
 scope.onmessage = async (event: MessageEvent<SkyDecodeRequest>) => {
   const { id, url } = event.data;
   try {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`${response.status} ${url}`);
-    const bitmap = await createImageBitmap(await response.blob());
+    const bitmap = await createImageBitmap(await fetchFile(url));
     const { width, height } = bitmap;
     const canvas = new OffscreenCanvas(width, height);
     const context = canvas.getContext('2d', { willReadFrequently: true });
