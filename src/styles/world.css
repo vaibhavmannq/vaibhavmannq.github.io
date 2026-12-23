@@ -20,6 +20,14 @@
   font-style: normal;
   font-display: swap;
 }
+/* the places' names, the end card's and the postcard's strip */
+@font-face {
+  font-family: Fraunces;
+  src: url("/fonts/fraunces-italic-var-latin.woff2") format("woff2");
+  font-weight: 300 500;
+  font-style: italic;
+  font-display: swap;
+}
 
 :root {
   --ink: #fbf3ea;
