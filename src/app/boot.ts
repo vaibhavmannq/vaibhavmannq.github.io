@@ -983,7 +983,9 @@ export async function boot(): Promise<App> {
     const benchHeld = new Set<string>();
     let boostPrevT = 0.5;
     let boostPrevKind: FrameState['kind'] = 'stop';
-    const loop = createLoop((nowMs, dtS) => {
+    // A move runs far past the idle wait with no hand on it, and every frame shows there. Stay is left out on purpose: its
+    // camera is still, only the light turns (40 s an hour), and it is the mode left running for long
+    const loop = createLoop({ busy: () => app.flying }, (nowMs, dtS) => {
       fitView();
       const f = frame(nowMs, dtS);
       for (const part of parts) part.update(f);
