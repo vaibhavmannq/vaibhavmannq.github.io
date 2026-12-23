@@ -3,6 +3,8 @@
 // waited for the GPU and froze the frame 0.3-1.6 s for each hour that joined after the loading screen (s55: in move 1
 // of a visitor who pressed Go on at once). Same calls as before (no colour conversion, no premultiply): same bytes.
 
+import { fetchFile, OPTIONAL } from '../assets/loader';
+
 export interface BakedDecodeRequest {
   id: number;
   url: string;
@@ -17,9 +19,7 @@ const scope = self as unknown as DedicatedWorkerGlobalScope;
 scope.onmessage = async (event: MessageEvent<BakedDecodeRequest>) => {
   const { id, url } = event.data;
   try {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`${response.status} ${url}`);
-    const bmp = await createImageBitmap(await response.blob(), {
+    const bmp = await createImageBitmap(await fetchFile(url, OPTIONAL), {
       colorSpaceConversion: 'none',
       premultiplyAlpha: 'none',
     });

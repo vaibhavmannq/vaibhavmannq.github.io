@@ -39,6 +39,11 @@ export function postcardScale(cssWidth: number, devicePixelRatio: number): numbe
   return Math.min(1, POSTCARD_MAX_W / Math.max(1, cssWidth * devicePixelRatio));
 }
 
+/** The strip's words, in the italic the places' names are set in. */
+const wordsFont = (px: number) => `italic 400 ${px}px Fraunces, Georgia, serif`;
+/** ms the postcard waits for that italic (a canvas draws at once, in whatever font is there) */
+const FONT_WAIT_MS = 1500;
+
 /** The picture over its strip: the words left, the page's short address right. */
 export function composePostcard(shot: HTMLCanvasElement, words: string, address: string): HTMLCanvasElement {
   const w = Math.min(POSTCARD_MAX_W, shot.width);
@@ -55,7 +60,7 @@ export function composePostcard(shot: HTMLCanvasElement, words: string, address:
   const pad = Math.round(strip * 0.45);
   const body = getComputedStyle(document.body).fontFamily;
   let size = strip * (h > w ? 0.38 : 0.4);
-  const left = () => `italic 400 ${size}px Fraunces, Georgia, serif`;
+  const left = () => wordsFont(size);
   const right = () => `400 ${size * 0.72}px ${body}`;
   const widthAt = () => {
     c.font = left();
@@ -146,7 +151,12 @@ export function mountPostcard(
       flash.classList.remove('is-on');
       if (!shot) return;
       const address = (location.host + location.pathname).replace(/\/$/, '');
-      const card = composePostcard(shot, postcardWords(at), address);
+      const words = postcardWords(at);
+      await Promise.race([
+        document.fonts.load(wordsFont(40), words).catch(() => undefined),
+        new Promise((r) => setTimeout(r, FONT_WAIT_MS)),
+      ]);
+      const card = composePostcard(shot, words, address);
       const blob = await new Promise<Blob | null>((r) => card.toBlob(r, 'image/jpeg', 0.92));
       if (blob) await save(blob, at);
       else say('The postcard could not be saved');

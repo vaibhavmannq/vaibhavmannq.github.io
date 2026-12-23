@@ -1,6 +1,6 @@
 import { cameraPosition, densityFogFactor, dot, fog, normalize, positionWorld, smoothstep, vec3 } from 'three/tsl';
 import { PerspectiveCamera, Scene, Vector3 } from 'three/webgpu';
-import { loadManifest } from '../assets/loader';
+import { fetchJson, loadManifest, OPTIONAL } from '../assets/loader';
 import type { Manifest } from '../assets/manifest';
 import { blankSky, createSkyStore, skyAmbients } from '../assets/skies';
 import { projects } from '../content/projects';
@@ -13,7 +13,7 @@ import type { FlightPath } from '../journey/flights';
 import { OWN_HOUR } from '../journey/hourDial';
 import { blendHours, HOURS } from '../journey/hours';
 import { createLook, dragEnded, touchIntent } from '../journey/look';
-import { REST_STILLS, REST_STOPS } from '../journey/scenes';
+import { REST_STOPS } from '../journey/scenes';
 import { STOPS } from '../journey/stops';
 import { loadThread, saveThread } from '../journey/thread';
 import { buildTrack, type FrameState, frameAt, stopCentre, type Track } from '../journey/timeline';
@@ -35,7 +35,7 @@ import { createPipeline, type Pipeline } from '../render/pipeline';
 import { primeLibraryFunctions } from '../render/prime';
 import { WORLD } from '../shared/base';
 import { createSound } from '../sound/engine';
-import { mountSoundToggle } from '../sound/toggle';
+import { mountSoundToggle, soundRefused } from '../sound/toggle';
 import { nearTapsFor } from '../world/baked';
 import { compileThenAdd, earlySea, loadBase, shadowRoles } from '../world/build';
 import { type CardMeta, cardAtlasTexture, cloudMapTexture, createCloudCards, fillCloudMap } from '../world/cloudCards';
@@ -55,10 +55,12 @@ import { createSky } from '../world/sky';
 import { STIR_SPACING, stir, waterHit } from '../world/stir';
 import { highSheetScale, loadVolHigh } from '../world/volClouds';
 import { detectCapabilities } from './capabilities';
+import { watchGpuLoss } from './gpuLoss';
 import { createInput, isControl } from './input';
 import { createLoop } from './loop';
 import { readParams } from './params';
 import { watchReveal } from './reveal';
+import { mountStillsPage, walkStills } from './stills';
 
 /** Frames a postcard draws before the one it keeps: the temporal smoothing starts again at the new size (s66). */
 const SHOT_FRAMES = 12;
@@ -110,6 +112,8 @@ export interface App {
   partsOff: Set<string>;
   /** When each part joined the scene (performance.now ms), for the benchmarks. */
   readonly joined: Map<string, number>;
+  /** Parts that will not join (a file or a shader failed): the first view, Go on and the hour bar do not wait for them. */
+  readonly failed: Set<string>;
   /** The base's parts by name, once loadBase has built them (Go on waits for the next rest's). */
   baseNames: Set<string>;
   addPart(part: WorldPart, name: string): void;
@@ -127,6 +131,8 @@ export interface App {
 const html = document.documentElement;
 /** How long past stage A the first view may wait for the opening stop's parts (plan M8 Task 5), ms. */
 const REVEAL_WAIT_MS = 3000;
+/** How long the first view's setup waits for the opening sky at most (behind the loading screen), ms. */
+const SKY_WAIT_MS = 15000;
 /** The first view's load share, 0..1, as last shown. */
 let loadShare = 0;
 /** ms after the loading screen has gone before the far wave starts: the first caption fades in on smooth frames (B6) */
@@ -183,7 +189,7 @@ export async function boot(): Promise<App> {
   let appRef: App | null = null;
   // Sound (plan M8 Task 9): silent until the visitor presses the toggle; it follows the places with or without a GPU.
   const sound = createSound();
-  mountSoundToggle(document.getElementById('stage') as HTMLElement, sound);
+  const soundButton = mountSoundToggle(document.getElementById('stage') as HTMLElement, sound);
   /** the hour the world shows (s62): the sound's hour bed follows it while the world is drawn */
   let shownWhen: When | null = null;
   const overlayTick = () => {
@@ -221,18 +227,11 @@ export async function boot(): Promise<App> {
   if (pipeline && loadingOn(location.search)) loadingScreen = installLoadingScreen();
   else delete html.dataset.ld;
   // A phone may drop the GPU when the browser goes to the background (plan M8 Task 10; threejs-r186-notes §4): three
-  // then stops drawing and the visitor would keep a frozen frame. The stills take over, as on a device with no GPU path
-  // (WebGPU's device lost and WebGL2's context lost both arrive here).
-  if (pipeline) {
-    const r = pipeline.renderer as unknown as { onDeviceLost?: (info: unknown) => void };
-    const own = r.onDeviceLost?.bind(r);
-    r.onDeviceLost = (info) => {
-      own?.(info);
-      html.classList.add('is-stills');
-      if (appRef) appRef.stills = true;
-    };
-  }
+  // then stops drawing and the visitor would keep a frozen frame. The page starts again on its stills, as on a device with
+  // no GPU path (gpuLoss.ts).
+  if (pipeline) watchGpuLoss(pipeline.renderer, () => flightFrame?.rest ?? openAt);
 
+  let flightFrame: FlightFrame | null = null;
   const parts: WorldPart[] = [];
   const named = new Map<string, WorldPart>();
   let tier: Tier = params.tier ?? bootTier(caps);
@@ -286,6 +285,7 @@ export async function boot(): Promise<App> {
     partsOff: new Set(),
     flying: false,
     joined: new Map(),
+    failed: new Set(),
     baseNames: new Set(),
     addPart(part, name) {
       shadowRoles(part, name, pipeline?.liveShadows === true);
@@ -354,7 +354,7 @@ export async function boot(): Promise<App> {
   Promise.all([
     fillCloudMap(atlas, `${WORLD}sky/cards.png`),
     fillCloudMap(cloudMap, `${WORLD}sky/clouds.png`),
-    fetch(`${WORLD}sky/cards.json`).then((r) => r.json() as Promise<CardMeta>),
+    fetchJson<CardMeta>('sky/cards.json', OPTIONAL),
   ]).then(
     ([, , meta]) => cards.ready(meta),
     (e: unknown) => console.warn('cloud cards failed to load', e),
@@ -473,6 +473,8 @@ export async function boot(): Promise<App> {
     });
     return best;
   };
+  /** the project lantern a tap has just hit: its card opens on that tap's `click`, below */
+  let tappedProject = -1;
   /** A tap or click on the world: the lantern becomes the visitor's; a project lantern opens its card. */
   const pick = (x: number, y: number) => {
     if (lantern.object.visible) {
@@ -484,7 +486,7 @@ export async function boot(): Promise<App> {
     }
     const hit = projectAt(x, y);
     if (hit >= 0) {
-      openProject(hit);
+      tappedProject = hit;
       return true;
     }
     return false;
@@ -545,6 +547,7 @@ export async function boot(): Promise<App> {
   window.addEventListener(
     'pointerdown',
     (event) => {
+      tappedProject = -1;
       if (walk || !worldLayer?.contains(event.target as Node) || (event.pointerType === 'mouse' && event.button !== 0))
         return;
       const touch = event.pointerType === 'touch';
@@ -594,6 +597,12 @@ export async function boot(): Promise<App> {
     { passive: true },
   );
   window.addEventListener('pointercancel', letGo, { passive: true });
+  // The card opens on the tap's last event: opened on its `pointerup`, the rest of the same tap lands on the open dialog
+  // and closes it (projectCard.ts). On the world itself, since iOS sends no click to an element that does not listen.
+  worldLayer?.addEventListener('click', () => {
+    if (tappedProject >= 0) openProject(tappedProject);
+    tappedProject = -1;
+  });
   // the same tap's click: by then the controls are back under the finger (a tap where Go on had faded), so it is dropped
   let wokeAt = Number.NEGATIVE_INFINITY;
   window.addEventListener(
@@ -611,7 +620,6 @@ export async function boot(): Promise<App> {
   // goes on (Go on, a click, Space, Enter, →), goes back (Back, ←) or pauses a move (Pause, P, Esc). During a move the
   // pointer (a finger, a tilted phone) steers a little; holding a button, a finger or Space slows it (s51, s63).
   let flight: ReturnType<typeof createFlight> | null = null;
-  let flightFrame: FlightFrame | null = null;
   let fadeSeen = 0;
   let soundStarted = false;
   const flightUi = mountFlightUi();
@@ -669,11 +677,10 @@ export async function boot(): Promise<App> {
     input.askTilt();
     // reduced motion: the moves become cross-fades between the rests (vision)
     if (!(caps.reducedMotion ? flight?.crossOn() : flight?.goOn())) return;
-    // the first Go on is the visitor's first gesture: the sound comes in with it (once; their choice after that)
+    // the first Go on is the visitor's first gesture: the sound comes in with it (once), unless they have turned it off
     if (!soundStarted) {
       soundStarted = true;
-      const soundButton = document.getElementById('sound');
-      if (soundButton?.getAttribute('aria-pressed') !== 'true') soundButton?.click();
+      if (!sound.on && !soundRefused()) soundButton.click();
     }
   };
   flightClick = () => {
@@ -682,27 +689,7 @@ export async function boot(): Promise<App> {
   const goBack = () => (loadingUp() ? undefined : stillsWalk ? stillsWalk.back() : flight?.back());
   const togglePause = () => (loadingUp() ? undefined : flight?.togglePause());
   /** No GPU path (s48): the same controls walk one still per rest, cross-fading; captions and end card as in the world. */
-  const stillsWalk = html.classList.contains('is-stills')
-    ? (() => {
-        let rest = openAt;
-        const lastRest = REST_STILLS - 1;
-        const tick = () => {
-          flightUi.still(rest);
-          flightUi.show({ phase: 'resting', rest, veil: 0, last: rest === lastRest });
-          requestAnimationFrame(tick);
-        };
-        flightUi.ready();
-        requestAnimationFrame(tick);
-        return {
-          goOn: () => {
-            rest = rest >= lastRest ? 0 : rest + 1;
-          },
-          back: () => {
-            rest = Math.max(0, rest - 1);
-          },
-        };
-      })()
-    : null;
+  const stillsWalk = html.classList.contains('is-stills') ? walkStills(flightUi, openAt) : null;
   html.classList.add('is-flight');
   // nothing scrolls in the flight: a position the browser restored from an earlier visit (or a key's scroll) slid
   // the world up under a dark band (s47 shots: 432 px)
@@ -927,6 +914,7 @@ export async function boot(): Promise<App> {
     active.setScene(scene, camera, light);
     applyTier(tier);
     const seaEarly = earlySea(app, light);
+    seaEarly.catch(() => undefined); // its failure is handled where it is awaited (loadBase)
     const nearReady = joinNear();
     // The camera's shape follows the host's, checked every frame. s62 (owner: squashed on every load until a resize,
     // e.g. F11): three r186's TAAUNode calls camera.setViewOffset with the scene target's size on its first frame,
@@ -960,11 +948,13 @@ export async function boot(): Promise<App> {
     }).observe(host);
 
     // Stage A: the skies of the place the visit starts at (a link may open on any place), then a hidden warm-up frame,
-    // then the fade-in (spec §12, review I2). A failed sky still fades in; the store retries.
+    // then the fade-in (spec §12, review I2). A failed sky still fades in; the store retries. One that neither arrives nor
+    // fails is not waited for past SKY_WAIT_MS: it fades in when it comes.
     const start = frameAt(track, openU, caps.reducedMotion);
     performance.mark('boot:stageA');
     const startWhen = whenFor(start);
-    await Promise.all([skies.ready(startWhen.a), skies.ready(startWhen.b), nearReady]).catch(() => undefined);
+    const skiesIn = Promise.all([skies.ready(startWhen.a), skies.ready(startWhen.b)]).catch(() => undefined);
+    await Promise.all([Promise.race([skiesIn, new Promise((r) => setTimeout(r, SKY_WAIT_MS))]), nearReady]);
     performance.mark('boot:skies');
     const first = frame(performance.now(), 1 / 60);
     for (const part of parts) part.update(first);
@@ -989,7 +979,9 @@ export async function boot(): Promise<App> {
     const benchHeld = new Set<string>();
     let boostPrevT = 0.5;
     let boostPrevKind: FrameState['kind'] = 'stop';
-    const loop = createLoop((nowMs, dtS) => {
+    // A move runs far past the idle wait with no hand on it, and every frame shows there. Stay is left out on purpose: its
+    // camera is still, only the light turns (40 s an hour), and it is the mode left running for long
+    const loop = createLoop({ busy: () => app.flying }, (nowMs, dtS) => {
       fitView();
       const f = frame(nowMs, dtS);
       for (const part of parts) part.update(f);
@@ -1121,9 +1113,16 @@ export async function boot(): Promise<App> {
         performance.mark('gov:reset:base');
         governor.reset(app.tier, performance.now());
       })
-      .catch((error: unknown) => console.warn('world base failed to load', error));
+      .catch((error: unknown) => {
+        // no ground or sea: there is no world to show, and no flight without its ground. The stills take its place here,
+        // without a new page: the connection that lost the files might not bring one
+        console.warn('world base failed to load', error);
+        loop.stop();
+        mountStillsPage();
+      });
     watchReveal({
       joined: app.joined,
+      failed: app.failed,
       wanted,
       showProgress,
       loadingScreen,

@@ -20,6 +20,14 @@
   font-style: normal;
   font-display: swap;
 }
+/* the places' names, the end card's and the postcard's strip */
+@font-face {
+  font-family: Fraunces;
+  src: url("/fonts/fraunces-italic-var-latin.woff2") format("woff2");
+  font-weight: 300 500;
+  font-style: italic;
+  font-display: swap;
+}
 
 :root {
   --ink: #fbf3ea;
@@ -93,6 +101,7 @@ html {
 .world {
   /* sideways drags turn the head (plan M2.5 Task 6); vertical ones scroll the journey; pinch still zooms */
   touch-action: pan-y pinch-zoom;
+  -webkit-tap-highlight-color: transparent;
   opacity: 0;
   transition: opacity 600ms ease;
 }
@@ -110,6 +119,11 @@ html.is-stills .world {
   inset: 0;
   pointer-events: none;
   text-shadow: 0 1px 12px rgb(0 0 0 / 0.45);
+}
+
+/* the stills lie in the controls' layer: the sound button goes over them (it was hidden under the picture) */
+html.is-stills .stage {
+  z-index: 41;
 }
 
 /* owner, s33: "remove my name and i build line so we can actually focus on view now - we can do it in M9": hidden from
@@ -695,7 +709,8 @@ html.is-flight .sound {
   transform: translateY(0.4rem);
   transition:
     opacity 0.9s ease,
-    transform 0.9s ease;
+    transform 0.9s ease,
+    visibility 0.9s;
 }
 
 .flight-caption.is-on .fc-scene,
@@ -709,11 +724,15 @@ html.is-flight .sound {
   transform: translateY(-0.4rem);
 }
 
+/* its links take no focus and are not read out until it shows (`visibility` flips at the shown end of the fade); shown
+   it inherits, so the loading screen still hides it with the rest */
 .fc-end {
+  visibility: hidden;
   pointer-events: none;
 }
 
 .flight-caption.is-on.is-end .fc-end {
+  visibility: inherit;
   pointer-events: auto;
 }
 
@@ -799,7 +818,13 @@ html.is-flight .sound {
 .fc-credit:hover,
 .fc-credit:focus-visible {
   border-bottom-color: rgb(255 252 246 / 0.8);
-  outline: none;
+}
+
+.fc-credit:focus-visible,
+.fc-link:focus-visible {
+  outline: 2px solid rgb(255 255 255 / 0.95);
+  outline-offset: 3px;
+  border-radius: 2px;
 }
 
 .flight-ui.is-moving .fc-credit,
@@ -820,7 +845,6 @@ html.is-ui-idle .fc-credit:focus-visible {
 .fc-link:hover,
 .fc-link:focus-visible {
   border-bottom-color: rgb(255 252 246);
-  outline: none;
 }
 
 /* no GPU path: one still per rest, cross-fading; the nine stops' stills stay off in the flight */
@@ -831,8 +855,11 @@ html.is-ui-idle .fc-credit:focus-visible {
   display: none;
 }
 
+/* a tap on the picture goes on (flightUi.ts), as a tap on the world does */
 html.is-stills .rest-stills {
   display: block;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .rest-still {
@@ -849,6 +876,34 @@ html.is-stills .rest-stills {
 
 .rest-still.is-shown {
   opacity: 1;
+}
+
+/* neither the world nor its still could be loaded (app/stills.ts) */
+.stills-failed {
+  position: absolute;
+  top: 24%;
+  max-width: calc(100vw - 2.5rem);
+  padding: 0.25rem 1.5rem 1.25rem;
+  border-radius: 1rem;
+  background: rgb(20 12 28 / 0.72);
+  text-align: center;
+}
+
+.stills-failed button {
+  min-height: 44px;
+  padding: 0.55rem 1.4rem;
+  border: 1px solid rgb(251 243 234 / 0.5);
+  border-radius: 999px;
+  background: rgb(251 243 234 / 0.12);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.stills-failed button:focus-visible {
+  outline: 2px solid rgb(255 255 255 / 0.95);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

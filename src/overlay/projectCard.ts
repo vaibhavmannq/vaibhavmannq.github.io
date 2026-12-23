@@ -1,5 +1,8 @@
 import type { Project } from '../content/projects';
 
+/** A card is open over the world: the world's keys (app/input.ts, hourUi.ts) leave the keyboard to it. */
+export const cardOpen = (): boolean => document.querySelector('dialog.card[open]') !== null;
+
 /**
  * A project's card, opened from its lantern at Night (plan M5 Task 5; spec §10). A plain `<dialog>`: Esc and the close
  * button shut it and focus returns where it was. The words and the look are M9's; this is the working skeleton.
@@ -19,6 +22,8 @@ export function createProjectCard(
   dialog.setAttribute('aria-labelledby', 'card-title');
   // A click on the backdrop closes it, a click on the card's own padding does not (Modern Web Guidance,
   // light-dismiss-a-dialog): `closedby="any"` where supported, else a check that the click fell outside the card.
+  // The browser closes it at the end of any press outside the card, so a press on the world must open it on its `click`,
+  // which comes last: opened on `pointerup`, the same press closed it again within a few ms.
   dialog.setAttribute('closedby', 'any');
   if (!('closedBy' in HTMLDialogElement.prototype))
     dialog.addEventListener('click', (e) => {

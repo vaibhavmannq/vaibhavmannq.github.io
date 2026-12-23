@@ -85,7 +85,6 @@ export function createSound(base = `${WORLD}sound/`): Sound {
    * inside the first Go on that froze move 1's first frame, so boot makes it behind the loading screen (`prepare`). */
   const makeContext = (): AudioContext => {
     const c = new AudioContext();
-    ctx = c;
     const comp = c.createDynamicsCompressor();
     comp.threshold.value = -18;
     comp.ratio.value = 3;
@@ -105,6 +104,7 @@ export function createSound(base = `${WORLD}sound/`): Sound {
       if (document.hidden) void ctx.suspend();
       else void ctx.resume();
     });
+    ctx = c;
     return c;
   };
 
@@ -152,9 +152,22 @@ export function createSound(base = `${WORLD}sound/`): Sound {
     prepare() {
       if (ctx || typeof AudioContext === 'undefined') return;
       // made without a tap it starts suspended (autoplay rules); where it starts running, it is silent until the toggle
-      void makeContext().suspend();
+      try {
+        void makeContext().suspend();
+      } catch (error) {
+        // no audio device, or too many contexts: the world goes on without sound
+        console.warn('no sound', error);
+      }
     },
     async toggle() {
+      if (!ctx) {
+        try {
+          makeContext();
+        } catch (error) {
+          console.warn('no sound', error);
+          return false;
+        }
+      }
       on = !on;
       if (on && !started) {
         started = true;

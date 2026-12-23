@@ -1,10 +1,11 @@
 import './styles/world.css';
 import { boot } from './app/boot';
+import { mountStillsPage } from './app/stills';
 
 boot()
   .then(() => undefined)
   .catch((error: unknown) => {
-    // Something unexpected: the name and text stay readable on the poster.
+    // the manifest would not come, or something unexpected: the stills, which need neither the world's files nor a GPU
     console.error('The world failed to start.', error);
-    document.documentElement.classList.add('is-stills');
+    mountStillsPage();
   });

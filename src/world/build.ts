@@ -2,9 +2,9 @@
  * The world's base: the ground, the sea and every part placed on them, built in slices and joined while the first
  * view shows (`loadBase`), and the compile-then-join step every part goes through. Moved out of boot.ts (C8).
  */
-import { TextureLoader } from 'three/webgpu';
+import { type Texture, TextureLoader } from 'three/webgpu';
 import type { App } from '../app/boot';
-import { fetchBinary, fetchJson } from '../assets/loader';
+import { type FetchOptions, fetchBinary, fetchFile, fetchJson, OPTIONAL } from '../assets/loader';
 import { SHOTS } from '../journey/shots';
 import { STOPS } from '../journey/stops';
 import { STOP_IDS, type StopId } from '../journey/types';
@@ -152,6 +152,42 @@ export async function compileThenAdd(app: App, part: WorldPart, name: string): P
     app.addPart(part, name);
   } catch (error) {
     console.warn(`${name} failed to join`, error);
+    giveUp(app, [name]);
+  }
+}
+
+/** Marks those of `names` that have not joined as never coming, so nothing waits for them. */
+function giveUp(app: App, names: readonly string[]): void {
+  for (const n of names) {
+    if (app.joined.has(n)) continue;
+    app.failed.add(n);
+    app.baseNames.delete(n);
+  }
+}
+
+/** The parts made from each pack of files, for `giveUp` when a file does not come. */
+const COVE_PACK = [
+  'pebbles',
+  'cliffs',
+  'grove',
+  'plateau-woods',
+  'approach-woods',
+  'lonetree',
+  'scrub',
+  'edge-dusk',
+  'edge-sunrise',
+  'rimtrees',
+  'caps',
+];
+const HEADLAND_PACK = ['arch', 'stacks', 'plankton'];
+
+/** A picture as a texture, its file fetched as every other file is (tried again, never waited for in silence). */
+async function loadTexture(path: string, options?: FetchOptions): Promise<Texture> {
+  const url = URL.createObjectURL(await fetchFile(WORLD + path, options));
+  try {
+    return await new TextureLoader().loadAsync(url);
+  } finally {
+    URL.revokeObjectURL(url);
   }
 }
 
@@ -162,10 +198,11 @@ export interface EarlySea {
 }
 
 /** B3 (s55): fetch the heights and start the sea's compile beside stage A's: its shader is the load's long pole (5-9 s
- * cold). Three loads each, back to back: the world whole 1.6-2.9 s sooner. */
+ * cold). Three loads each, back to back: the world whole 1.6-2.9 s sooner. Rejects when the heights will not come (there is no
+ * land without them); null when only the sea failed, which stage B then tries again. */
 export async function earlySea(app: App, light: LightUniforms): Promise<EarlySea | null> {
+  const heightsBuf = await fetchBinary('base/heights.bin');
   try {
-    const heightsBuf = await fetchBinary('base/heights.bin');
     const meta = app.manifest.base;
     const heightMap = heightTexture(new Uint16Array(heightsBuf), meta.heights);
     const sea = createSea(heightMap, meta.heights, light, TIERS[app.tier], SEA_MODE);
@@ -217,7 +254,7 @@ export async function loadBase(
   // heights as it loads. `?patch=off` and a failed fetch leave the 8 m ground whole.
   const patchMetas = app.manifest.base.patches ?? [];
   const patchesLoaded: Promise<Patch[]> = Promise.all(
-    patchMetas.map(async (p) => ({ q: new Uint16Array(await fetchBinary(p.file)), meta: p })),
+    patchMetas.map(async (p) => ({ q: new Uint16Array(await fetchBinary(p.file, OPTIONAL)), meta: p })),
   ).catch(() => []);
   const bakedMaps = (async () => {
     // the opening hour's pair before the first view, the other hours after it (Task 11e: −2.6 MB on a first visit)
@@ -230,19 +267,23 @@ export async function loadBase(
     return { ...m, layer };
   })().catch(() => null);
   const seaFirst = await early;
+  // a scenery file that does not come costs its own part, never the land
+  const without = (name: string) => (error: unknown) => {
+    console.warn(`${name} failed to load`, error);
+    giveUp(app, [name]);
+    return null;
+  };
+  // the first three are the land itself: without one of them this rejects, and boot shows the stills
   const [heightsBuf, ringBuf, colour, dressingBuf, auroraData, groundTex] = await Promise.all([
     seaFirst ? seaFirst.heightsBuf : fetchBinary('base/heights.bin'),
     fetchBinary('base/ring.bin'),
-    new TextureLoader().loadAsync(`${WORLD}base/colour.webp`),
-    dressingMeta ? fetchBinary(dressingMeta.file) : null,
-    auroraMeta && !onlyHere ? fetchJson<AuroraData>(auroraMeta.file) : null,
+    loadTexture('base/colour.webp'),
+    dressingMeta ? fetchBinary(dressingMeta.file, OPTIONAL).catch(without('dressing')) : null,
+    auroraMeta && !onlyHere ? fetchJson<AuroraData>(auroraMeta.file, OPTIONAL).catch(without('aurora')) : null,
     // the ground's close-up detail (Task 9): a failed download leaves the colour map alone, as before
     onlyHere
       ? undefined
-      : Promise.all([
-          new TextureLoader().loadAsync(`${WORLD}base/ground.jpg`),
-          new TextureLoader().loadAsync(`${WORLD}base/ground-macro.jpg`),
-        ]).then(
+      : Promise.all([loadTexture('base/ground.jpg', OPTIONAL), loadTexture('base/ground-macro.jpg', OPTIONAL)]).then(
           ([detail, macro]) => ({ detail, macro }),
           () => undefined,
         ),
@@ -557,6 +598,7 @@ export async function loadBase(
     } catch (error) {
       console.warn('the cove pack failed to load', error);
     }
+    giveUp(app, COVE_PACK);
   })();
   const rockReady = (async () => {
     try {
@@ -590,6 +632,7 @@ export async function loadBase(
     } catch (error) {
       console.warn('the headland rock failed to load', error);
     }
+    giveUp(app, HEADLAND_PACK);
     capsFound(new Float32Array(0)); // no rock, no caps (a second resolve is a no-op)
   })();
   // two waves: what the opening stop shows, then the rest (sharing the driver with far parts slowed the near ones)

@@ -49,12 +49,12 @@ export const projects: readonly Project[] = [
   {
     slug: 'moonlit',
     title: 'Moonlit',
-    aside: 'you’re standing in it',
+    aside: 'the sea before this one',
     year: 2026,
     kind: 'WebGPU website',
     role: 'Design and code',
     tools: ['TypeScript', 'Three.js', 'WebGPU and WebGL2', 'Lenis', 'Vite'],
-    summary: 'The journey you are on: a moonlit sea whose moon fills as you travel.',
+    summary: 'My portfolio: a moonlit sea drawn live in the browser, whose moon fills as you travel.',
     details: [
       'My first project, built from scratch. The sea is drawn by a shader that follows every pixel’s ray down to the water, each frame, and the moon waxes from crescent to full as you travel.',
     ],
@@ -80,7 +80,10 @@ export const projects: readonly Project[] = [
         after: 'Tier 3 · 80% sharpness, with glow',
       },
     },
-    links: { repo: 'https://github.com/vaibhavmannq/vaibhavmannq.github.io' },
+    links: {
+      live: 'https://vaibhavmannq.github.io/',
+      repo: 'https://github.com/vaibhavmannq/vaibhavmannq.github.io',
+    },
   },
   {
     slug: 'eventide',
