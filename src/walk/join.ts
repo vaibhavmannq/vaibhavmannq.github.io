@@ -4,8 +4,12 @@
  * lifts the visitor off the shore from wherever they stand, through the opening, and the evening the ride in no longer
  * spends falls on the way to the falls. Pure numbers (tests/unit/walkJoin.test.ts).
  */
+
+import type { Pose } from '../journey/camera';
+import { SHOTS } from '../journey/shots';
+import type { Vec3 } from '../journey/types';
 import { clamp01, lerp, smootherstep, smoothstep } from '../shared/math';
-import { bearingAt, OPENING_SQUARE_DEG, turn } from './path';
+import { bearingAt, fovAt, leanAt, OPENING_SQUARE_DEG, pitchAt, turn, yawAt } from './path';
 
 /** The rest the walk takes the place of (scenes.ts: 2 is the arch). */
 export const JOIN_REST = 2;
@@ -65,3 +69,34 @@ export const gazeAt = (f: number): number => 1 - smootherstep((f - 0.7) / 1.3);
 export const lensAt = (f: number): number => 1 - smootherstep(f / 0.85);
 /** The way out: how far the gaze has come from the walk's lean toward the sun onto the opening itself. */
 export const aimAt = (f: number): number => smootherstep(clamp01(f / 0.45));
+
+const SUN_AZIMUTH = SHOTS.sunset.sun_az;
+/** A hand's height more over the lantern, which lies right in the way. */
+const OVER_LANTERN_M = 0.25;
+
+/** Where the visitor stood when they left, and where the ride's own camera waited (three.js axes). */
+export interface Leaving {
+  along: number;
+  from: Vec3;
+  rode: Vec3;
+  aspect: number;
+}
+
+/**
+ * The way out: turns the ride's `pose` into the camera's, `f` of the way from the rest to the opening. At f = 0 it is
+ * the walk's own view in every part, the roll too (the ride leans a little toward the pointer where it waits).
+ */
+export function outPose(pose: Pose, f: number, { along, from, rode, aspect }: Leaving): void {
+  const bend = bendFrom(along);
+  const aside = asideAt(f, bend);
+  pose.position = pose.position.map((v, i) => v + ((from[i] as number) - (rode[i] as number)) * aside) as Vec3;
+  pose.position[1] += OVER_LANTERN_M * smoothstep(0, 0.02, f) * Math.max(0, 1 - f);
+  const through = bearingAt(along) + turn(bearingAt(along), OPENING_SQUARE_DEG) * bend;
+  const seen = yawAt(along, SUN_AZIMUTH, leanAt(aspect));
+  const yaw = seen + turn(seen, through) * aimAt(f);
+  pose.yaw = yaw - turn(pose.yaw, yaw) * (1 - gazeAt(f));
+  const lens = lensAt(f);
+  pose.pitch = lerp(pose.pitch, pitchAt(aspect), lens);
+  pose.fov = lerp(pose.fov, fovAt(aspect), lens);
+  pose.roll = lerp(pose.roll ?? 0, 0, lens);
+}

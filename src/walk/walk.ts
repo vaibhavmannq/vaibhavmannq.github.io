@@ -18,12 +18,11 @@ import { lerp, smoothstep } from '../shared/math';
 import type { Sound } from '../sound/engine';
 import { createLantern } from '../world/lantern';
 import type { WorldPart } from '../world/part';
-import { aimAt, asideAt, bendFrom, gazeAt, lensAt } from './join';
+import { outPose } from './join';
 import {
   alignmentAt,
   alongFor,
   askFor,
-  bearingAt,
   bobAt,
   clampAsk,
   eyeAt,
@@ -33,7 +32,6 @@ import {
   leanAt,
   lingerAt,
   metresPerPixel,
-  OPENING_SQUARE_DEG,
   pitchAt,
   SHORE_M,
   START_M,
@@ -90,7 +88,6 @@ const LINE_MS = 6500;
 
 /** The way out: past this (join.ts, 1 = under the span) nothing of the walk is left in the camera. */
 const LEFT_BEHIND = 2.7;
-const OVER_LANTERN_M = 0.25;
 
 const SUN_WORDS: Record<SunPlace, string> = {
   stacks: 'The sun is behind the stacks',
@@ -327,18 +324,7 @@ export function createWalk(
     leave(pose, f, aspect) {
       share = Math.max(0, 1 - f);
       if (f >= LEFT_BEHIND) return;
-      const bend = bendFrom(me.at);
-      const aside = asideAt(f, bend);
-      pose.position = pose.position.map((v, i) => v + ((from[i] as number) - (rode[i] as number)) * aside) as Vec3;
-      // a hand's height more over the lantern, which lies right in the way
-      pose.position[1] += OVER_LANTERN_M * smoothstep(0, 0.02, f) * share;
-      const lean = leanAt(aspect);
-      const through = lerp(0, turn(bearingAt(me.at), OPENING_SQUARE_DEG), bend) + bearingAt(me.at);
-      const seen = yawAt(me.at, SUN_AZIMUTH, lean);
-      const yaw = seen + turn(seen, through) * aimAt(f);
-      pose.yaw = yaw - turn(pose.yaw, yaw) * (1 - gazeAt(f));
-      pose.pitch = lerp(pose.pitch, pitchAt(aspect), lensAt(f));
-      pose.fov = lerp(pose.fov, fovAt(aspect), lensAt(f));
+      outPose(pose, f, { along: me.at, from, rode, aspect });
     },
     restart() {
       ask = START_M;

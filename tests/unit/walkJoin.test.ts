@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { REST_STOPS } from '../../src/journey/scenes';
 import { SHOTS } from '../../src/journey/shots';
-import { STOP_IDS } from '../../src/journey/types';
+import { STOP_IDS, type Vec3 } from '../../src/journey/types';
 import {
   aimAt,
   asideAt,
@@ -12,6 +12,7 @@ import {
   JOIN_REST,
   joinWeight,
   lensAt,
+  outPose,
   rideInHour,
   rideOutHour,
   TO_ROCK_M,
@@ -19,13 +20,17 @@ import {
 import {
   alongFor,
   eyeAt,
+  fovAt,
+  leanAt,
   OPENING,
   OPENING_HALF_M,
   OPENING_SQUARE_DEG,
+  pitchAt,
   ROCK_HALF_THICK_M,
   SHORE_M,
   START_M,
   turn,
+  yawAt,
 } from '../../src/walk/path';
 
 describe('the walk inside the whole Coast (?walk=ride)', () => {
@@ -100,5 +105,20 @@ describe('the walk inside the whole Coast (?walk=ride)', () => {
           const turnBy = g(f + 0.01) - 2 * g(f) + g(f - 0.01);
           expect(Math.abs(turnBy)).toBeLessThan(0.004);
         }
+  });
+
+  it('leaves with the walk’s own view exactly, whatever the ride’s camera was doing where it waited', () => {
+    const rode: Vec3 = [10, 1, 20];
+    for (const m of shore)
+      for (const aspect of [0.46, 1.78]) {
+        const from: Vec3 = [13, 0.6, 26];
+        const pose = { position: [...rode] as Vec3, yaw: -40, pitch: 2, fov: 50, roll: 1.25 };
+        outPose(pose, 0, { along: m, from, rode, aspect });
+        for (const i of [0, 1, 2]) expect(pose.position[i]).toBeCloseTo(from[i] as number, 6);
+        expect(turn(pose.yaw, yawAt(m, SHOTS.sunset.sun_az, leanAt(aspect)))).toBeCloseTo(0, 6);
+        expect(pose.pitch).toBeCloseTo(pitchAt(aspect), 6);
+        expect(pose.fov).toBeCloseTo(fovAt(aspect), 6);
+        expect(pose.roll).toBeCloseTo(0, 6);
+      }
   });
 });
