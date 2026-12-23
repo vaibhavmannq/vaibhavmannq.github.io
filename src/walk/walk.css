@@ -47,21 +47,6 @@ html.is-walk.is-walk-held .world {
   font-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.7rem);
 }
 
-/* one place of the whole Coast (`?walk=ride`): Back and Go on stay, the shore's line sits where the hour's bar does at the
-   other rests, and the words above it */
-html.is-walk-joined .walk-shore {
-  bottom: max(calc(2.25rem + 58px), calc(env(safe-area-inset-bottom) + 1.25rem + 58px));
-  width: min(240px, 62vw);
-}
-
-html.is-walk-joined .walk-word {
-  bottom: max(10rem, calc(env(safe-area-inset-bottom) + 9rem));
-}
-
-html.is-walk-joined .walk-line {
-  bottom: max(9.75rem, calc(env(safe-area-inset-bottom) + 8.75rem));
-}
-
 /* where you stand on the shore: a hairline and a dot, 44 px tall to the finger */
 .walk-shore {
   position: absolute;
@@ -119,6 +104,21 @@ html.is-walk-joined .walk-line {
   border-radius: 50%;
   background: rgb(255 252 246);
   box-shadow: 0 0 10px rgb(0 0 0 / 0.5);
+}
+
+/* one place of the whole Coast (`?walk=ride`): Back and Go on stay, the shore's line sits where the hour's bar does at the
+   other rests, and the words above it */
+html.is-walk-joined .walk-shore {
+  bottom: max(calc(2.25rem + 58px), calc(env(safe-area-inset-bottom) + 1.25rem + 58px));
+  width: min(240px, 62vw);
+}
+
+html.is-walk-joined .walk-word {
+  bottom: max(10rem, calc(env(safe-area-inset-bottom) + 9rem));
+}
+
+html.is-walk-joined .walk-line {
+  bottom: max(9.75rem, calc(env(safe-area-inset-bottom) + 8.75rem));
 }
 
 @media (prefers-reduced-motion: reduce) {
