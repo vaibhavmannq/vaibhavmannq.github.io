@@ -39,6 +39,7 @@ import {
   stepDrift,
 } from '../journey/hourDial';
 import { HOUR_WORDS, hourSentence, hourText } from '../journey/scenes';
+import { cardOpen } from './projectCard';
 
 /** The hours a moon marks the thumb (night, midnight, before dawn). */
 const MOON_HOURS = new Set([4, 5, 6]);
@@ -159,7 +160,7 @@ export function mountHourUi(parent: HTMLElement): HourUi {
     stayWant = !staying;
   });
   window.addEventListener('keydown', (e) => {
-    if (staying && e.code === 'Escape') stayWant = false;
+    if (staying && e.code === 'Escape' && !cardOpen()) stayWant = false;
   });
   /** a link's hour waiting to open (NaN: none) */
   let openH = Number.NaN;
@@ -225,7 +226,7 @@ export function mountHourUi(parent: HTMLElement): HourUi {
 
   // keys: on the focused bar the slider's own; anywhere at a rest Shift + ← / → (app/input.ts leaves those alone)
   window.addEventListener('keydown', (e) => {
-    if (!dial || !showing || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!dial || !showing || cardOpen() || e.metaKey || e.ctrlKey || e.altKey) return;
     const onBar = e.target === bar;
     const back = e.code === 'ArrowLeft' || (onBar && (e.code === 'ArrowDown' || e.code === 'PageDown'));
     const on = e.code === 'ArrowRight' || (onBar && (e.code === 'ArrowUp' || e.code === 'PageUp'));

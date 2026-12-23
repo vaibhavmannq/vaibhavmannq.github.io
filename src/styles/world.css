@@ -93,6 +93,7 @@ html {
 .world {
   /* sideways drags turn the head (plan M2.5 Task 6); vertical ones scroll the journey; pinch still zooms */
   touch-action: pan-y pinch-zoom;
+  -webkit-tap-highlight-color: transparent;
   opacity: 0;
   transition: opacity 600ms ease;
 }

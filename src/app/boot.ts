@@ -470,6 +470,8 @@ export async function boot(): Promise<App> {
     });
     return best;
   };
+  /** the project lantern a tap has just hit: its card opens on that tap's `click`, below */
+  let tappedProject = -1;
   /** A tap or click on the world: the lantern becomes the visitor's; a project lantern opens its card. */
   const pick = (x: number, y: number) => {
     if (lantern.object.visible) {
@@ -481,7 +483,7 @@ export async function boot(): Promise<App> {
     }
     const hit = projectAt(x, y);
     if (hit >= 0) {
-      openProject(hit);
+      tappedProject = hit;
       return true;
     }
     return false;
@@ -542,6 +544,7 @@ export async function boot(): Promise<App> {
   window.addEventListener(
     'pointerdown',
     (event) => {
+      tappedProject = -1;
       if (!worldLayer?.contains(event.target as Node) || (event.pointerType === 'mouse' && event.button !== 0)) return;
       const touch = event.pointerType === 'touch';
       // in the capture phase, so it reads the fade before flightUi's own listener lifts it
@@ -590,6 +593,12 @@ export async function boot(): Promise<App> {
     { passive: true },
   );
   window.addEventListener('pointercancel', letGo, { passive: true });
+  // The card opens on the tap's last event: opened on its `pointerup`, the rest of the same tap lands on the open dialog
+  // and closes it (projectCard.ts). On the world itself, since iOS sends no click to an element that does not listen.
+  worldLayer?.addEventListener('click', () => {
+    if (tappedProject >= 0) openProject(tappedProject);
+    tappedProject = -1;
+  });
   // the same tap's click: by then the controls are back under the finger (a tap where Go on had faded), so it is dropped
   let wokeAt = Number.NEGATIVE_INFINITY;
   window.addEventListener(
