@@ -5,6 +5,9 @@ import { joinedShare } from '../world/partOrder';
 export interface RevealDeps {
   /** the parts joined so far, by name */
   joined: ReadonlyMap<string, number>;
+  /** the parts that failed and will never join: they count as settled, or one lost file would hold the loading screen to its
+   * cap */
+  failed: ReadonlySet<string>;
   /** the parts the opening place shows */
   wanted: readonly string[];
   showProgress(share: number): void;
@@ -31,7 +34,7 @@ export function watchReveal(d: RevealDeps): void {
   let wholeAt = -1;
   let calmMarked = false;
   const tick = () => {
-    const share = joinedShare(new Set(d.joined.keys()), d.wanted);
+    const share = joinedShare(new Set([...d.joined.keys(), ...d.failed]), d.wanted);
     d.showProgress(0.3 + 0.7 * share);
     const screen = d.loadingScreen;
     if (screen) {

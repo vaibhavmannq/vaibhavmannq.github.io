@@ -29,6 +29,7 @@ import {
   type Texture,
   UnsignedByteType,
 } from 'three/webgpu';
+import { fetchFile, OPTIONAL } from '../assets/loader';
 import { type GpuHints, strongGpu } from '../quality/gpu';
 import { WORLD } from '../shared/base';
 
@@ -94,9 +95,10 @@ export const surfaces = (): Surfaces | null => loaded;
  */
 export async function loadSurfaces(base = `${WORLD}surfaces/`): Promise<Surfaces> {
   const decode = async (url: string): Promise<ImageBitmap> => {
-    const r = await fetch(url);
-    if (!r.ok) throw new Error(`${url}: ${r.status}`);
-    return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    return createImageBitmap(await fetchFile(url, OPTIONAL), {
+      premultiplyAlpha: 'none',
+      colorSpaceConversion: 'none',
+    });
   };
   const bitmaps = await Promise.all(
     SURFACE_NAMES.map(async (name) => [await decode(`${base}${name}_a.webp`), await decode(`${base}${name}_n.webp`)]),

@@ -867,6 +867,34 @@ html.is-stills .rest-stills {
   opacity: 1;
 }
 
+/* neither the world nor its still could be loaded (app/stills.ts) */
+.stills-failed {
+  position: absolute;
+  top: 24%;
+  max-width: calc(100vw - 2.5rem);
+  padding: 0.25rem 1.5rem 1.25rem;
+  border-radius: 1rem;
+  background: rgb(20 12 28 / 0.72);
+  text-align: center;
+}
+
+.stills-failed button {
+  min-height: 44px;
+  padding: 0.55rem 1.4rem;
+  border: 1px solid rgb(251 243 234 / 0.5);
+  border-radius: 999px;
+  background: rgb(251 243 234 / 0.12);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.stills-failed button:focus-visible {
+  outline: 2px solid rgb(255 255 255 / 0.95);
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fc-scene,
   .fc-end {

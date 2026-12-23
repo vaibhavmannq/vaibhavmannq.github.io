@@ -8,6 +8,7 @@ import {
   UnsignedByteType,
   Vector2,
 } from 'three/webgpu';
+import { fetchFile, fetchJson, OPTIONAL } from '../assets/loader';
 import { toThree, type Vec3 } from '../journey/types';
 import type { Tier } from '../quality/tiers';
 import type { BakedDecodeReply, BakedDecodeRequest } from './bakedDecode.worker';
@@ -497,7 +498,7 @@ function pixels(url: string): Promise<Decoded> {
 
 /** The same on the main thread (its canvas read-back waits for the GPU: a 0.3-1.6 s frame while the world draws). */
 async function pixelsHere(url: string): Promise<Decoded> {
-  const blob = await (await fetch(url)).blob();
+  const blob = await fetchFile(url, OPTIONAL);
   const bmp = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const canvas = new OffscreenCanvas(bmp.width, bmp.height);
   const ctx = canvas.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D;
@@ -526,7 +527,7 @@ export async function loadBakedMaps(
   opening: string,
   stops: readonly string[],
 ): Promise<BakedMaps> {
-  const meta = (await (await fetch(`${base}light/light.json`)).json()) as LightMapMeta;
+  const meta = await fetchJson<LightMapMeta>('light/light.json', OPTIONAL, base);
   const ao = await pixels(base + meta.files.aoCoarse);
   await yieldTask();
   const n = meta.hours.length;

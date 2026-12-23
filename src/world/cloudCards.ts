@@ -35,6 +35,7 @@ import {
   RGBAFormat,
   UnsignedByteType,
 } from 'three/webgpu';
+import { fetchFile, OPTIONAL } from '../assets/loader';
 import { BLUE_CLOUD_LOOK, DUSK_ON, SUNSET_ON, windVector } from '../journey/hours';
 import { STOP_IDS } from '../journey/types';
 import { mulberry32 } from '../shared/random';
@@ -243,9 +244,7 @@ export function cloudMapTexture(): DataTexture {
 
 /** Decode a PNG into a texture made empty at its size (main thread: ~5 ms for 512², ~30 ms for 2048 × 1024; once). */
 export async function fillCloudMap(t: DataTexture, url: string): Promise<void> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${response.status} ${url}`);
-  const bitmap = await createImageBitmap(await response.blob(), {
+  const bitmap = await createImageBitmap(await fetchFile(url, OPTIONAL), {
     premultiplyAlpha: 'none',
     colorSpaceConversion: 'none',
   });
