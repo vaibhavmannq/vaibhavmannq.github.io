@@ -38,15 +38,15 @@ test('a tap on a lantern opens its card, and the card keeps the keyboard', async
   await page.waitForFunction(() => document.documentElement.classList.contains('is-ld-gone'), undefined, {
     timeout: 180_000,
   });
-  type W = Window & { __flight?: { phase: string; rest: number } };
+  type W = Window & { __flight?: { phase: string; rest: number }; __projectPx?: () => number[][] };
   const flight = () =>
     page.evaluate(() => {
       const f = (window as W).__flight;
       return `${f?.phase} ${f?.rest}`;
     });
-  await expect.poll(() => page.evaluate(() => window.__projectPx?.().length ?? 0)).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => (window as W).__projectPx?.().length ?? 0)).toBeGreaterThan(0);
   const tapLantern = async () => {
-    const [x, y] = await page.evaluate(() => window.__projectPx?.()[0] as [number, number]);
+    const [x, y] = await page.evaluate(() => (window as W).__projectPx?.()[0] as [number, number]);
     await page.mouse.click(x, y, { delay: 80 });
   };
   const card = page.locator('dialog.card');
