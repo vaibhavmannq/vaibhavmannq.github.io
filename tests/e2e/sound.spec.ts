@@ -9,7 +9,7 @@ test('sound waits for the visitor, then plays the place in view first', { tag: '
   test.skip(browserName !== 'chromium', 'one engine is enough');
   const audio: string[] = [];
   page.on('request', (r) => {
-    if (r.url().includes('/world/sound/')) audio.push(r.url().split('/').pop() ?? '');
+    if (r.url().includes('/world/sound/')) audio.push(new URL(r.url()).pathname.split('/').pop() ?? '');
   });
   test.setTimeout(240_000);
   // s61: Blue hour is rest 2, the arch (`?rest=2`; the hash alone no longer moves the flight, which opened at Golden)

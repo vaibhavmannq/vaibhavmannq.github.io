@@ -29,7 +29,8 @@ import {
   Vector2,
   Vector3,
 } from 'three/webgpu';
-import { fetchFile, OPTIONAL } from '../assets/loader';
+import { type EarlyFile, expectBytes, fetchFile, OPTIONAL } from '../assets/loader';
+import { worldUrl } from '../assets/worldUrl';
 import { sunDir } from '../journey/hours';
 import type { StopId } from '../journey/types';
 import { STOP_IDS, toThree } from '../journey/types';
@@ -220,14 +221,43 @@ function transmittanceTexture(): DataTexture {
   return tex;
 }
 
-async function load2D(url: string, n: number): Promise<DataTexture> {
-  const t = new DataTexture(
-    new Uint8Array(await (await fetchFile(url, { ...OPTIONAL, quietS: 6 })).arrayBuffer()),
-    n,
-    n,
-    RGBAFormat,
-    UnsignedByteType,
-  );
+const WEATHER_N = 512;
+/** the packed copy is half the size; a browser that cannot unpack it (before Safari 16.4, Firefox 113) gets the plain one */
+const canUnpack = typeof DecompressionStream !== 'undefined';
+/** The high sheet's file. The whole start waits for it (boot.ts), so a quiet connection is given up sooner. */
+export const WEATHER: EarlyFile = {
+  path: canUnpack ? 'clouds/weather-packed.bin' : 'clouds/weather.bin',
+  options: { ...OPTIONAL, quietS: 6 },
+};
+
+/**
+ * Pure: undoes cloud_noise.py `pack`: `planes` holds the four channels one after the other, each texel less what its
+ * left, upper and upper-left neighbours foretell (left + upper - upper-left, in bytes that wrap). RGBA, every byte as in
+ * weather.bin.
+ */
+export function unpackPlanes(planes: Uint8Array, n: number): Uint8Array {
+  const out = new Uint8Array(n * n * 4);
+  for (let c = 0; c < 4; c++) {
+    let from = c * n * n;
+    for (let y = 0; y < n; y++) {
+      let row = 0;
+      for (let x = 0; x < n; x++) {
+        row += planes[from++] as number;
+        const at = (y * n + x) * 4 + c;
+        out[at] = row + (y ? (out[at - n * 4] as number) : 0);
+      }
+    }
+  }
+  return out;
+}
+
+async function weatherTexture(): Promise<DataTexture> {
+  const n = WEATHER_N;
+  const file = await fetchFile(worldUrl(WEATHER.path), WEATHER.options);
+  const plain = canUnpack ? new Response(file.stream().pipeThrough(new DecompressionStream('deflate'))) : file;
+  const bytes = new Uint8Array(await plain.arrayBuffer());
+  expectBytes(WEATHER.path, bytes.length, n * n * 4);
+  const t = new DataTexture(canUnpack ? unpackPlanes(bytes, n) : bytes, n, n, RGBAFormat, UnsignedByteType);
   t.wrapS = t.wrapT = RepeatWrapping;
   // mips: the high sheet reads the level a pixel's footprint needs (far cells would shimmer)
   t.minFilter = LinearMipmapLinearFilter;
@@ -241,9 +271,8 @@ export interface VolNoise {
   weather: DataTexture;
 }
 
-/** the high sheet's texture, 1 MB; the whole start waits for it (boot.ts), so a quiet connection is given up sooner */
-export async function loadVolHigh(base = './world/clouds/'): Promise<VolNoise> {
-  return { weather: await load2D(`${base}weather.bin`, 512) };
+export async function loadVolHigh(): Promise<VolNoise> {
+  return { weather: await weatherTexture() };
 }
 
 export interface VolLight {

@@ -30,8 +30,8 @@ import {
   UnsignedByteType,
 } from 'three/webgpu';
 import { fetchFile, OPTIONAL } from '../assets/loader';
+import { worldUrl } from '../assets/worldUrl';
 import { type GpuHints, strongGpu } from '../quality/gpu';
-import { WORLD } from '../shared/base';
 
 type F = Node<'float'>;
 type V2 = Node<'vec2'>;
@@ -85,6 +85,11 @@ export interface SurfaceSet {
 }
 export type Surfaces = Record<SurfaceName, SurfaceSet>;
 
+/** a set's file: `a` its colours, `n` its normals, roughness and occlusion */
+const surfaceFile = (name: SurfaceName, which: 'a' | 'n') => `surfaces/${name}_${which}.webp`;
+/** every set's files, in the order `loadSurfaces` reads them */
+export const SURFACE_FILES = (['a', 'n'] as const).flatMap((which) => SURFACE_NAMES.map((n) => surfaceFile(n, which)));
+
 let loaded: Surfaces | null = null;
 /** the sets, once boot has loaded them (null: the materials as before) */
 export const surfaces = (): Surfaces | null => loaded;
@@ -93,15 +98,15 @@ export const surfaces = (): Surfaces | null => loaded;
  * Loads every set into two texture arrays (albedo; normal, roughness, occlusion): a material samples them through two
  * samplers whatever the number of sets (WebGPU allows 16 per stage; seven sets as separate textures took 14).
  */
-export async function loadSurfaces(base = `${WORLD}surfaces/`): Promise<Surfaces> {
-  const decode = async (url: string): Promise<ImageBitmap> => {
-    return createImageBitmap(await fetchFile(url, OPTIONAL), {
+export async function loadSurfaces(): Promise<Surfaces> {
+  const decode = async (path: string): Promise<ImageBitmap> => {
+    return createImageBitmap(await fetchFile(worldUrl(path), OPTIONAL), {
       premultiplyAlpha: 'none',
       colorSpaceConversion: 'none',
     });
   };
   const bitmaps = await Promise.all(
-    SURFACE_NAMES.map(async (name) => [await decode(`${base}${name}_a.webp`), await decode(`${base}${name}_n.webp`)]),
+    SURFACE_NAMES.map(async (name) => [await decode(surfaceFile(name, 'a')), await decode(surfaceFile(name, 'n'))]),
   );
   performance.mark('surf:decoded');
   const size = bitmaps[0]?.[0]?.width ?? 2048;

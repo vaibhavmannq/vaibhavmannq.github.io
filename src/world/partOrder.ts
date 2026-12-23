@@ -79,10 +79,6 @@ export function joinedShare(joined: ReadonlySet<string>, wanted: readonly string
   return wanted.filter((n) => joined.has(n)).length / wanted.length;
 }
 
-/**
- * Pure (B2, s54): the parts of `names` a flight to a rest at `restStops` shows on the way (every stop up to the rest's
- * last) that have not joined yet. Go on waits for these, capped, instead of flying into a half-built place.
- */
 /** s64 (Stage 3 §4.5): the parts not yet joined that show at `stop` (an hour the hour bar would offer). */
 export function missingAt(
   names: Iterable<string>,
@@ -94,17 +90,43 @@ export function missingAt(
   return out;
 }
 
+/**
+ * Pure (B2, s54): the parts of `names` a flight to a rest at `restStops` shows on the way (every stop up to the rest's
+ * last) that have not joined yet. Go on waits for these, capped, instead of flying into a half-built place. `from`: the
+ * stops of the rest the flight leaves; a part all of whose stops lie behind them is never seen again on the way.
+ */
 export function missingOnTheWay(
   names: Iterable<string>,
   joined: ReadonlySet<string> | ReadonlyMap<string, unknown>,
   restStops: readonly StopId[],
+  from: readonly StopId[] = [],
 ): string[] {
   const upTo = Math.max(...restStops.map((s) => STOP_IDS.indexOf(s)));
+  const since = from.length ? Math.min(...from.map((s) => STOP_IDS.indexOf(s))) : 0;
   const out: string[] = [];
   for (const n of names) {
     if (joined.has(n)) continue;
     const shows = PART_STOPS[n];
-    if (shows && [...shows].some((s) => STOP_IDS.indexOf(s) <= upTo)) out.push(n);
+    if (!shows) continue;
+    const at = [...shows].map((s) => STOP_IDS.indexOf(s));
+    if (at.some((i) => i <= upTo) && at.some((i) => i >= since)) out.push(n);
   }
   return out;
+}
+
+/** The stops a visit opens at (its rest's, its link's hour), and those of the rests before and after (empty: none). */
+export interface OpensAt {
+  here: readonly StopId[];
+  before: readonly StopId[];
+  after: readonly StopId[];
+}
+
+/**
+ * Pure: which of `names` are made behind the loading screen: what the opening place shows, what the first Go on would
+ * wait for, and what the rest before shows (Back goes there). The others are made once the screen has gone.
+ */
+export function neededSoon(names: readonly string[], { here, before, after }: OpensAt): Set<string> {
+  const shown = openingParts(...here, ...before);
+  const ahead = after.length ? missingOnTheWay(names, new Set(), after, here) : [];
+  return new Set(names.filter((n) => shown.includes(n) || ahead.includes(n)));
 }

@@ -17,7 +17,7 @@ describe('a browser that refuses an AudioContext', () => {
         }
       },
     );
-    const sound = createSound('/');
+    const sound = createSound();
     expect(() => sound.prepare()).not.toThrow(); // it runs in the loading screen's own frame
     expect(await sound.toggle()).toBe(false);
     expect(sound.on).toBe(false);

@@ -202,7 +202,7 @@ const BH_EDGE = [0, 2];
 /** Before dawn's and First light's clouds by the hour (s39). */
 const DAWN_ON = true;
 
-/** An empty atlas, filled later from cards.png (no shader rebuild when the pixels arrive). */
+/** An empty atlas, filled later from cards.webp (no shader rebuild when the pixels arrive). */
 export function cardAtlasTexture(): DataTexture {
   const t = new DataTexture(
     new Uint8Array(CARD_ATLAS_W * CARD_ATLAS_H * 4),
@@ -242,7 +242,7 @@ export function cloudMapTexture(): DataTexture {
   return t;
 }
 
-/** Decode a PNG into a texture made empty at its size (main thread: ~5 ms for 512², ~30 ms for 2048 × 1024; once). */
+/** Decode a lossless picture into a texture made empty at its size (main thread: ~5 ms for 512², ~30 ms for 2048 × 1024; once). */
 export async function fillCloudMap(t: DataTexture, url: string): Promise<void> {
   const bitmap = await createImageBitmap(await fetchFile(url, OPTIONAL), {
     premultiplyAlpha: 'none',

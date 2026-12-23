@@ -8,7 +8,8 @@ import {
   UnsignedByteType,
   Vector2,
 } from 'three/webgpu';
-import { fetchFile, fetchJson, OPTIONAL } from '../assets/loader';
+import { fetchEarly, fetchFile, fetchJson, OPTIONAL, takeEarly } from '../assets/loader';
+import { worldUrl } from '../assets/worldUrl';
 import { toThree, type Vec3 } from '../journey/types';
 import type { Tier } from '../quality/tiers';
 import type { BakedDecodeReply, BakedDecodeRequest } from './bakedDecode.worker';
@@ -486,13 +487,15 @@ function decodeWorker(): Worker | null {
 }
 
 /** Reads a map's pixels exactly (no colour management, no premultiplying), in a worker where there is one. */
-function pixels(url: string): Promise<Decoded> {
+async function pixels(path: string): Promise<Decoded> {
+  const url = worldUrl(path);
   const w = decodeWorker();
   if (!w) return pixelsHere(url);
+  const blob = await takeEarly(url);
   const id = ++decodeId;
   return new Promise<Decoded>((resolve, reject) => {
     decoding.set(id, { resolve, reject });
-    w.postMessage({ id, url: new URL(url, location.href).href } satisfies BakedDecodeRequest);
+    w.postMessage({ id, file: blob ?? new URL(url, location.href).href } satisfies BakedDecodeRequest);
   });
 }
 
@@ -518,17 +521,36 @@ export interface BakedMaps {
 }
 
 /**
+ * Asks for what the opening view reads of the baked light, ahead of `loadBakedMaps`: the list of maps, then the sky's
+ * share and the first hour's pair, which start once `after` has settled. Resolves with the list once they are asked for.
+ */
+export async function askForLight(
+  opening: string,
+  stops: readonly string[],
+  after?: Promise<unknown>,
+): Promise<LightMapMeta> {
+  const meta = await fetchJson<LightMapMeta>('light/light.json', OPTIONAL);
+  const first = meta.files.hours[lightOrder(opening, stops, meta.hours)[0] ?? ''];
+  const maps = [meta.files.aoCoarse, first?.keyCoarse, first?.keyFine].filter((path) => path !== undefined);
+  void fetchEarly(
+    maps.map((path) => ({ path, options: OPTIONAL })),
+    after,
+  );
+  return meta;
+}
+
+/**
  * The baked maps (public/world/light/), one hour at a time (Task 11e): the layered textures are made empty with the sky's
  * share, then each hour's pair joins its layer as it arrives. Yields between the steps (the lantern room draws, R216).
  */
 export async function loadBakedMaps(
-  base: string,
+  asked: Promise<LightMapMeta>,
   yieldTask: () => Promise<void>,
   opening: string,
   stops: readonly string[],
 ): Promise<BakedMaps> {
-  const meta = await fetchJson<LightMapMeta>('light/light.json', OPTIONAL, base);
-  const ao = await pixels(base + meta.files.aoCoarse);
+  const meta = await asked;
+  const ao = await pixels(meta.files.aoCoarse);
   await yieldTask();
   const n = meta.hours.length;
   const coarse = emptyLayers(meta.coarse.nx, meta.coarse.ny, n, ao);
@@ -543,7 +565,7 @@ export async function loadBakedMaps(
       const f = meta.files.hours[hour];
       const l = meta.hours.indexOf(hour);
       if (!f || l < 0) throw new Error(`no light map for ${hour}`);
-      const [kc, kf] = await Promise.all([pixels(base + f.keyCoarse), pixels(base + f.keyFine)]);
+      const [kc, kf] = await Promise.all([pixels(f.keyCoarse), pixels(f.keyFine)]);
       await yieldTask();
       fillLayer(coarse, kc, l);
       await yieldTask();

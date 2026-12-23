@@ -406,16 +406,16 @@
    "stops": "all"
   },
   {
-   "path": "sky/cards.png",
-   "bytes": 1729978,
-   "sha256": "2de6cb4320f9c738d8aafe56574074c3ba9c5cc9864f1844fdf6d1b681df882e",
+   "path": "sky/cards.webp",
+   "bytes": 1078692,
+   "sha256": "8b6cd7d4e1bdfceb33303f9d91ad784fbe7fdae5b57a43aa15dac896bf77ee10",
    "stage": "B",
    "stops": "all"
   },
   {
-   "path": "sky/clouds.png",
-   "bytes": 460634,
-   "sha256": "9bdb9783fa68bc83121314e1774be368789f50c1bc5612c794c98309c453f49c",
+   "path": "sky/clouds.webp",
+   "bytes": 302452,
+   "sha256": "bb0429b547bcea793f21fc306db0200e830cc8387f48edd2289a3a5ad2017a0d",
    "stage": "B",
    "stops": "all"
   },

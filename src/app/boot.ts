@@ -1,8 +1,9 @@
 import { cameraPosition, densityFogFactor, dot, fog, normalize, positionWorld, smoothstep, vec3 } from 'three/tsl';
 import { PerspectiveCamera, Scene, Vector3 } from 'three/webgpu';
-import { fetchJson, loadManifest, OPTIONAL } from '../assets/loader';
+import { fetchEarly, fetchJson, loadManifest, OPTIONAL } from '../assets/loader';
 import type { Manifest } from '../assets/manifest';
 import { blankSky, createSkyStore, skyAmbients } from '../assets/skies';
+import { worldUrl } from '../assets/worldUrl';
 import { projects } from '../content/projects';
 import { type Pose, poseAt } from '../journey/camera';
 import { buildTable, createFlight, type FlightFrame } from '../journey/flight';
@@ -33,10 +34,9 @@ import { bootTier, TIERS, type Tier, type TierSettings } from '../quality/tiers'
 import { aaFor, aaModesFor, cutBetween } from '../render/aa';
 import { createPipeline, type Pipeline } from '../render/pipeline';
 import { primeLibraryFunctions } from '../render/prime';
-import { WORLD } from '../shared/base';
 import { createSound } from '../sound/engine';
 import { mountSoundToggle, soundRefused } from '../sound/toggle';
-import { nearTapsFor } from '../world/baked';
+import { askForLight, nearTapsFor } from '../world/baked';
 import { compileThenAdd, earlySea, loadBase, shadowRoles } from '../world/build';
 import { type CardMeta, cardAtlasTexture, cloudMapTexture, createCloudCards, fillCloudMap } from '../world/cloudCards';
 import { GUST_TIMES, gustAt } from '../world/gust';
@@ -47,12 +47,14 @@ import { createLightUniforms, lightValues, shadowCascades } from '../world/light
 import { EYE_ONLY_LAYER } from '../world/meadow';
 import { createMist } from '../world/mist';
 import { fireflyWeight, nightLure } from '../world/nightlife';
+import { openingFiles } from '../world/openingFiles';
 import type { WorldFrame, WorldPart } from '../world/part';
 import { missingAt, missingOnTheWay, openingParts } from '../world/partOrder';
 import { planktonStirs } from '../world/plankton';
 import { createProjectLanterns } from '../world/projectLanterns';
 import { createSky } from '../world/sky';
 import { STIR_SPACING, stir, waterHit } from '../world/stir';
+import { SURFACE_FILES, scansFor } from '../world/surface';
 import { highSheetScale, loadVolHigh } from '../world/volClouds';
 import { detectCapabilities } from './capabilities';
 import { watchGpuLoss } from './gpuLoss';
@@ -116,7 +118,13 @@ export interface App {
   readonly failed: Set<string>;
   /** The base's parts by name, once loadBase has built them (Go on waits for the next rest's). */
   baseNames: Set<string>;
+  /** The same for the parts that show only at their own places, whatever the hour: Go on and a fade wait for these too. */
+  placeNames: Set<string>;
   addPart(part: WorldPart, name: string): void;
+  /** Go on is waiting for parts still being made (the far wave then takes no breaths between them). */
+  goWaiting: boolean;
+  /** Plants for a later place are being made in the page's spare time: frames late for that say nothing about the device. */
+  baking: boolean;
   /** Called after every rendered frame (HUD, overlay). */
   onFrame: ((frame: FrameState, nowMs: number, dtMs: number, when: When) => void)[];
   /** Show the renders at the stops (`?stills=off` and the HUD turn them off). */
@@ -209,10 +217,33 @@ export async function boot(): Promise<App> {
   // edge smoothing for the visit (Task 8): fixed once chosen, since a change of mode re-keys every shader (R38)
   const aaModes = aaModesFor(params.webgl ? 'webgl2' : 'webgpu', params.aa);
   const aaAt = (t: Tier) => aaFor(t, pipeline?.backend ?? 'webgpu', params.aa);
+  const openState = frameAt(track, openU, caps.reducedMotion);
+  /** the hour the visit opens at: the link's, or the place's own */
+  const openWhen = openHour !== null && openState.kind === 'stop' ? whenAt(openHour) : whenOf(openState);
+  const openStop = STOP_IDS[openState.a] ?? 'golden';
+  /** the parts the first view waits for */
+  const wantedParts = openingParts(openStop, ...openStops);
+  let lightAsked: ReturnType<typeof askForLight> | undefined;
+  // What the opening view is made of, all asked for at once, the sky's and the sea's first. Each file used to wait until
+  // the code before its own had run; now that code finds it arrived, or on its way (loader.ts fetchEarly). Nothing is
+  // built sooner or in another order.
+  const askForFiles = (p: Pipeline) => {
+    const files = openingFiles(manifest.base, wantedParts, walkKit !== null);
+    const firstIn = fetchEarly(files.first);
+    const landIn = fetchEarly(files.then, firstIn);
+    lightAsked = askForLight(walkKit ? 'sunset' : openStop, STOP_IDS, firstIn);
+    lightAsked.catch(() => undefined); // its failure is handled where it is awaited (loadBase)
+    const scans = scansFor(gpuHints(p)) ? SURFACE_FILES : [];
+    void fetchEarly(
+      scans.map((path) => ({ path, options: OPTIONAL })),
+      landIn,
+    );
+  };
   if (!params.nogl) {
     try {
       pipeline = await createPipeline(host, params.webgl, params.gpu, { up: params.up, sharp: params.sharp }, aaModes);
       performance.mark('boot:pipeline');
+      askForFiles(pipeline);
       // Stage B1 (s58): the noise functions built once first, so each shader graph gets one WGSL text and one compile
       // (render/prime.ts)
       await primeLibraryFunctions(pipeline.renderer, camera);
@@ -287,6 +318,9 @@ export async function boot(): Promise<App> {
     joined: new Map(),
     failed: new Set(),
     baseNames: new Set(),
+    placeNames: new Set(),
+    goWaiting: false,
+    baking: false,
     addPart(part, name) {
       shadowRoles(part, name, pipeline?.liveShadows === true);
       parts.push(part);
@@ -315,8 +349,10 @@ export async function boot(): Promise<App> {
   });
   // With no GPU nothing shows the skies, so jumps never wait for them (review I5).
   const placeReady = (i: number): Promise<void> => (pipeline ? skies.ready(i) : Promise.resolve());
-  // the high cloud sheet over the cards: its weather texture (1 MB) arrives before the sky is built
-  const highNoise = highSheetScale() > 0 ? await loadVolHigh(`${WORLD}clouds/`).catch(() => null) : null;
+  // the skies the visit opens under, on their way (in the worker that decodes them) beside the high sheet's texture
+  const skiesIn = Promise.all([placeReady(openWhen.a), placeReady(openWhen.b)]).catch(() => undefined);
+  // the high cloud sheet over the cards: its weather texture arrives before the sky is built
+  const highNoise = pipeline && highSheetScale() > 0 ? await loadVolHigh().catch(() => null) : null;
   const sky = createSky(light, skies, blank, highNoise);
   // Distance fades into the sky's own horizon colour, not a separate fog colour (see sky.ts horizonAt).
   // First light's mist (plan M3 Task 3) is height fog in the same colour, folded into the one fog: no draw, and the
@@ -351,14 +387,15 @@ export async function boot(): Promise<App> {
   const cloudMap = cloudMapTexture();
   const cards = createCloudCards(light, atlas, (d, dark) => sky.colorAt(d, dark), cloudMap);
   app.addPart(cards, 'clouds');
-  Promise.all([
-    fillCloudMap(atlas, `${WORLD}sky/cards.png`),
-    fillCloudMap(cloudMap, `${WORLD}sky/clouds.png`),
-    fetchJson<CardMeta>('sky/cards.json', OPTIONAL),
-  ]).then(
-    ([, , meta]) => cards.ready(meta),
-    (e: unknown) => console.warn('cloud cards failed to load', e),
-  );
+  if (pipeline)
+    Promise.all([
+      fillCloudMap(atlas, worldUrl('sky/cards.webp')),
+      fillCloudMap(cloudMap, worldUrl('sky/clouds.webp')),
+      fetchJson<CardMeta>('sky/cards.json', OPTIONAL),
+    ]).then(
+      ([, , meta]) => cards.ready(meta),
+      (e: unknown) => console.warn('cloud cards failed to load', e),
+    );
   app.addPart(mist.part, 'mist');
   // Golden's paper lantern, the first near layer (plan M2.5 Task 7), and the glints of its spots: no download, so
   // they join with the first view.
@@ -432,7 +469,6 @@ export async function boot(): Promise<App> {
     ['projectLanterns', projectLanterns],
     ['shallows', shallows],
   ] as const;
-  const wantedParts = openingParts(STOP_IDS[frameAt(track, openU, caps.reducedMotion).a] ?? 'golden', ...openStops);
   const joinLinked = () =>
     Promise.all(lateParts.filter(([n]) => wantedParts.includes(n)).map(([n, part]) => compileThenAdd(app, part, n)));
   const joinLate = () =>
@@ -636,25 +672,27 @@ export async function boot(): Promise<App> {
     !html.classList.contains('is-ld-open');
   // B2 (s54): Go on waits (GO_WAIT_MS at most, the button busy) for the parts the next move and rest show that the far
   // wave has not compiled yet; a fade already waits for its place the same way
-  let goWaiting = false;
   const GO_WAIT_MS = 6000;
+  const placeParts = () => [...app.baseNames, ...app.placeNames];
   const goOn = (): void => {
-    if (loadingUp() || goWaiting) return;
+    if (loadingUp() || app.goWaiting) return;
     if (flight && !stillsWalk && flight.phase === 'resting' && flight.rest < flight.rests - 1) {
+      const from = REST_STOPS[flight.rest] ?? [];
       const next = REST_STOPS[flight.rest + 1] ?? [];
-      if (missingOnTheWay(app.baseNames, app.joined, next).length > 0) {
-        goWaiting = true;
+      const missing = () => missingOnTheWay(placeParts(), app.joined, next, from).length > 0;
+      if (missing()) {
+        app.goWaiting = true;
         const go = document.querySelector<HTMLElement>('.flight-go');
         go?.setAttribute('aria-busy', 'true');
         const by = performance.now() + GO_WAIT_MS;
         const poll = () => {
-          if (missingOnTheWay(app.baseNames, app.joined, next).length > 0 && performance.now() < by) {
+          if (missing() && performance.now() < by) {
             window.setTimeout(poll, 100);
             return;
           }
           performance.mark('go:waited');
           go?.removeAttribute('aria-busy');
-          goWaiting = false;
+          app.goWaiting = false;
           goNow();
         };
         poll();
@@ -792,9 +830,13 @@ export async function boot(): Promise<App> {
         if (to !== null) {
           flight.hold();
           const id = fadeSeen;
-          const stops = (REST_STOPS[to] ?? []).map((st) => STOP_IDS.indexOf(st));
+          const stops = REST_STOPS[to] ?? [];
+          const built = async () => {
+            while (flight?.fadeId === id && stops.some((st) => missingAt(placeParts(), app.joined, st).length > 0))
+              await new Promise((r) => setTimeout(r, 100));
+          };
           void Promise.race([
-            Promise.all(stops.map((i) => placeReady(i))).catch(() => undefined),
+            Promise.all([built(), ...stops.map((st) => placeReady(STOP_IDS.indexOf(st)))]).catch(() => undefined),
             new Promise((r) => setTimeout(r, 4000)),
           ]).then(() => {
             if (flight?.fadeId === id) flight.release();
@@ -950,10 +992,7 @@ export async function boot(): Promise<App> {
     // Stage A: the skies of the place the visit starts at (a link may open on any place), then a hidden warm-up frame,
     // then the fade-in (spec §12, review I2). A failed sky still fades in; the store retries. One that neither arrives nor
     // fails is not waited for past SKY_WAIT_MS: it fades in when it comes.
-    const start = frameAt(track, openU, caps.reducedMotion);
     performance.mark('boot:stageA');
-    const startWhen = whenFor(start);
-    const skiesIn = Promise.all([skies.ready(startWhen.a), skies.ready(startWhen.b)]).catch(() => undefined);
     await Promise.all([Promise.race([skiesIn, new Promise((r) => setTimeout(r, SKY_WAIT_MS))]), nearReady]);
     performance.mark('boot:skies');
     const first = frame(performance.now(), 1 / 60);
@@ -1070,6 +1109,7 @@ export async function boot(): Promise<App> {
       if (
         !shooting &&
         !loop.pacer.resumed &&
+        !app.baking &&
         (app.override === null || flightDrives) &&
         params.tier === undefined &&
         restBoost.countsForGovernor()
@@ -1106,8 +1146,9 @@ export async function boot(): Promise<App> {
       farGate,
       joinLate,
       seaEarly,
-      openStops,
+      { here: openStops, before: REST_STOPS[openAt - 1] ?? [], after: REST_STOPS[openAt + 1] ?? [] },
       walk !== null,
+      lightAsked,
     )
       .then(() => {
         performance.mark('gov:reset:base');
