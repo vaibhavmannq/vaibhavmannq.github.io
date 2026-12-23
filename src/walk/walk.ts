@@ -18,10 +18,12 @@ import { lerp, smoothstep } from '../shared/math';
 import type { Sound } from '../sound/engine';
 import { createLantern } from '../world/lantern';
 import type { WorldPart } from '../world/part';
+import { aimAt, asideAt, bendFrom, gazeAt, lensAt } from './join';
 import {
   alignmentAt,
   alongFor,
   askFor,
+  bearingAt,
   bobAt,
   clampAsk,
   eyeAt,
@@ -31,6 +33,7 @@ import {
   leanAt,
   lingerAt,
   metresPerPixel,
+  OPENING_SQUARE_DEG,
   pitchAt,
   SHORE_M,
   START_M,
@@ -38,6 +41,7 @@ import {
   softEnd,
   sunPlaceAt,
   sunShownAt,
+  turn,
   yawAt,
 } from './path';
 
@@ -84,6 +88,10 @@ const LOST = 0.05;
 const LINE = 'The rock never moved. Only you did.';
 const LINE_MS = 6500;
 
+/** The way out: past this (join.ts, 1 = under the span) nothing of the walk is left in the camera. */
+const LEFT_BEHIND = 2.7;
+const OVER_LANTERN_M = 0.25;
+
 const SUN_WORDS: Record<SunPlace, string> = {
   stacks: 'The sun is behind the stacks',
   arch: 'The sun is in the arch',
@@ -94,19 +102,44 @@ const SUN_WORDS: Record<SunPlace, string> = {
 export interface Walk {
   /** The lantern on the water, for boot to compile and add. */
   readonly lantern: WorldPart;
-  /** Once a frame: moves the visitor and writes where they stand and look into `pose`. */
-  look(pose: Pose, dtS: number, timeS: number, aspect: number): void;
+  /**
+   * Once a frame: moves the visitor and writes where they stand and look into `pose`. `weight` (join.ts): how much of the
+   * camera is the walk's, over the ride's pose already in `pose`; under 1 only on the way in and out.
+   */
+  look(pose: Pose, dtS: number, timeS: number, aspect: number, weight?: number): void;
   /** Once a frame, after `look`: the hour's light, with the sun's road on the water dimmed while rock hides the sun. */
   light(hour: HourPreset): HourPreset;
+  /** `?walk=ride`, the way out (join.ts): `f` of the way from the rest to the opening, over the ride's pose in `pose`. */
+  leave(pose: Pose, f: number, aspect: number): void;
+  /** `?walk=ride`: the visitor has arrived (the hands and words come on), or leaves. Alone it is always awake. */
+  wake(on: boolean): void;
+  readonly awake: boolean;
+  /** Back to where the walk begins (a new ride in). */
+  restart(): void;
 }
 
-/** `root`: the journey's layer of words and controls (it stays hidden until the loading screen has gone). */
-export function createWalk(root: HTMLElement, sound: Pick<Sound, 'bell'>, reducedMotion: boolean): Walk {
+/**
+ * `root`: the journey's layer of words and controls (it stays hidden until the loading screen has gone). `joined`: the
+ * walk is one place of the whole Coast (join.ts), so it sleeps until the ride has arrived and Back and Go on stay.
+ */
+export function createWalk(
+  root: HTMLElement,
+  sound: Pick<Sound, 'bell'>,
+  reducedMotion: boolean,
+  joined = false,
+): Walk {
   const html = document.documentElement;
-  html.classList.add('is-walk');
+  html.classList.toggle('is-walk', !joined);
+  html.classList.toggle('is-walk-joined', joined);
+  let awake = !joined;
+  /** where the visitor stood, and where the ride's own camera waited, on the last frame before leaving (three.js axes) */
+  let from: Vec3 = [0, 0, 0];
+  let rode: Vec3 = [0, 0, 0];
+  /** how much of the camera was the walk's this frame */
+  let share = joined ? 0 : 1;
 
   const word = document.createElement('p');
-  word.className = 'walk-word is-on';
+  word.className = joined ? 'walk-word' : 'walk-word is-on';
   word.textContent = 'Walk';
   // a live region has to be on the page, empty, before its words come, or a screen reader says nothing
   const line = document.createElement('p');
@@ -121,6 +154,7 @@ export function createWalk(root: HTMLElement, sound: Pick<Sound, 'bell'>, reduce
   shore.max = SHORE_M.toFixed(1);
   shore.step = '0.1';
   shore.setAttribute('aria-label', 'Where you stand on the shore');
+  shore.hidden = joined;
   root.append(word, line, shore);
 
   /** what the hands ask for (metres along the shore, may run a little past the ends), and where the visitor is */
@@ -143,14 +177,14 @@ export function createWalk(root: HTMLElement, sound: Pick<Sound, 'bell'>, reduce
   const loading = () =>
     html.dataset.ld !== undefined && !html.classList.contains('is-ld-open') && !html.classList.contains('is-ld-gone');
   const push = (metres: number) => {
-    if (!loading()) ask = clampAsk(ask + metres * lingerAt(alignment));
+    if (awake && !loading()) ask = clampAsk(ask + metres * lingerAt(alignment));
   };
 
   // --- a drag: mouse, pen or one finger on the world ---
   const world = document.getElementById('world');
   let hand: { id: number; x: number; t: number; speed: number } | null = null;
   window.addEventListener('pointerdown', (e) => {
-    if (hand || !world?.contains(e.target as Node) || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (!awake || hand || !world?.contains(e.target as Node) || (e.pointerType === 'mouse' && e.button !== 0)) return;
     hand = { id: e.pointerId, x: e.clientX, t: e.timeStamp, speed: 0 };
     // a hand on the world stops a walk that was still coasting, as it stops a spun globe
     if (!loading()) ask = askFor(me.at);
@@ -194,6 +228,7 @@ export function createWalk(root: HTMLElement, sound: Pick<Sound, 'bell'>, reduce
   const keys = { left: false, right: false };
   const onKey = (e: KeyboardEvent, down: boolean) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (down && !awake) return;
     if (down && (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey)) return;
     if (down) e.preventDefault();
     const left = e.key === 'ArrowLeft';
@@ -211,7 +246,7 @@ export function createWalk(root: HTMLElement, sound: Pick<Sound, 'bell'>, reduce
   let sliding = false;
   shore.addEventListener('input', () => {
     sliding = true;
-    if (!loading()) ask = askFor(SHORE_M - Number(shore.value));
+    if (awake && !loading()) ask = askFor(SHORE_M - Number(shore.value));
   });
   shore.addEventListener('change', () => (sliding = false));
 
@@ -221,7 +256,7 @@ export function createWalk(root: HTMLElement, sound: Pick<Sound, 'bell'>, reduce
   const lanternAt: Vec3 = [spot[0] + sun[0] * LANTERN_AHEAD_M, spot[1] + sun[1] * LANTERN_AHEAD_M, 0];
   const lantern = createLantern({
     at: lanternAt,
-    inPlay: () => true,
+    inPlay: () => share > 0,
     tint: LANTERN_AMBER,
     level: () => lerp(LANTERN_DARK, LANTERN_LIT, flame),
   });
@@ -266,7 +301,54 @@ export function createWalk(root: HTMLElement, sound: Pick<Sound, 'bell'>, reduce
 
   return {
     lantern,
-    look(pose, dtS, timeS, aspect) {
+    get awake() {
+      return awake;
+    },
+    wake(on) {
+      if (on === awake) return;
+      awake = on;
+      html.classList.toggle('is-walk', on);
+      shore.hidden = !on;
+      word.classList.toggle('is-on', on && Math.abs(me.at - START_M) <= UNDERSTOOD_M);
+      if (on) {
+        readySaid = false;
+        return;
+      }
+      // the hands let go, and the visitor stands where they stood
+      hand = null;
+      html.classList.remove('is-walk-held');
+      keys.left = false;
+      keys.right = false;
+      keySpeed = 0;
+      ask = askFor(me.at);
+      me = { at: softEnd(ask), speed: 0 };
+      line.classList.remove('is-on');
+    },
+    leave(pose, f, aspect) {
+      share = Math.max(0, 1 - f);
+      if (f >= LEFT_BEHIND) return;
+      const bend = bendFrom(me.at);
+      const aside = asideAt(f, bend);
+      pose.position = pose.position.map((v, i) => v + ((from[i] as number) - (rode[i] as number)) * aside) as Vec3;
+      // a hand's height more over the lantern, which lies right in the way
+      pose.position[1] += OVER_LANTERN_M * smoothstep(0, 0.02, f) * share;
+      const lean = leanAt(aspect);
+      const through = lerp(0, turn(bearingAt(me.at), OPENING_SQUARE_DEG), bend) + bearingAt(me.at);
+      const seen = yawAt(me.at, SUN_AZIMUTH, lean);
+      const yaw = seen + turn(seen, through) * aimAt(f);
+      pose.yaw = yaw - turn(pose.yaw, yaw) * (1 - gazeAt(f));
+      pose.pitch = lerp(pose.pitch, pitchAt(aspect), lensAt(f));
+      pose.fov = lerp(pose.fov, fovAt(aspect), lensAt(f));
+    },
+    restart() {
+      ask = START_M;
+      me = { at: START_M, speed: 0 };
+      flame = 0;
+      found = false;
+    },
+    look(pose, dtS, timeS, aspect, weight = 1) {
+      share = weight;
+      if (weight <= 0) return;
       const want = (keys.left ? KEY_SPEED : 0) - (keys.right ? KEY_SPEED : 0);
       keySpeed += (want - keySpeed) * (1 - Math.exp((-3 * dtS) / KEY_RAMP_S));
       if (Math.abs(keySpeed) > 0.01) push(keySpeed * dtS);
@@ -274,20 +356,32 @@ export function createWalk(root: HTMLElement, sound: Pick<Sound, 'bell'>, reduce
 
       const eye = eyeAt(me.at);
       if (!reducedMotion) eye[2] += bobAt(timeS, me.speed);
-      pose.position = toThree(eye);
+      const at = toThree(eye);
+      if (awake) {
+        rode = [...pose.position];
+        from = at;
+      }
       const lean = leanAt(aspect);
-      pose.yaw = yawAt(me.at, SUN_AZIMUTH, lean);
-      pose.pitch = pitchAt(aspect);
-      pose.fov = fovAt(aspect);
-      pose.roll = 0;
-      pxToM = metresPerPixel(viewH, pose.fov, lean);
+      const yaw = yawAt(me.at, SUN_AZIMUTH, lean);
+      const fov = fovAt(aspect);
+      pose.position = pose.position.map((v, i) => lerp(v, at[i] as number, weight)) as Vec3;
+      pose.yaw = yaw - turn(pose.yaw, yaw) * (1 - weight);
+      pose.pitch = lerp(pose.pitch, pitchAt(aspect), weight);
+      pose.fov = lerp(pose.fov, fov, weight);
+      pose.roll = lerp(pose.roll ?? 0, 0, weight);
+      pxToM = metresPerPixel(viewH, fov, lean);
 
       alignment = alignmentAt(me.at, SUN_AZIMUTH);
+      // on the way in and out the lantern keeps its flame, and nothing is said
+      if (!awake) return;
       const lit = smoothstep(0.25, 0.95, alignment);
       flame += (lit - flame) * (1 - Math.exp(-dtS / (lit > flame ? CATCH_S : DIE_S)));
       tell(dtS);
     },
     // a copy: `hour` is the journey's own table of Sunset, not ours to change
-    light: (hour) => ({ ...hour, road: hour.road * lerp(ROAD_HIDDEN, 1, sunShownAt(me.at, SUN_AZIMUTH)) }),
+    light: (hour) =>
+      share <= 0
+        ? hour
+        : { ...hour, road: hour.road * lerp(1, lerp(ROAD_HIDDEN, 1, sunShownAt(me.at, SUN_AZIMUTH)), share) },
   };
 }

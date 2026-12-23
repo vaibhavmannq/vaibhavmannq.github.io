@@ -19,7 +19,7 @@ import { STOPS } from '../journey/stops';
 import { loadThread, saveThread } from '../journey/thread';
 import { buildTrack, type FrameState, frameAt, stopCentre, type Track } from '../journey/timeline';
 import { STOP_IDS, type StopId, toThree, type Vec3 } from '../journey/types';
-import { parseHour, softHour, type When, whenAt, whenOf } from '../journey/when';
+import { hourPos, parseHour, softHour, type When, whenAt, whenOf } from '../journey/when';
 import { installLoadingScreen, type LoadingScreen, loadingOn } from '../loading/screen';
 import { CAPTION_DELAY, mountFlightUi } from '../overlay/flightUi';
 import { mountHourUi } from '../overlay/hourUi';
@@ -36,6 +36,7 @@ import { createPipeline, type Pipeline } from '../render/pipeline';
 import { primeLibraryFunctions } from '../render/prime';
 import { createSound } from '../sound/engine';
 import { mountSoundToggle, soundRefused } from '../sound/toggle';
+import { HELD_HOUR, JOIN_REST, joinWeight, rideInHour, rideOutHour, TO_ROCK_M } from '../walk/join';
 import { askForLight, nearTapsFor } from '../world/baked';
 import { compileThenAdd, earlySea, loadBase, shadowRoles } from '../world/build';
 import { type CardMeta, cardAtlasTexture, cloudMapTexture, createCloudCards, fillCloudMap } from '../world/cloudCards';
@@ -177,6 +178,9 @@ export async function boot(): Promise<App> {
   const params = readParams(location.search);
   // `?walk` (src/walk/): its code is its own chunk, asked for only here; null for every other visit
   const walkKit = params.walk ? await import('../walk/walk') : null;
+  /** the walk is all there is (`?walk`); with `?walk=ride` it is the arch's place in the whole Coast (walk/join.ts) */
+  const alone = params.walk === 'alone';
+  const joined = params.walk === 'ride';
   // the rest boost (Task 14b): on since the owner chose it on his phone (s31, D57); `?boost=off` turns it off (`?rest=`
   // is the rest a flight opens at)
   const restBoost = new RestBoost(new URLSearchParams(location.search).get('boost') !== 'off');
@@ -186,13 +190,14 @@ export async function boot(): Promise<App> {
   // loading screen waited for Golden's parts, they waited for the screen to go, and only its 45 s cap let the visitor in
   // (47 s on the owner's phone; 11 s at Golden)
   const openQ = new URLSearchParams(location.search);
-  const openAt = walkKit ? walkKit.WALK_REST : openingRest(location.search, location.hash);
+  const openAt = walkKit && alone ? walkKit.WALK_REST : openingRest(location.search, location.hash);
   const openU = stopCentre(track, OWN_HOUR[openAt] ?? 0);
   /** the stops whose parts the first view waits for, past the one it stands at: the rest's places and the link's hour */
   const openStops: StopId[] = [...(REST_STOPS[openAt] ?? [])];
-  const openHour = walkKit ? walkKit.WALK_HOUR : parseHour(openQ.get('hour'));
+  const openHour =
+    walkKit && (alone || (joined && openAt === JOIN_REST)) ? walkKit.WALK_HOUR : parseHour(openQ.get('hour'));
   // (the walk's hour lends the arch its light only: the parts Sunset's own meadow shows are not in its view)
-  if (openHour !== null && !walkKit)
+  if (openHour !== null && !(walkKit && openAt === JOIN_REST))
     for (const h of [Math.floor(openHour), Math.ceil(openHour)]) openStops.push(STOP_IDS[h] ?? 'golden');
   let appRef: App | null = null;
   // Sound (plan M8 Task 9): silent until the visitor presses the toggle; it follows the places with or without a GPU.
@@ -228,10 +233,14 @@ export async function boot(): Promise<App> {
   // the code before its own had run; now that code finds it arrived, or on its way (loader.ts fetchEarly). Nothing is
   // built sooner or in another order.
   const askForFiles = (p: Pipeline) => {
-    const files = openingFiles(manifest.base, wantedParts, walkKit !== null);
+    const files = openingFiles(manifest.base, wantedParts, alone);
     const firstIn = fetchEarly(files.first);
     const landIn = fetchEarly(files.then, firstIn);
-    lightAsked = askForLight(walkKit ? 'sunset' : openStop, STOP_IDS, firstIn);
+    lightAsked = askForLight(
+      openHour === HELD_HOUR && walkKit && openAt === JOIN_REST ? 'sunset' : openStop,
+      STOP_IDS,
+      firstIn,
+    );
     lightAsked.catch(() => undefined); // its failure is handled where it is awaited (loadBase)
     const scans = scansFor(gpuHints(p)) ? SURFACE_FILES : [];
     void fetchEarly(
@@ -463,7 +472,7 @@ export async function boot(): Promise<App> {
   // and First light's shallows compile after the loading screen, before the far wave (with the spots' glints, which
   // belonged to the walks: Phase C decides whether they go).
   // (s66: the ones a link's place or hour shows join with the near wave instead, or the screen would wait for them)
-  const joinNear = () => compileThenAdd(app, walk?.lantern ?? lantern, 'lantern');
+  const joinNear = () => compileThenAdd(app, (alone && walk?.lantern) || lantern, 'lantern');
   const lateParts = [
     ['lanterns', duskLanterns],
     ['projectLanterns', projectLanterns],
@@ -472,7 +481,10 @@ export async function boot(): Promise<App> {
   const joinLinked = () =>
     Promise.all(lateParts.filter(([n]) => wantedParts.includes(n)).map(([n, part]) => compileThenAdd(app, part, n)));
   const joinLate = () =>
-    Promise.all(lateParts.filter(([n]) => !wantedParts.includes(n)).map(([n, part]) => compileThenAdd(app, part, n)));
+    Promise.all([
+      ...lateParts.filter(([n]) => !wantedParts.includes(n)).map(([n, part]) => compileThenAdd(app, part, n)),
+      ...(joined && walk ? [compileThenAdd(app, walk.lantern, 'walkLantern')] : []),
+    ]);
   // s65: the window's size kept from its resize event: `innerWidth` read in the frame after a style write forced a
   // style and layout pass (8-28 ms on the phone while the hour moved)
   const view = { w: window.innerWidth, h: window.innerHeight };
@@ -552,7 +564,8 @@ export async function boot(): Promise<App> {
   // finger on the water, a little steer, holding to slow, and the keys that go on, back and pause
   const input = createInput({
     isControl,
-    active: () => !walk && (!!flight || !!stillsWalk),
+    active: () => !(alone && walk) && (!!flight || !!stillsWalk),
+    arrowsTaken: () => walk?.awake === true,
     moving: () => flight?.phase === 'moving',
     goOn: () => goOn(),
     back: () => goBack(),
@@ -584,7 +597,11 @@ export async function boot(): Promise<App> {
     'pointerdown',
     (event) => {
       tappedProject = -1;
-      if (walk || !worldLayer?.contains(event.target as Node) || (event.pointerType === 'mouse' && event.button !== 0))
+      if (
+        walk?.awake ||
+        !worldLayer?.contains(event.target as Node) ||
+        (event.pointerType === 'mouse' && event.button !== 0)
+      )
         return;
       const touch = event.pointerType === 'touch';
       // in the capture phase, so it reads the fade before flightUi's own listener lifts it
@@ -662,7 +679,7 @@ export async function boot(): Promise<App> {
   // with no GPU the ordinary stills walk shows instead
   const walk =
     walkKit && pipeline
-      ? walkKit.createWalk(document.querySelector('.flight-ui') as HTMLElement, sound, caps.reducedMotion)
+      ? walkKit.createWalk(document.querySelector('.flight-ui') as HTMLElement, sound, caps.reducedMotion, joined)
       : null;
   // s49 (owner: "if you tap while it's loading it will automatically take you to the next scene"): nothing moves the
   // flight while the loading screen is up (a tap on it, or a key)
@@ -756,7 +773,8 @@ export async function boot(): Promise<App> {
   const HOUR_HELD = openHour;
   let hourLetGo = HOUR_HELD === null;
   // s64 (Stage 3 T7-T8): the hour bar at a rest (overlay/hourUi.ts); not in the stills walk (no world to light)
-  const hourUi = stillsWalk || walk ? null : mountHourUi(document.querySelector('.flight-ui') as HTMLElement);
+  const hourUi =
+    stillsWalk || (walk && alone) ? null : mountHourUi(document.querySelector('.flight-ui') as HTMLElement);
   /** the hour the bar holds this frame (null: home, the journey's own) */
   let dialHour: number | null = null;
   // the postcard's shutter (s66, T14; overlay/postcard.ts): a few frames drawn at full size, the last one copied
@@ -782,7 +800,21 @@ export async function boot(): Promise<App> {
       ? whenAt(HOUR_HELD)
       : dialHour !== null
         ? whenAt(softHour(dialHour)) // the light lingers near each named hour (owner, D104: `?hc=b` over linear)
-        : whenOf(st);
+        : walk && joined
+          ? joinedWhen(st)
+          : whenOf(st);
+  /** `?walk=ride`: the journey's hour with Sunset held to the walk and the evening after it (walk/join.ts). Not `held`:
+   * no hand is on it, so Dusk's lanterns still light one by one as the ride passes them. */
+  const joinedWhen = (st: FrameState): When => {
+    const own = whenOf(st);
+    const h = hourPos(own);
+    const rests = app.flightCtl?.rests;
+    const [here, falls] = [rests?.[JOIN_REST], rests?.[JOIN_REST + 1]];
+    const s = flightFrame?.s;
+    if (s === undefined || here === undefined || falls === undefined || s >= falls) return own;
+    const to = s > here ? rideOutHour((s - here) / (falls - here)) : rideInHour(h);
+    return to === h ? own : { ...whenAt(to), held: false };
+  };
   // s65 (phone trace while dragging the hour): `--hour` on <html> restyled the whole page every frame the hour moved
   // (moves too), 4 ms on the phone; it goes only on the two subtrees that read it (the controls, the sound button), and
   // a change under 3 levels a channel waits up to 150 ms (no step shows)
@@ -805,6 +837,13 @@ export async function boot(): Promise<App> {
     tintAt = nowMs;
     for (const el of tintScopes) el.style.setProperty('--hour', tint);
   };
+  /** the hours the ride out of the walk turns through (walk/join.ts), the one shown first */
+  const EVENING = [1, 2, 3, 4] as const;
+  /** metres the ride is past the walk's rest (`?walk=ride`); before it, less than 0 */
+  const walkPast = () =>
+    flightFrame && app.flightCtl
+      ? flightFrame.s - (app.flightCtl.rests[JOIN_REST] as number)
+      : Number.NEGATIVE_INFINITY;
   const frame = (nowMs: number, dtS: number): WorldFrame => {
     if (!flight && app.heightAt) {
       const table = buildTable(flightKeys(), app.heightAt, (at) => uOfAt(track, at), 0.5, lightFlow(track));
@@ -831,12 +870,13 @@ export async function boot(): Promise<App> {
           flight.hold();
           const id = fadeSeen;
           const stops = REST_STOPS[to] ?? [];
+          const skiesOf: readonly StopId[] = joined && to === JOIN_REST ? ['sunset'] : stops;
           const built = async () => {
             while (flight?.fadeId === id && stops.some((st) => missingAt(placeParts(), app.joined, st).length > 0))
               await new Promise((r) => setTimeout(r, 100));
           };
           void Promise.race([
-            Promise.all([built(), ...stops.map((st) => placeReady(STOP_IDS.indexOf(st)))]).catch(() => undefined),
+            Promise.all([built(), ...skiesOf.map((st) => placeReady(STOP_IDS.indexOf(st)))]).catch(() => undefined),
             new Promise((r) => setTimeout(r, 4000)),
           ]).then(() => {
             if (flight?.fadeId === id) flight.release();
@@ -863,10 +903,16 @@ export async function boot(): Promise<App> {
       }
       // a link's hour (`?hour=`, a postcard) is held until the bar opens at it (s66); out of the range it stays held
       const open = !hourLetGo && HOUR_HELD !== null && hourUi.offers(restNow, HOUR_HELD) ? HOUR_HELD : undefined;
-      const calm = restNow >= 0 && (hourLetGo || open !== undefined) && nowMs - restSince >= CAPTION_DELAY;
+      const calm =
+        restNow >= 0 &&
+        !(walk && joined && restNow === JOIN_REST) &&
+        (hourLetGo || open !== undefined) &&
+        nowMs - restSince >= CAPTION_DELAY;
       dialHour = hourUi.frame(dtS, calm ? { rest: restNow, open } : null, hourReady);
       if (calm && !hourUi.opening()) hourLetGo = true;
-      const keep = hourUi.wanted();
+      // the ride out of the walk turns through four hours: their skies come in while the visitor walks
+      const evening = walk && joined && flightFrame?.rest === JOIN_REST && flightFrame.phase !== 'fading';
+      const keep = evening ? EVENING : hourUi.wanted();
       const key = keep.join(',');
       if (key !== keptSkies) {
         keptSkies = key;
@@ -879,7 +925,7 @@ export async function boot(): Promise<App> {
     setHourTint(when, nowMs);
     const timeS = (nowMs - startedAt) / 1000;
     const pose = poseAt(state, paths, camera.aspect, timeS, caps.reducedMotion);
-    head = look.update(flightResting() && !caps.reducedMotion, dtS);
+    head = look.update(flightResting() && !caps.reducedMotion && !walk?.awake, dtS);
     pose.yaw += head.yaw;
     pose.pitch += head.pitch;
     if (flightFrame) {
@@ -890,7 +936,14 @@ export async function boot(): Promise<App> {
       pose.fov = flightFrame.pose.fov;
       pose.roll = flightFrame.pose.roll ?? 0;
     }
-    walk?.look(pose, dtS, timeS, camera.aspect);
+    if (walk && joined && flight && flightFrame) {
+      // the ride in begins the walk again; awake once the ride has settled
+      if (flightFrame.phase === 'moving' && flightFrame.rest < JOIN_REST) walk.restart();
+      walk.wake(flightFrame.phase === 'resting' && flightFrame.rest === JOIN_REST && !loadingUp());
+    }
+    const past = walkPast();
+    if (joined && past > 0) walk?.leave(pose, past / TO_ROCK_M, camera.aspect);
+    else walk?.look(pose, dtS, timeS, camera.aspect, joined ? joinWeight(-past) : 1);
     aimCamera(camera, pose);
     // a cut (a jump, a snap, a new drawing size) throws away the temporal history (Task 8, Review Focus 1, 2)
     if (lastPose && cutBetween(lastPose, pose, tierChanged)) pipeline?.resetHistory();
@@ -1147,7 +1200,7 @@ export async function boot(): Promise<App> {
       joinLate,
       seaEarly,
       { here: openStops, before: REST_STOPS[openAt - 1] ?? [], after: REST_STOPS[openAt + 1] ?? [] },
-      walk !== null,
+      alone && walk !== null,
       lightAsked,
     )
       .then(() => {

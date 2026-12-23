@@ -2,7 +2,7 @@
    sound button stay. */
 html.is-walk .flight-caption,
 html.is-walk .flight-dots,
-html.is-walk .flight-bar {
+html.is-walk:not(.is-walk-joined) .flight-bar {
   display: none;
 }
 
@@ -45,6 +45,21 @@ html.is-walk.is-walk-held .world {
 .walk-line {
   bottom: max(5.75rem, calc(env(safe-area-inset-bottom) + 4.75rem));
   font-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.7rem);
+}
+
+/* one place of the whole Coast (`?walk=ride`): Back and Go on stay, the shore's line sits where the hour's bar does at the
+   other rests, and the words above it */
+html.is-walk-joined .walk-shore {
+  bottom: max(calc(2.25rem + 58px), calc(env(safe-area-inset-bottom) + 1.25rem + 58px));
+  width: min(240px, 62vw);
+}
+
+html.is-walk-joined .walk-word {
+  bottom: max(10rem, calc(env(safe-area-inset-bottom) + 9rem));
+}
+
+html.is-walk-joined .walk-line {
+  bottom: max(9.75rem, calc(env(safe-area-inset-bottom) + 8.75rem));
 }
 
 /* where you stand on the shore: a hairline and a dot, 44 px tall to the finger */

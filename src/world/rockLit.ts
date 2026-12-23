@@ -38,7 +38,10 @@ type V3 = Node<'vec3'>;
  * - `bounce`: light off the water on the lowest metres.
  * - `rim`: a thin edge where a face turns side-on against the glow.
  */
-const asked = new URLSearchParams(globalThis.location?.search ?? '').get('lit');
+const query = new URLSearchParams(globalThis.location?.search ?? '');
+/** the walk's own strength (owner, from the three compared: "go with soft light"); `?lit` still sets another */
+export const SOFT = '0.65';
+const asked = query.get('lit') ?? (query.has('walk') ? SOFT : null);
 /**
  * `?lit=0.6`: how strong, 0..1.5 (`?lit` alone is 1). The cool sky side falls faster than the warm edges: full, it can
  * read as light from the viewer's side, while the edges are what says the sun is behind the rock.

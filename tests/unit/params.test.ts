@@ -13,7 +13,7 @@ describe('URL flags (spec §17)', () => {
       up: false,
       sharp: 0.5,
       aa: null,
-      walk: false,
+      walk: null,
     });
   });
 
@@ -53,8 +53,9 @@ describe('URL flags (spec §17)', () => {
     expect(readParams('?up=0&sharp=3')).toMatchObject({ up: false, sharp: 1 });
   });
 
-  it('reads ?walk (the shore walk)', () => {
-    expect(readParams('?walk').walk).toBe(true);
+  it('reads ?walk (the shore walk alone) and ?walk=ride (inside the whole Coast)', () => {
+    expect(readParams('?walk').walk).toBe('alone');
+    expect(readParams('?walk=ride').walk).toBe('ride');
     expect(readParams('?walk&tier=low').tier).toBe(0);
   });
 });

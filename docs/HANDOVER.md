@@ -88,6 +88,7 @@ The built site never does this. Measured 2026-09-25.
 | `?bare` | hide the text layer: the scene alone, for `npm run capture` |
 | `?hud` / `?gui` | frame-rate HUD (with the measured display refresh) / dev controls |
 | `?lit` / `?lit=0.6` | (with a strength, 0–1.5) the arch and stacks lit for form at the backlit hours (`src/world/rockLit.ts`); off by default, awaiting the owner |
+| `?walk` / `?walk=ride` | the shore walk at the arch alone / the whole Coast with the walk in the arch's place, no cut between them (`src/walk/join.ts`); both use the soft rock light (0.65), the owner's pick |
 
 The owner-review switches of plan 2 (`?pace`, `?march`, `?glints`, `?frame`, `?snap`) are gone: the owner kept
 every new side, and mouse-wheel snapping was never picked, so wheels do not snap.

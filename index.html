@@ -36,7 +36,7 @@
       // L13 (s45): the loading screen is on from the first paint (`?ld=off` skips it; boot.ts drops it with no GPU path)
       if (new URLSearchParams(location.search).get('ld') !== 'off') document.documentElement.dataset.ld = 'on';
       // the walk (`?walk`, src/walk/) opens at the arch, so its loading screen shows the arch, not the beach
-      if (new URLSearchParams(location.search).has('walk')) document.documentElement.dataset.walk = 'on';
+      if (![null, 'ride'].includes(new URLSearchParams(location.search).get('walk'))) document.documentElement.dataset.walk = 'on';
     </script>
   </head>
   <body>

@@ -59,6 +59,8 @@ export interface InputHost {
   goOn(): void;
   back(): void;
   pause(): void;
+  /** ← and → belong to the place just now (the walk): they neither go on nor back */
+  arrowsTaken?(): boolean;
 }
 
 export interface Input {
@@ -142,6 +144,7 @@ export function createInput(host: InputHost): Input {
     if ((e.code === 'Enter' || e.code === 'Space') && host.isControl(e)) return;
     // s64: the hour's keys (overlay/hourUi.ts): Shift + ← / → anywhere, and every arrow on the focused hour bar
     const arrow = e.code.startsWith('Arrow');
+    if (arrow && host.arrowsTaken?.()) return;
     if (arrow && (e.shiftKey || (e.target instanceof Element && e.target.closest('[role="slider"]')))) return;
     if (e.code === 'Space' && host.moving()) {
       e.preventDefault();
