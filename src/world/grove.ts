@@ -246,13 +246,21 @@ export function* bakeGroveSteps(grove: Grove, groundAt: HeightAt): Generator<voi
     }
     if (!shrub) crowns.push([c0, v]);
   }
-  cards.sort((a, b) => a.rank - b.rank);
+  // by rank, a share of the ranks at a time (0..1, spread evenly): sorted in one go, the plateau's woods held the page
+  // for 0.1 s with the world already showing
+  const shares: { rank: number; v: number }[][] = Array.from({ length: Math.ceil(cards.length / 4000) }, () => []);
+  for (const card of cards) shares[Math.floor(card.rank * shares.length)]?.push(card);
+  yield;
   const index = new Uint32Array(wood.length + cards.length * 6);
   index.set(wood);
   let k = wood.length;
-  for (const { v: c } of cards) {
-    index.set([c, c + 1, c + 2, c, c + 2, c + 3], k);
-    k += 6;
+  for (const share of shares) {
+    yield;
+    share.sort((a, b) => a.rank - b.rank);
+    for (const { v: c } of share) {
+      index.set([c, c + 1, c + 2, c, c + 2, c + 3], k);
+      k += 6;
+    }
   }
   return { position, normal, uv: uvs, aux, index, woodIndexCount: wood.length, crowns, kept };
 }
@@ -508,17 +516,28 @@ export function capsInPlay(state: Pick<FrameState, 'kind' | 'a' | 'b'>): boolean
 /** Leaf cards a scrub cap draws, of its shrub's (they stand 50–500 m away, against the sky): the outline needs fewer. */
 export const CAP_CARD_SHARE = 0.35;
 
+/** The caps' bake as steps (`bakeGroveSteps`), for `createCaps`. */
+export function bakeCapsSteps(
+  grove: Pick<GrovePart, 'protos'>,
+  instances: Float32Array,
+): Generator<void, GroveGeometry> {
+  const z = new Map<string, number>();
+  for (let i = 0; i < instances.length; i += 10)
+    z.set(`${instances[i + 1]},${instances[i + 2]}`, instances[i + 3] as number);
+  // bakeGrove stands each plant on `groundAt` less its sink: here the ground is the rock top caps.ts found
+  return bakeGroveSteps({ instances, protos: grove.protos }, (x, y) => z.get(`${x},${y}`) ?? 0);
+}
+
 /**
  * Scrub caps on the stacks and the arch (plan M4 Task 3; caps.ts places them): the grove's shrub in a second geometry
  * drawn with the grove's own material (no new material, no new shader) wherever the stacks are in play. Wood none
  * (the shrub is all cards); a tier's leaf share applies to CAP_CARD_SHARE of the cards. In the mirror, as the grove.
  */
-export function createCaps(grove: GrovePart, instances: Float32Array): WorldPart {
-  const z = new Map<string, number>();
-  for (let i = 0; i < instances.length; i += 10)
-    z.set(`${instances[i + 1]},${instances[i + 2]}`, instances[i + 3] as number);
-  // bakeGrove stands each plant on `groundAt` less its sink: here the ground is the rock top caps.ts found
-  const g = bakeGrove({ instances, protos: grove.protos }, (x, y) => z.get(`${x},${y}`) ?? 0);
+export function createCaps(
+  grove: GrovePart,
+  instances: Float32Array,
+  g = runAll(bakeCapsSteps(grove, instances)),
+): WorldPart {
   const geometry = groveGeometry(g);
   // s63 T8 (your video, the s51 crest: a fringe at high, a few specks at low): at reduced resolution the leaf atlas is
   // read a mip coarser and a far shrub's averaged alpha falls under the grove's cut; the crest's own copy cuts lower
@@ -753,6 +772,33 @@ export function scrubInstances(
   return Float32Array.from(out);
 }
 
+/** How a stop's own plants are drawn (`createGroveProps`). */
+export interface PropsLook {
+  mirror?: boolean;
+  /** one model's crown trimmed for these plants only (trimCrown; Sunset's framing tree, Task 16d) */
+  crown?: { model: number; trim: CrownTrim };
+  /** s63: where they show, if not their stop and its two flights (move 3's plateau woods: that flight only) */
+  shown?: (s: FrameState) => boolean;
+  /** s67: only ever seen from tens of metres: the light models (farProto) */
+  far?: boolean;
+}
+
+/** The bake of a stop's own plants as steps (`bakeGroveSteps`), for `createGroveProps`; `crown`, `far` as there. */
+export function bakePropsSteps(
+  grove: Pick<GrovePart, 'protos'>,
+  instances: Float32Array,
+  groundAt: HeightAt,
+  crown?: { model: number; trim: CrownTrim },
+  far = false,
+): Generator<void, GroveGeometry> {
+  const protos = far
+    ? grove.protos.map((p, k) => farProto(p, k === 3))
+    : crown
+      ? grove.protos.map((p, k) => (k === crown.model ? trimCrown(p, crown.trim) : p))
+      : grove.protos;
+  return bakeGroveSteps({ instances, protos, woodRim: crown ? WOOD_RIM : 0 }, groundAt);
+}
+
 /**
  * Trees placed in the browser for one stop (plan M8: Sunset's framing tree, Task 3; Night's rim, Task 7), drawn with
  * the grove's material (no download, no new material), only at that stop and its two flights. In the mirror unless
@@ -771,13 +817,8 @@ export function createGroveProps(
   shown?: (s: FrameState) => boolean,
   /** s67: only ever seen from tens of metres: the light models (farProto) */
   far = false,
+  g = runAll(bakePropsSteps(grove, instances, groundAt, crown, far)),
 ): WorldPart {
-  const protos = far
-    ? grove.protos.map((p, k) => farProto(p, k === 3))
-    : crown
-      ? grove.protos.map((p, k) => (k === crown.model ? trimCrown(p, crown.trim) : p))
-      : grove.protos;
-  const g = bakeGrove({ instances, protos, woodRim: crown ? WOOD_RIM : 0 }, groundAt);
   const geometry = groveGeometry(g);
   const mesh = new Mesh(geometry, grove.material);
   mesh.name = name;
