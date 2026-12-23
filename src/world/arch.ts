@@ -29,6 +29,7 @@ import { ARCH_SEEN_FROM, ARCH_SEEN_ON } from './headland';
 import { noise3 } from './noise';
 import type { WorldPart } from './part';
 import { type FreshWater, seaWetNode, tideBands } from './rock';
+import { type RockLit, rockLit } from './rockLit';
 import { mixSurface, surfaceAt, surfaces, toViewNormal, W2 } from './surface';
 
 type F = Node<'float'>;
@@ -101,6 +102,8 @@ export interface RimKey {
   silhouette?: Node<'float'>;
   /** 0..1: Night's walls as dark rock (light.ts; hours.ts NIGHT_WALLS); absent, the rock keeps today's look */
   nightWalls?: Node<'float'>;
+  /** `?lit`: the light that gives the rock form (rockLit.ts); absent, nothing of it is built */
+  lit?: RockLit;
 }
 
 /**
@@ -428,6 +431,8 @@ export function createRockMaterial(
     // Blue hour's rim of last light toward the glow (s36, Task 19d): no sun to draw the rim above, so its own term
     if (sil && BLUE_SILHOUETTE.rim > 0)
       glow = glow.add(silhouetteRim(sil, key.keyDir, float(SIL_RIM_GAIN * BLUE_SILHOUETTE.rim))) as V3;
+    if (key.lit)
+      glow = glow.add(rockLit(key.lit, color as V3, vs(shade as F), { facet, hash: h as F, wall, px: px as F })) as V3;
   }
   if (aurora || key) material.emissiveNode = glow;
   // Blue hour's silhouettes: less of the scene's distance fog on near rock (the fog is the scene's, boot.ts; the
