@@ -1,7 +1,7 @@
+import { worldUrl } from '../assets/worldUrl';
 import { HOURS } from '../journey/hours';
 import { SHOTS } from '../journey/shots';
 import { STOP_IDS, type StopId, toThree, type Vec3 } from '../journey/types';
-import { WORLD } from '../shared/base';
 import { fallsPan, type Levels, LOOPS, type LoopId, mix } from './mixer';
 
 /**
@@ -66,7 +66,7 @@ const BELL_RISE_S = 0.09;
 
 const stopEye = (id: StopId): Vec3 => toThree([SHOTS[id].cam[0], SHOTS[id].cam[1], SHOTS[id].eyeZ]);
 
-export function createSound(base = `${WORLD}sound/`): Sound {
+export function createSound(): Sound {
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
   let pan: StereoPannerNode | null = null;
@@ -114,7 +114,7 @@ export function createSound(base = `${WORLD}sound/`): Sound {
     const order = [...LOOPS].sort((x, y) => first[y] - first[x]);
     for (const id of order) {
       try {
-        const res = await fetch(`${base}${id}.m4a`);
+        const res = await fetch(worldUrl(`sound/${id}.m4a`));
         if (!res.ok) continue;
         const buffer = await c.decodeAudioData(await res.arrayBuffer());
         const src = c.createBufferSource();

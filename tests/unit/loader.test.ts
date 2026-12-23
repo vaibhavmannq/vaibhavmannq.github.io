@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchFile } from '../../src/assets/loader';
+import { fetchEarly, fetchFile } from '../../src/assets/loader';
+import { worldUrl } from '../../src/assets/worldUrl';
 
 /** A response whose bytes arrive one chunk every `everyMs` (never, for a hung connection). */
 function slowly(chunks: string[], everyMs: number, signal?: AbortSignal | null): Response {
@@ -74,5 +75,55 @@ describe('fetching a world file', () => {
     await vi.advanceTimersByTimeAsync(2_000);
     expect(await (await got).text()).toBe('land');
     expect(fake).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('asking for a file ahead of its use', () => {
+  afterEach(() => void vi.unstubAllGlobals());
+  const stub = (answer: (url: string) => Promise<Response> | Response) => {
+    const fake = vi.fn(async (url: string) => answer(url));
+    vi.stubGlobal('fetch', fake);
+    return fake;
+  };
+
+  it('fetches once: the reader takes the download already on its way, a later one asks again', async () => {
+    const fake = stub((url) => new Response(url));
+    await fetchEarly([{ path: 'a.bin' }]);
+    expect(fake).toHaveBeenCalledTimes(1);
+    expect(await (await fetchFile(worldUrl('a.bin'))).text()).toBe(worldUrl('a.bin'));
+    expect(fake).toHaveBeenCalledTimes(1);
+    await fetchFile(worldUrl('a.bin'));
+    expect(fake).toHaveBeenCalledTimes(2);
+  });
+
+  it('waits its turn, but not once its reader has come, and is still fetched once', async () => {
+    const fake = stub(() => new Response(''));
+    let first = () => {};
+    const all = fetchEarly([{ path: 'b.bin' }], new Promise<void>((r) => (first = r)));
+    await Promise.resolve();
+    expect(fake).toHaveBeenCalledTimes(0);
+    await fetchFile(worldUrl('b.bin'));
+    first();
+    await all;
+    expect(fake).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives a failure to the reader, and to nobody else', async () => {
+    stub(() => new Response('', { status: 404 }));
+    await fetchEarly([{ path: 'c.bin' }], Promise.reject(new Error('the wave before'))); // neither rejects
+    await expect(fetchFile(worldUrl('c.bin'))).rejects.toThrow('404');
+  });
+
+  it('a file waiting its turn on a slow line is not given up while others arrive', async () => {
+    vi.useFakeTimers();
+    const fake = vi.fn(async (url: string, init?: RequestInit) =>
+      url === '/big' ? slowly(Array(30).fill('x'), 1000, init?.signal) : slowly(['y'], 30_000, init?.signal),
+    );
+    vi.stubGlobal('fetch', fake);
+    const both = Promise.all([fetchFile('/big'), fetchFile('/small')]);
+    await vi.runAllTimersAsync();
+    expect(await (await both)[1].text()).toBe('y');
+    expect(fake).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
   });
 });

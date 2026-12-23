@@ -4,9 +4,12 @@ shape.bin   128^3 RGBA8: R Perlin-Worley (billowy base), G/B/A Worley fbm at 4, 
 detail.bin   32^3 RGBA8: R/G/B Worley fbm at 4, 8, 16 cells (wispy edges), A unused
 weather.bin 512^2 RGBA8 (s44): R Perlin fbm at 4 cells (cover), G Perlin fbm at 16 cells (streaks, read stretched),
             B inverted Worley at 24 cells (altocumulus cells), A Worley fbm at 48 cells (fine break-up)
-Run: python tools/world/cloud_noise.py  (numpy only; ~1-2 min); `--weather` bakes only weather.bin
+Run: python tools/world/cloud_noise.py  (numpy only; ~1-2 min); `--weather` bakes only weather.bin; `--pack` only packs
+the weather.bin that is there again
+weather-packed.bin: weather.bin with nothing lost, at half the size (`pack`); the browser unpacks it
 """
 import os
+import zlib
 import numpy as np
 
 OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'public', 'world', 'clouds')
@@ -124,12 +127,24 @@ def worley2(n, cells, r):
     return np.clip(1.0 - np.sqrt(best), 0, 1)
 
 
+def pack():
+    """weather-packed.bin: weather.bin in half the bytes, nothing lost (volClouds.ts unpackPlanes undoes it). The four
+    channels one after the other, each texel less left + upper - upper-left (bytes that wrap), then zlib."""
+    rgba = np.fromfile(os.path.join(OUT, 'weather.bin'), np.uint8).reshape(512, 512, 4)
+    planes = rgba.transpose(2, 0, 1)
+    padded = np.pad(planes, ((0, 0), (1, 0), (1, 0)))
+    left, upper, corner = padded[:, 1:, :-1], padded[:, :-1, 1:], padded[:, :-1, :-1]
+    with open(os.path.join(OUT, 'weather-packed.bin'), 'wb') as f:
+        f.write(zlib.compress((planes - left - upper + corner).tobytes(), 9))
+
+
 def weather():
     r = np.random.default_rng(4401)
     n = 512
     w = np.stack([perlin2_fbm(n, 4, r), perlin2_fbm(n, 16, r, 5), worley2(n, 24, r),
                   worley2(n, 48, r) * 0.625 + worley2(n, 96, r) * 0.25 + worley2(n, 192, r) * 0.125], -1)
     to8(w).tofile(os.path.join(OUT, 'weather.bin'))
+    pack()
     for i in range(4):
         c = w[..., i]
         print('weather', i, 'mean', c.mean().round(3), 'p10', np.percentile(c, 10).round(3), 'p90', np.percentile(c, 90).round(3))
@@ -137,6 +152,9 @@ def weather():
 
 def main():
     os.makedirs(OUT, exist_ok=True)
+    if '--pack' in __import__('sys').argv:
+        pack()
+        return
     if '--weather' in __import__('sys').argv:
         weather()
         return

@@ -40,7 +40,7 @@ test('the end card’s links take focus only once it shows', async ({ page, brow
 
 test('with no manifest, the stills show; with no stills either, a way to try again', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'one engine is enough');
-  await page.route('**/world/manifest.json', (route) => route.fulfill({ status: 404 }));
+  await page.route('**/world/manifest.json*', (route) => route.fulfill({ status: 404 }));
   await page.goto('/?rest=1');
   const shown = page.locator('.rest-still.is-shown');
   await expect(shown).toHaveAttribute('src', /rest-1\.webp$/, { timeout: 10_000 });

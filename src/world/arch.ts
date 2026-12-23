@@ -21,6 +21,7 @@ import {
   vec4,
 } from 'three/tsl';
 import { BufferAttribute, BufferGeometry, Mesh, MeshStandardNodeMaterial, type Node } from 'three/webgpu';
+import { expectBytes } from '../assets/loader';
 import type { ArchMeta } from '../assets/manifest';
 import { BLUE_SILHOUETTE, NIGHT_WALL_LOOK } from '../journey/hours';
 import type { FrameState } from '../journey/timeline';
@@ -54,6 +55,7 @@ export interface ArchParts {
 /** Reads arch.bin (layout: tools/world/blender/export_parts.py `export_arch`). */
 export function decodeArch(buf: ArrayBuffer, meta: ArchMeta): ArchParts {
   const n = meta.verts;
+  expectBytes(meta.file, buf.byteLength, n * 12 + meta.tris * 3 * meta.indexBytes);
   const raw = new Int16Array(buf, 0, n * 3);
   const position = Float32Array.from(raw, (q) => q / meta.scale);
   let at = n * 6;

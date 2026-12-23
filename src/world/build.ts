@@ -4,13 +4,13 @@
  */
 import { type Texture, TextureLoader } from 'three/webgpu';
 import type { App } from '../app/boot';
-import { type FetchOptions, fetchBinary, fetchFile, fetchJson, OPTIONAL } from '../assets/loader';
+import { expectBytes, type FetchOptions, fetchBinary, fetchFile, fetchJson, OPTIONAL } from '../assets/loader';
+import { worldUrl } from '../assets/worldUrl';
 import { SHOTS } from '../journey/shots';
 import { STOPS } from '../journey/stops';
 import { STOP_IDS, type StopId } from '../journey/types';
 import { gpuHints } from '../quality/gpu';
 import { TIERS } from '../quality/tiers';
-import { WORLD } from '../shared/base';
 import { runSliced } from '../shared/slice';
 import { createArch, createRockMaterial, decodeArch, type RimKey } from './arch';
 import { type AuroraData, createAurora } from './aurora';
@@ -39,6 +39,7 @@ import {
   createDrawnHeightSampler,
   createHeightSampler,
   createSurfaceSampler,
+  type GridMeta,
   type Patch,
   patchCut,
   withPatch,
@@ -183,12 +184,19 @@ const HEADLAND_PACK = ['arch', 'stacks', 'plankton'];
 
 /** A picture as a texture, its file fetched as every other file is (tried again, never waited for in silence). */
 async function loadTexture(path: string, options?: FetchOptions): Promise<Texture> {
-  const url = URL.createObjectURL(await fetchFile(WORLD + path, options));
+  const url = URL.createObjectURL(await fetchFile(worldUrl(path), options));
   try {
     return await new TextureLoader().loadAsync(url);
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+/** The land's heights; rejects, as when they do not come, if they are not the grid the manifest names. */
+async function fetchHeights(grid: GridMeta): Promise<ArrayBuffer> {
+  const buf = await fetchBinary('base/heights.bin');
+  expectBytes('base/heights.bin', buf.byteLength, grid.nx * grid.ny * 2);
+  return buf;
 }
 
 export interface EarlySea {
@@ -201,9 +209,9 @@ export interface EarlySea {
  * cold). Three loads each, back to back: the world whole 1.6-2.9 s sooner. Rejects when the heights will not come (there is no
  * land without them); null when only the sea failed, which stage B then tries again. */
 export async function earlySea(app: App, light: LightUniforms): Promise<EarlySea | null> {
-  const heightsBuf = await fetchBinary('base/heights.bin');
+  const meta = app.manifest.base;
+  const heightsBuf = await fetchHeights(meta.heights);
   try {
-    const meta = app.manifest.base;
     const heightMap = heightTexture(new Uint16Array(heightsBuf), meta.heights);
     const sea = createSea(heightMap, meta.heights, light, TIERS[app.tier], SEA_MODE);
     // compiled now, joined by stage B as before (its compile there then finds the programs built)
@@ -254,11 +262,15 @@ export async function loadBase(
   // heights as it loads. `?patch=off` and a failed fetch leave the 8 m ground whole.
   const patchMetas = app.manifest.base.patches ?? [];
   const patchesLoaded: Promise<Patch[]> = Promise.all(
-    patchMetas.map(async (p) => ({ q: new Uint16Array(await fetchBinary(p.file, OPTIONAL)), meta: p })),
+    patchMetas.map(async (p) => {
+      const buf = await fetchBinary(p.file, OPTIONAL);
+      expectBytes(p.file, buf.byteLength, p.nx * p.ny * 2);
+      return { q: new Uint16Array(buf), meta: p };
+    }),
   ).catch(() => []);
   const bakedMaps = (async () => {
     // the opening hour's pair before the first view, the other hours after it (Task 11e: −2.6 MB on a first visit)
-    const m = await loadBakedMaps(WORLD, yieldTask, onlyHere ? 'sunset' : opening(), STOP_IDS);
+    const m = await loadBakedMaps(yieldTask, onlyHere ? 'sunset' : opening(), STOP_IDS);
     const first = m.order[0];
     const layer = first ? await m.loadHour(first) : -1;
     // the first upload must carry every layer (the empty ones are lit everywhere), not only the one just filled
@@ -275,7 +287,7 @@ export async function loadBase(
   };
   // the first three are the land itself: without one of them this rejects, and boot shows the stills
   const [heightsBuf, ringBuf, colour, dressingBuf, auroraData, groundTex] = await Promise.all([
-    seaFirst ? seaFirst.heightsBuf : fetchBinary('base/heights.bin'),
+    seaFirst ? seaFirst.heightsBuf : fetchHeights(app.manifest.base.heights),
     fetchBinary('base/ring.bin'),
     loadTexture('base/colour.webp'),
     dressingMeta ? fetchBinary(dressingMeta.file, OPTIONAL).catch(without('dressing')) : null,
@@ -289,6 +301,7 @@ export async function loadBase(
         ),
   ]);
   const meta = app.manifest.base;
+  expectBytes('base/ring.bin', ringBuf.byteLength, meta.ring.nr * meta.ring.na * 2);
   const heights = new Uint16Array(heightsBuf);
   const patches = await patchesLoaded;
   performance.mark('b:fetched');
@@ -308,8 +321,7 @@ export async function loadBase(
     patchParts.push(await runSliced(baseGeometrySteps(p.q, p.meta, meta.heights), SLICE_MS, yieldTask));
   // s44, audit item 2: the scanned surfaces arrive before the materials that read them are built; S2 (s45): only on
   // discrete graphics (without them loaded every material builds as before the scans)
-  if (scansFor(gpuHints(app.pipeline)))
-    await loadSurfaces(`${WORLD}surfaces/`).catch((e) => console.warn('surfaces', e));
+  if (scansFor(gpuHints(app.pipeline))) await loadSurfaces().catch((e) => console.warn('surfaces', e));
   performance.mark('boot:surfaces');
   const heightMap = seaFirst ? seaFirst.heightMap : heightTexture(heights, meta.heights);
   const sea = seaFirst ? seaFirst.sea : createSea(heightMap, meta.heights, light, TIERS[app.tier], SEA_MODE);
@@ -438,8 +450,13 @@ export async function loadBase(
   // The life layer (plan M3 Task 6): gulls, bats, the flock, petals and dew in one sprite draw; First light's fish ring.
   parts.push(['life', createLife(light, surfaceWith(), reducedMotion)]);
   if (dressingMeta && dressingBuf) {
-    const instances = decodeDressing(new Uint16Array(dressingBuf), dressingMeta, meta.heights);
-    parts.push(['dressing', createDressing(instances, heightAt)]);
+    try {
+      expectBytes(dressingMeta.file, dressingBuf.byteLength, (dressingMeta.trees + dressingMeta.scrub) * 8);
+      const instances = decodeDressing(new Uint16Array(dressingBuf), dressingMeta, meta.heights);
+      parts.push(['dressing', createDressing(instances, heightAt)]);
+    } catch (error) {
+      without('dressing')(error);
+    }
   }
   await yieldTask(); // the lantern room may draw between build steps (R216)
   // The four unknowns (M2). Each hides itself wherever its hour or place is not in play.
