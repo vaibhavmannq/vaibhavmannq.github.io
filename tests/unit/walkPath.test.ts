@@ -13,7 +13,9 @@ import {
   eyeAt,
   follow,
   fovAt,
+  GLINT,
   type Glide,
+  leanAt,
   metresPerPixel,
   OPENING,
   openingHalfDeg,
@@ -120,7 +122,8 @@ describe('the alignment', () => {
 
 describe('the sun’s road', () => {
   it('is there in the arch and past the last pillar, not behind rock', () => {
-    expect(sunShownAt(START_M, SUN)).toBe(0);
+    expect(sunShownAt(START_M, SUN)).toBeCloseTo(GLINT, 6); // the glint between the stacks
+    expect(sunShownAt(START_M + 15, SUN)).toBe(0);
     expect(sunShownAt(BEST, SUN)).toBe(1);
     expect(sunShownAt(BEST + 35, SUN)).toBe(0);
     expect(sunShownAt(SHORE_M, SUN)).toBeGreaterThan(0.8);
@@ -140,7 +143,28 @@ describe('the gaze', () => {
   it('keeps the opening in the picture, upright phone too', () => {
     for (const aspect of [16 / 9, 390 / 844]) {
       const halfWide = (Math.atan(Math.tan((fovAt(aspect) * Math.PI) / 360) * aspect) * 180) / Math.PI;
-      for (const m of shore) expect(Math.abs(turn(yawAt(m, SUN), bearingAt(m)))).toBeLessThan(halfWide * 0.75);
+      // its middle; the upright phone leans further toward the sun, so at the far right end (behind the start) it is
+      // nearer the edge than on a wide screen
+      const reach = halfWide * (aspect < 1 ? 0.85 : 0.75);
+      for (const m of shore) expect(Math.abs(turn(yawAt(m, SUN, leanAt(aspect)), bearingAt(m)))).toBeLessThan(reach);
+    }
+  });
+
+  it('opens with both the sun and the whole opening in the picture, on every shape of screen', () => {
+    for (const [w, h] of [
+      [1920, 1080],
+      [1024, 768],
+      [768, 1024],
+      [390, 844],
+      [390, 664],
+      [360, 800],
+    ] as const) {
+      const aspect = w / h;
+      const halfWide = (Math.atan(Math.tan((fovAt(aspect) * Math.PI) / 360) * aspect) * 180) / Math.PI;
+      const yaw = yawAt(START_M, SUN, leanAt(aspect));
+      const bearing = bearingAt(START_M);
+      expect(turn(yaw, SUN), `the sun at ${w} × ${h}`).toBeLessThan(halfWide * 0.9);
+      expect(turn(bearing, yaw) + openingHalfDeg(bearing), `the opening at ${w} × ${h}`).toBeLessThan(halfWide);
     }
   });
 

@@ -444,6 +444,17 @@ html[data-ld] .ld-still {
   }
 }
 
+/* the walk's first view (`?walk`; index.html sets data-walk before the first paint): the screen clears into the same picture */
+html[data-ld][data-walk] .ld-still {
+  background-image: url("/world/stills/walk-ld.webp");
+}
+
+@media (max-aspect-ratio: 4 / 5) {
+  html[data-ld][data-walk] .ld-still {
+    background-image: url("/world/stills/walk-ld-portrait.webp");
+  }
+}
+
 html[data-ld] .ld-title {
   top: 36%;
   padding: 3rem 0;

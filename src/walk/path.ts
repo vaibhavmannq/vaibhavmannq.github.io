@@ -91,10 +91,15 @@ export function alignmentAt(along: number, sunAzimuth: number): number {
 /** Over this many degrees past the left pillar the sun comes clear again, over the open sea. */
 const CLEAR_OVER_DEG = 2;
 
-/** How much of the sun is not behind rock from `along`, 0..1: in the opening, or past the left pillar. */
+/** At the start the sun glints low between two of the stacks: this much of it shows, and it is gone this many metres on. */
+export const GLINT = 0.55;
+const GLINT_M = 9;
+
+/** How much of the sun is not behind rock from `along`, 0..1: its first glint, in the opening, or past the left pillar. */
 export function sunShownAt(along: number, sunAzimuth: number): number {
   const left = -turn(bearingAt(along), sunAzimuth);
   return Math.max(
+    GLINT * (1 - smoothstep(0, GLINT_M, Math.abs(along - START_M))),
     alignmentAt(along, sunAzimuth),
     smoothstep(PILLAR_END_DEG - 0.5, PILLAR_END_DEG + CLEAR_OVER_DEG, left),
   );
@@ -128,25 +133,35 @@ export const PITCH_PORTRAIT_DEG = 9;
  * behind it, and they meet in the middle.
  */
 export const LEAN = 0.36;
+/**
+ * On an upright phone the picture is only about 20 degrees wide to each side, and the walk opens with the sun 28 degrees
+ * from the arch. Leaning further there, with a slightly wider lens, keeps both in the first picture: the visitor has to
+ * see what is in the wrong place before "Walk" means anything.
+ */
+export const LEAN_PORTRAIT = 0.48;
+export const WIDER_PORTRAIT_DEG = 6;
+/** 0 on a wide screen, 1 on an upright phone, for a screen of this shape. */
+const upright = (aspect: number): number => smoothstep(1, 0.6, aspect);
+export const leanAt = (aspect: number): number => lerp(LEAN, LEAN_PORTRAIT, upright(aspect));
 /** The lean fades in with the sun's distance, so the gaze is slowest just where the two meet (degrees). */
 export const LEAN_EASE_DEG = 12;
 
-/** Which way the visitor looks from `along`, degrees. */
-export function yawAt(along: number, sunAzimuth: number): number {
+/** Which way the visitor looks from `along`, degrees, with the gaze leaning toward the sun by `lean`. */
+export function yawAt(along: number, sunAzimuth: number, lean = LEAN): number {
   const bearing = bearingAt(along);
   const toSun = turn(bearing, sunAzimuth);
-  return bearing + LEAN * toSun * smoothstep(0, LEAN_EASE_DEG, Math.abs(toSun));
+  return bearing + lean * toSun * smoothstep(0, LEAN_EASE_DEG, Math.abs(toSun));
 }
 
-export const pitchAt = (aspect: number): number => lerp(PITCH_DEG, PITCH_PORTRAIT_DEG, smoothstep(1, 0.6, aspect));
+export const pitchAt = (aspect: number): number => lerp(PITCH_DEG, PITCH_PORTRAIT_DEG, upright(aspect));
 
-/** The vertical field of view on a screen of this shape, degrees (the journey's own lens rule). */
-export const fovAt = (aspect: number): number => fovFor(LENS_MM, aspect);
+/** The vertical field of view on a screen of this shape, degrees (the journey's own lens rule, wider when upright). */
+export const fovAt = (aspect: number): number => fovFor(LENS_MM, aspect) + WIDER_PORTRAIT_DEG * upright(aspect);
 
 /** Metres walked for each pixel dragged, so the sun stays under the finger that pulls it. */
-export function metresPerPixel(viewHeightPx: number, fovDeg: number): number {
+export function metresPerPixel(viewHeightPx: number, fovDeg: number, lean = LEAN): number {
   const focalPx = viewHeightPx / 2 / Math.tan(rad(fovDeg) / 2);
-  return SHORE_RADIUS_M / Math.max(1, focalPx) / (1 - LEAN);
+  return SHORE_RADIUS_M / Math.max(1, focalPx) / (1 - lean);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

@@ -55,7 +55,7 @@ const files: FileEntry[] = walk(world)
   .filter((path) => !path.startsWith('clouds/'))
   // also fetched by their own address, never through this list (s49: each broke the run with "no stop rule"): the
   // loading screen's stills (world.css), the flight's no-GPU stills (flightUi.ts), the scanned surfaces (surface.ts)
-  .filter((path) => !/^stills\/(golden-ld|rest-)/.test(path) && !path.startsWith('surfaces/'))
+  .filter((path) => !/^stills\/(golden-ld|walk-ld|rest-)/.test(path) && !path.startsWith('surfaces/'))
   .sort()
   .map((path) => {
     const bytes = readFileSync(join(world, path));

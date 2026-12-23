@@ -28,6 +28,7 @@ import {
   follow,
   fovAt,
   type Glide,
+  leanAt,
   lingerAt,
   metresPerPixel,
   pitchAt,
@@ -136,7 +137,8 @@ export function createWalk(root: HTMLElement, sound: Pick<Sound, 'bell'>, reduce
   let readySaid = false;
   let viewH = window.innerHeight;
   window.addEventListener('resize', () => (viewH = window.innerHeight), { passive: true });
-  let pxToM = metresPerPixel(viewH, fovAt(window.innerWidth / Math.max(1, viewH)));
+  const aspectNow = window.innerWidth / Math.max(1, viewH);
+  let pxToM = metresPerPixel(viewH, fovAt(aspectNow), leanAt(aspectNow));
 
   const loading = () =>
     html.dataset.ld !== undefined && !html.classList.contains('is-ld-open') && !html.classList.contains('is-ld-gone');
@@ -273,11 +275,12 @@ export function createWalk(root: HTMLElement, sound: Pick<Sound, 'bell'>, reduce
       const eye = eyeAt(me.at);
       if (!reducedMotion) eye[2] += bobAt(timeS, me.speed);
       pose.position = toThree(eye);
-      pose.yaw = yawAt(me.at, SUN_AZIMUTH);
+      const lean = leanAt(aspect);
+      pose.yaw = yawAt(me.at, SUN_AZIMUTH, lean);
       pose.pitch = pitchAt(aspect);
       pose.fov = fovAt(aspect);
       pose.roll = 0;
-      pxToM = metresPerPixel(viewH, pose.fov);
+      pxToM = metresPerPixel(viewH, pose.fov, lean);
 
       alignment = alignmentAt(me.at, SUN_AZIMUTH);
       const lit = smoothstep(0.25, 0.95, alignment);
