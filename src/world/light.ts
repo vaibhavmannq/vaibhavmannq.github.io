@@ -6,6 +6,7 @@ import { sunDir, windVector } from '../journey/hours';
 import { type HourPreset, type RGB, toThree, type Vec3, type WorldState } from '../journey/types';
 import { lerp } from '../shared/math';
 import { createBakedLight } from './baked';
+import { createRockLit, LIT } from './rockLit';
 
 /**
  * Factors from Blender's units to this renderer's, taken from the slice's hand-tuned Golden and Sunset numbers
@@ -311,6 +312,8 @@ export function createLightUniforms(cascades = 4, liveShadows = false) {
     /** 0..1: Night's walls as dark brown banded rock (HourPreset.nightWalls; s37, Task 20b) */
     nightWalls: uniform(0),
   };
+  /** `?lit`: the rock's own form light (rockLit.ts) */
+  const lit = LIT ? createRockLit() : undefined;
   const key = new DirectionalLight(0xffffff, 2);
   // The key's light at a point is its colour × the baked shadow there (plan world-to-100 Task 11): one hook, so every
   // standard material (ground, rock, the arch, stacks, cliffs, the bowl) is shadowed alike. three's light node reads
@@ -343,6 +346,7 @@ export function createLightUniforms(cascades = 4, liveShadows = false) {
     ...u,
     lights,
     baked,
+    lit,
     /** Adds the lights to the scene. The fog is boot's: distance fades into the sky's own horizon colour (D17). */
     install(scene: Scene) {
       scene.add(...lights);
@@ -382,6 +386,7 @@ export function createLightUniforms(cascades = 4, liveShadows = false) {
       u.cloud.value = v.cloud;
       u.shadowFloor.value.setRGB(...v.shadowFloor);
       u.skyFill.value = v.skyFill;
+      lit?.apply(v);
 
       key.color.setRGB(...v.keyColor);
       key.intensity = v.keyStrength;

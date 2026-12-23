@@ -87,6 +87,7 @@ The built site never does this. Measured 2026-09-25.
 | `?length=2.5` | Moonsink's scroll length in screen heights, for tuning by feel |
 | `?bare` | hide the text layer: the scene alone, for `npm run capture` |
 | `?hud` / `?gui` | frame-rate HUD (with the measured display refresh) / dev controls |
+| `?lit` | the arch and stacks lit for form at the backlit hours (`src/world/rockLit.ts`); off by default, awaiting the owner |
 
 The owner-review switches of plan 2 (`?pace`, `?march`, `?glints`, `?frame`, `?snap`) are gone: the owner kept
 every new side, and mouse-wheel snapping was never picked, so wheels do not snap.
