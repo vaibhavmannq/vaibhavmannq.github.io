@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { blendHours, HOURS } from '../../src/journey/hours';
 import { lightValues } from '../../src/world/light';
-import { LIT, ROCK_LOOKS, rockLook } from '../../src/world/rockLit';
+import { LIT, litStrength, ROCK_LOOKS, rockLook } from '../../src/world/rockLit';
 
 const amb = { ambientSky: [0.3, 0.3, 0.3], ambientGround: [0.1, 0.1, 0.1] } as unknown as Parameters<
   typeof lightValues
@@ -11,6 +11,10 @@ const at = (h: (typeof HOURS)[keyof typeof HOURS]) => lightValues(h, amb, amb, 0
 describe('the rock’s form light (?lit)', () => {
   it('is off unless asked for', () => {
     expect(LIT).toBe(false);
+  });
+
+  it('reads its strength from the address', () => {
+    expect([null, '', '0', '0.6', '9', '-1', 'soft'].map(litStrength)).toEqual([0, 1, 0, 0.6, 1.5, 0, 1]);
   });
 
   it('gives each hour its own look at its exposure, and Night and Midnight none', () => {

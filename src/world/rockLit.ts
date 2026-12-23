@@ -39,7 +39,17 @@ type V3 = Node<'vec3'>;
  * - `rim`: a thin edge where a face turns side-on against the glow.
  */
 const asked = new URLSearchParams(globalThis.location?.search ?? '').get('lit');
-export const LIT = asked !== null && asked !== '0';
+/**
+ * `?lit=0.6`: how strong, 0..1.5 (`?lit` alone is 1). The cool sky side falls faster than the warm edges: full, it can
+ * read as light from the viewer's side, while the edges are what says the sun is behind the rock.
+ */
+export const litStrength = (value: string | null): number => {
+  if (value === null) return 0;
+  const n = Number.parseFloat(value);
+  return Number.isFinite(n) ? Math.min(1.5, Math.max(0, n)) : 1;
+};
+const STRENGTH = litStrength(asked);
+export const LIT = STRENGTH > 0;
 
 const PARTS = ['sky', 'glow', 'bounce', 'rim'] as const;
 type Look = Record<(typeof PARTS)[number], RGB>;
@@ -88,7 +98,8 @@ export function createRockLit() {
     ...u,
     apply(v: LightValues) {
       u.on.value = WEIGHTS.reduce((sum, w) => sum + v[w], 0);
-      for (const p of PARTS) u[p].value.setRGB(...rockLook(v, p));
+      for (const p of PARTS)
+        u[p].value.setRGB(...rockLook(v, p)).multiplyScalar(p === 'sky' ? STRENGTH * STRENGTH : STRENGTH);
       const g = u.toGlow.value.set(v.keyDir[0], 0, v.keyDir[2]).normalize();
       u.toSky.value.set(g.z * COOL.side - g.x * COOL.back, COOL.up, -g.x * COOL.side - g.z * COOL.back).normalize();
     },
