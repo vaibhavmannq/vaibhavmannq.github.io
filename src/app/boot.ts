@@ -55,6 +55,7 @@ import { createSky } from '../world/sky';
 import { STIR_SPACING, stir, waterHit } from '../world/stir';
 import { highSheetScale, loadVolHigh } from '../world/volClouds';
 import { detectCapabilities } from './capabilities';
+import { watchGpuLoss } from './gpuLoss';
 import { createInput, isControl } from './input';
 import { createLoop } from './loop';
 import { readParams } from './params';
@@ -223,18 +224,11 @@ export async function boot(): Promise<App> {
   if (pipeline && loadingOn(location.search)) loadingScreen = installLoadingScreen();
   else delete html.dataset.ld;
   // A phone may drop the GPU when the browser goes to the background (plan M8 Task 10; threejs-r186-notes §4): three
-  // then stops drawing and the visitor would keep a frozen frame. The stills take over, as on a device with no GPU path
-  // (WebGPU's device lost and WebGL2's context lost both arrive here).
-  if (pipeline) {
-    const r = pipeline.renderer as unknown as { onDeviceLost?: (info: unknown) => void };
-    const own = r.onDeviceLost?.bind(r);
-    r.onDeviceLost = (info) => {
-      own?.(info);
-      html.classList.add('is-stills');
-      if (appRef) appRef.stills = true;
-    };
-  }
+  // then stops drawing and the visitor would keep a frozen frame. The page starts again on its stills, as on a device with
+  // no GPU path (gpuLoss.ts).
+  if (pipeline) watchGpuLoss(pipeline.renderer, () => flightFrame?.rest ?? openAt);
 
+  let flightFrame: FlightFrame | null = null;
   const parts: WorldPart[] = [];
   const named = new Map<string, WorldPart>();
   let tier: Tier = params.tier ?? bootTier(caps);
@@ -622,7 +616,6 @@ export async function boot(): Promise<App> {
   // goes on (Go on, a click, Space, Enter, →), goes back (Back, ←) or pauses a move (Pause, P, Esc). During a move the
   // pointer (a finger, a tilted phone) steers a little; holding a button, a finger or Space slows it (s51, s63).
   let flight: ReturnType<typeof createFlight> | null = null;
-  let flightFrame: FlightFrame | null = null;
   let fadeSeen = 0;
   let soundStarted = false;
   const flightUi = mountFlightUi();
