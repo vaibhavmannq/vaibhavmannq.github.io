@@ -379,7 +379,8 @@ export function installBench(app: App): void {
         const t = (now - start) / (seconds * 1000);
         at = Math.min(1, t) * ctl.length;
         ctl.holdAt(at);
-        // A visitor flying the night is scrolling; without input the loop drops to its idle half rate after 8 s.
+        // held at each point the flight counts as paused, so without input the loop would drop to its idle half rate
+        // after 8 s; a visitor's own move never does
         window.dispatchEvent(new PointerEvent('pointermove'));
         if (t >= 1) resolve();
         else requestAnimationFrame(step);
