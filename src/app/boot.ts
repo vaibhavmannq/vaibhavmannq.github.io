@@ -35,7 +35,7 @@ import { createPipeline, type Pipeline } from '../render/pipeline';
 import { primeLibraryFunctions } from '../render/prime';
 import { WORLD } from '../shared/base';
 import { createSound } from '../sound/engine';
-import { mountSoundToggle } from '../sound/toggle';
+import { mountSoundToggle, soundRefused } from '../sound/toggle';
 import { nearTapsFor } from '../world/baked';
 import { compileThenAdd, earlySea, loadBase, shadowRoles } from '../world/build';
 import { type CardMeta, cardAtlasTexture, cloudMapTexture, createCloudCards, fillCloudMap } from '../world/cloudCards';
@@ -180,7 +180,7 @@ export async function boot(): Promise<App> {
   let appRef: App | null = null;
   // Sound (plan M8 Task 9): silent until the visitor presses the toggle; it follows the places with or without a GPU.
   const sound = createSound();
-  mountSoundToggle(document.getElementById('stage') as HTMLElement, sound);
+  const soundButton = mountSoundToggle(document.getElementById('stage') as HTMLElement, sound);
   /** the hour the world shows (s62): the sound's hour bed follows it while the world is drawn */
   let shownWhen: When | null = null;
   const overlayTick = () => {
@@ -669,11 +669,10 @@ export async function boot(): Promise<App> {
     input.askTilt();
     // reduced motion: the moves become cross-fades between the rests (vision)
     if (!(caps.reducedMotion ? flight?.crossOn() : flight?.goOn())) return;
-    // the first Go on is the visitor's first gesture: the sound comes in with it (once; their choice after that)
+    // the first Go on is the visitor's first gesture: the sound comes in with it (once), unless they have turned it off
     if (!soundStarted) {
       soundStarted = true;
-      const soundButton = document.getElementById('sound');
-      if (soundButton?.getAttribute('aria-pressed') !== 'true') soundButton?.click();
+      if (!sound.on && !soundRefused()) soundButton.click();
     }
   };
   flightClick = () => {
