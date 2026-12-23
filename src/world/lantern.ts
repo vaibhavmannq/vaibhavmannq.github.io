@@ -30,7 +30,7 @@ import {
   ZeroFactor,
 } from 'three/webgpu';
 import type { FrameState } from '../journey/timeline';
-import { type StopId, toThree, type Vec3 } from '../journey/types';
+import { type RGB, type StopId, toThree, type Vec3 } from '../journey/types';
 import { relativeHour } from '../journey/when';
 import { mulberry32 } from '../shared/random';
 import { noise3 } from './noise';
@@ -237,6 +237,8 @@ export interface LanternOptions {
    * (quality/gpu.ts): the fake shadow of the three.js manual ("Shadows"), so it stays grounded without a shadow pass.
    */
   blob?: boolean;
+  /** × the paper's colour (default: none; the walk's stands against the sun's white road and needs deeper amber) */
+  tint?: RGB;
 }
 
 /**
@@ -265,9 +267,10 @@ export function createLantern(opts: LanternOptions = {}): Lantern {
   const centreY = FLOAT_HH + PAPER.h / 2;
   const paperMat = new MeshBasicNodeMaterial({ side: DoubleSide });
   paperMat.name = 'lantern.paperMat';
-  paperMat.colorNode = OLD_LANTERN
+  const paperColour = OLD_LANTERN
     ? paperLit(positionLocal, PAPER.w, PAPER.h, glow)
     : goldenPaper(positionLocal, PAPER.w, PAPER.h, glow);
+  paperMat.colorNode = opts.tint ? paperColour.mul(vec3(...opts.tint)) : paperColour;
   const paper = new Mesh(paperShape(PAPER.w, PAPER.h), paperMat);
   paper.position.y = FLOAT_HH + PAPER.h / 2;
 

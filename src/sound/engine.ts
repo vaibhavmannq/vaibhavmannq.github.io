@@ -49,7 +49,20 @@ export interface Sound {
   eye(position: Vec3, yawDeg: number): void;
   /** Sunset's gust now, 0..1, weighted by Sunset's share of the frame (Task 16k); 0 when the world is not drawn. */
   gust(amp: number): void;
+  /** One soft bell through the same output, made here (no file): the walk's found moment. Silent while sound is off. */
+  bell(): void;
 }
+
+/** The bell (`bell()`): a singing bowl's few partials, [times the note, loudness, seconds to die away]. */
+const BELL_HZ = 293.66; // D4
+const BELL_PARTIALS = [
+  [1, 1, 4.5],
+  [2.01, 0.32, 3.2],
+  [2.98, 0.14, 1.8],
+] as const;
+/** Its loudest, under the sea's loops, and the seconds it takes to swell (no strike, so it never startles). */
+const BELL_LEVEL = 0.16;
+const BELL_RISE_S = 0.09;
 
 const stopEye = (id: StopId): Vec3 => toThree([SHOTS[id].cam[0], SHOTS[id].cam[1], SHOTS[id].eyeZ]);
 
@@ -192,6 +205,21 @@ export function createSound(base = `${WORLD}sound/`): Sound {
     },
     gust(amp) {
       gustNow = amp;
+    },
+    bell() {
+      if (!ctx || !master || !on) return;
+      const now = ctx.currentTime;
+      for (const [times, loud, dieS] of BELL_PARTIALS) {
+        const tone = ctx.createOscillator();
+        const level = ctx.createGain();
+        tone.frequency.value = BELL_HZ * times;
+        level.gain.setValueAtTime(0, now);
+        level.gain.linearRampToValueAtTime(BELL_LEVEL * loud, now + BELL_RISE_S);
+        level.gain.exponentialRampToValueAtTime(0.0001, now + BELL_RISE_S + dieS);
+        tone.connect(level).connect(master);
+        tone.start(now);
+        tone.stop(now + BELL_RISE_S + dieS);
+      }
     },
   };
 }

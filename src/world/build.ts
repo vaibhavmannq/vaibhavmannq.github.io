@@ -193,6 +193,8 @@ export async function loadBase(
   early: Promise<EarlySea | null> = Promise.resolve(null),
   /** s66: more stops whose parts the first view waits for (a link's rest of two places, its hour): the near wave's too */
   alsoHere: readonly StopId[] = [],
+  /** `?walk`: nothing but the opening place will ever be seen, so what only other places show is neither fetched nor compiled */
+  onlyHere = false,
 ): Promise<void> {
   const dressingMeta = app.manifest.base.dressing;
   const auroraMeta = app.manifest.base.aurora;
@@ -203,7 +205,10 @@ export async function loadBase(
   // Opening on a cove stop, the cove pack (its cliffs and grove, 0.75 MB) is fetched with the base, not after it: on
   // 10 Mbit/s they joined 1.7 s after the ground and popped into Golden's first view (plan M8 Task 5).
   const coveFiles = () =>
-    Promise.all([cliffsMeta ? fetchBinary(cliffsMeta.file) : null, groveMeta ? fetchBinary(groveMeta.file) : null]);
+    Promise.all([
+      cliffsMeta && !onlyHere ? fetchBinary(cliffsMeta.file) : null,
+      groveMeta ? fetchBinary(groveMeta.file) : null,
+    ]);
   const coveEarly = [opening(), ...alsoHere].some((s) => COVE_SEEN_FROM.has(s)) ? coveFiles() : null;
   coveEarly?.catch(() => undefined); // its failure is handled where it is awaited
   // The baked light (Task 11): shadows and the sky's share; `?baked=off` leaves every place unshadowed (an A/B). A
@@ -216,7 +221,7 @@ export async function loadBase(
   ).catch(() => []);
   const bakedMaps = (async () => {
     // the opening hour's pair before the first view, the other hours after it (Task 11e: −2.6 MB on a first visit)
-    const m = await loadBakedMaps(WORLD, yieldTask, opening(), STOP_IDS);
+    const m = await loadBakedMaps(WORLD, yieldTask, onlyHere ? 'sunset' : opening(), STOP_IDS);
     const first = m.order[0];
     const layer = first ? await m.loadHour(first) : -1;
     // the first upload must carry every layer (the empty ones are lit everywhere), not only the one just filled
@@ -230,15 +235,17 @@ export async function loadBase(
     fetchBinary('base/ring.bin'),
     new TextureLoader().loadAsync(`${WORLD}base/colour.webp`),
     dressingMeta ? fetchBinary(dressingMeta.file) : null,
-    auroraMeta ? fetchJson<AuroraData>(auroraMeta.file) : null,
+    auroraMeta && !onlyHere ? fetchJson<AuroraData>(auroraMeta.file) : null,
     // the ground's close-up detail (Task 9): a failed download leaves the colour map alone, as before
-    Promise.all([
-      new TextureLoader().loadAsync(`${WORLD}base/ground.jpg`),
-      new TextureLoader().loadAsync(`${WORLD}base/ground-macro.jpg`),
-    ]).then(
-      ([detail, macro]) => ({ detail, macro }),
-      () => undefined,
-    ),
+    onlyHere
+      ? undefined
+      : Promise.all([
+          new TextureLoader().loadAsync(`${WORLD}base/ground.jpg`),
+          new TextureLoader().loadAsync(`${WORLD}base/ground-macro.jpg`),
+        ]).then(
+          ([detail, macro]) => ({ detail, macro }),
+          () => undefined,
+        ),
   ]);
   const meta = app.manifest.base;
   const heights = new Uint16Array(heightsBuf);
@@ -431,6 +438,7 @@ export async function loadBase(
     // the other hours once the first view is up, in journey order; each layer goes up alone (a texture write, no new
     // shader: R38) and is read from the frame it lands. A failed one stays unshadowed, as `?baked=off`.
     void (async () => {
+      if (onlyHere) return;
       await whenClass(document.documentElement, 'is-scene-ready');
       for (const hour of maps.order.slice(1)) {
         try {
@@ -461,7 +469,7 @@ export async function loadBase(
     try {
       const [cliffsBuf, groveBuf] = await (coveEarly ?? coveFiles());
       // Golden's pebbles (s16): made here, drawn with the rock material, so they join with the cove pack
-      const joins: Promise<void>[] = [compileThenAdd(app, createPebbles(surfaceAt, rock), 'pebbles')];
+      const joins: Promise<void>[] = onlyHere ? [] : [compileThenAdd(app, createPebbles(surfaceAt, rock), 'pebbles')];
       await yieldTask();
       if (cliffsMeta && cliffsBuf)
         joins.push(compileThenAdd(app, createCliffs(decodeCliffs(cliffsBuf, cliffsMeta), cliffsMeta, rock), 'cliffs'));
@@ -469,6 +477,14 @@ export async function loadBase(
         const groveData = decodeGrove(groveBuf, groveMeta);
         const groveBaked = await runSliced(bakeGroveSteps(groveData, surfaceAt), SLICE_MS, yieldTask);
         const grove = createGrove(groveData, surfaceAt, light, groveBaked);
+        const joinCaps = () =>
+          capsAt.then((caps) =>
+            caps.length ? compileThenAdd(app, createCaps(grove, windClipped(caps)), 'caps') : undefined,
+          );
+        if (onlyHere) {
+          await joinCaps(); // the arch's scrub is all of this pack that is seen
+          return;
+        }
         joins.push(compileThenAdd(app, grove, 'grove'));
         // s63 T6: move 3's plateau woods: copses thickening toward the crater, trees along the burn (that flight only)
         joins.push(
@@ -535,11 +551,7 @@ export async function loadBase(
         await yieldTask();
         // the arch's scrub crest (s51) shares the grove's shrub (plan M4 Task 3); s63 T8 (owner: the bushes "add some
         // unique aspect to blue hour"; s62 had them off): back, clipped lower by the wind
-        joins.push(
-          capsAt.then((caps) =>
-            caps.length ? compileThenAdd(app, createCaps(grove, windClipped(caps)), 'caps') : undefined,
-          ),
-        );
+        joins.push(joinCaps());
       }
       await Promise.all(joins);
     } catch (error) {
@@ -613,6 +625,10 @@ export async function loadBase(
   };
   performance.mark('boot:built');
   await staggered(here);
+  if (onlyHere) {
+    await Promise.all([rockReady, coveReady]);
+    return;
+  }
   // B2 (s54): the far wave starts once the loading screen has gone; started as the opening wave ended, its compiles kept
   // the world from running calm and froze the screen's exit (a 2-3 s frame as the aurora compiled)
   await farGate;
