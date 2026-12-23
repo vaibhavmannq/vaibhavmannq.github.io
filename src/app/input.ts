@@ -9,6 +9,8 @@
  * Go on (a gesture); a denial means no tilt.
  */
 
+import { cardOpen } from '../overlay/projectCard';
+
 /** ms: a tilt reading older than this steers nothing (the sensor stopped, or the page lost it) */
 export const TILT_FRESH_MS = 500;
 /** degrees: a hand's tremble steers nothing */
@@ -134,7 +136,8 @@ export function createInput(host: InputHost): Input {
     );
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (!host.active()) return;
+    // behind an open card the world takes no keys (Esc closes the card, not the flight)
+    if (!host.active() || cardOpen()) return;
     // a focused control takes its own Enter and Space (Enter on the end card's link restarted the flight)
     if ((e.code === 'Enter' || e.code === 'Space') && host.isControl(e)) return;
     // s64: the hour's keys (overlay/hourUi.ts): Shift + ← / → anywhere, and every arrow on the focused hour bar
