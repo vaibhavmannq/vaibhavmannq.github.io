@@ -15,6 +15,7 @@ import { fetchFile } from './loader';
 import type { Manifest, SkyAmbient } from './manifest';
 import type { SkyDecodeReply } from './skyDecode.worker';
 import { paintHorizon } from './skyHorizon';
+import { worldUrl } from './worldUrl';
 
 const LAST = STOP_IDS.length - 1;
 const inRange = (i: number) => i >= 0 && i <= LAST;
@@ -189,7 +190,7 @@ export function createSkyStore(manifest: Manifest, fallback: Texture, options: S
     const entry = id ? manifest.skies[id] : undefined;
     const file = entry ? skyFileFor(entry, options.mode ?? 'photo') : undefined;
     if (!file) return Promise.reject(new Error(`no sky ${index}`));
-    const p = loadTexture(base + file).then(
+    const p = loadTexture(worldUrl(file, base)).then(
       (t) => {
         pending.delete(index);
         failedAt.delete(index);

@@ -9,7 +9,7 @@ Sources: Poly Haven (CC0) 4K skies with white cloud on blue sky (kloppenheim_06,
    and the cloud's own brightness from un-mixing it from the sky behind.
 3. Clouds = connected patches 4°–40° up of a useful size; each cut out, unwarped (equirect width × cos(elevation)),
    fitted into a 256² cell of a 2048 × 1024 atlas (8 × 4 cells).
-Writes public/world/sky/cards.png (R share, G brightness 0..1 within the cloud, B height: a soft dome over the cloud's
+Writes public/world/sky/cards.webp (R share, G brightness 0..1 within the cloud, B height: a soft dome over the cloud's
 shape, which the browser turns into normals so our sun lights each card from its true side, as The Witcher 3's
 normal-mapped cloud layers do; A 255) and cards.json (per cell:
 width/height, which side the sun lit: +1 right, −1 left).
@@ -17,6 +17,7 @@ width/height, which side the sun lit: +1 right, −1 left).
 import json, os, sys
 import cv2
 import numpy as np
+from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
@@ -145,11 +146,12 @@ def main():
     billow = cv2.GaussianBlur(a, (0, 0), 4)
     hgt = np.clip(broad * 0.6 + billow * 0.3 + g * a * 0.15, 0, 1) ** 0.7
     atlas[..., 2] = np.clip(hgt * 255 + 0.5, 0, 255).astype(np.uint8)
-    cv2.imwrite(os.path.join(OUT, "cards.png"), cv2.cvtColor(atlas, cv2.COLOR_RGBA2BGRA), [cv2.IMWRITE_PNG_COMPRESSION, 9])
+    # lossless, and exact: the channels are data, so the colour under a clear texel is kept too
+    Image.fromarray(atlas).save(os.path.join(OUT, "cards.webp"), lossless=True, exact=True, quality=100, method=6)
     with open(os.path.join(OUT, "cards.json"), "w", encoding="utf-8", newline=chr(10)) as f:
         json.dump({"cols": COLS, "rows": ROWS, "cards": meta}, f, indent=1)
         f.write(chr(10))
-    print("cards", len(meta), os.path.getsize(os.path.join(OUT, "cards.png")) // 1024, "kB")
+    print("cards", len(meta), os.path.getsize(os.path.join(OUT, "cards.webp")) // 1024, "kB")
     if sheet:
         os.makedirs(sheet, exist_ok=True)
         vis = np.concatenate([atlas[..., 0], atlas[..., 1]], 0)

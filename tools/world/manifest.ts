@@ -35,7 +35,7 @@ function stopsOf(path: string): StopId[] | 'all' {
   if ((path.startsWith('sky/') || path.startsWith('stills/')) && STOP_IDS.includes(id)) return [id];
   if (path.startsWith('base/')) return 'all';
   // the sky's own cloud map (Task 12b): one tiling texture for every hour
-  if (path === 'sky/clouds.png' || path === 'sky/cards.png' || path === 'sky/cards.json') return 'all';
+  if (path === 'sky/clouds.webp' || path === 'sky/cards.webp' || path === 'sky/cards.json') return 'all';
   // the baked light (world-to-100 Task 11): every hour's maps in one set of files, loaded with the base
   if (path.startsWith('light/')) return 'all';
   // the headland's place pack (ruling R15): counted against the stops that see the arch, not the world base
@@ -50,8 +50,8 @@ const files: FileEntry[] = walk(world)
   .filter((path) => !INLINED.has(path))
   // sound loads only after the visitor turns it on (plan M8 Task 9), outside the speed bar and the place budgets
   .filter((path) => !path.startsWith('sound/'))
-  // the volumetric clouds' noise (volClouds.ts) is fetched by the sky itself: weather.bin (1 MB) for the high sheet
-  // (s49, on by default), shape/detail only for `?sky=vol`; outside the files list (it failed here: "no stop rule")
+  // the volumetric clouds' noise (volClouds.ts) is fetched by the sky itself: weather-packed.bin (or weather.bin, where it
+  // cannot be unpacked) for the high sheet (s49, on by default); outside the files list (it failed here: "no stop rule")
   .filter((path) => !path.startsWith('clouds/'))
   // also fetched by their own address, never through this list (s49: each broke the run with "no stop rule"): the
   // loading screen's stills (world.css), the flight's no-GPU stills (flightUi.ts), the scanned surfaces (surface.ts)

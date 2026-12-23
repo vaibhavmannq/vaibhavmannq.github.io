@@ -38,7 +38,7 @@ test('the manifest is fetched once', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'one engine is enough');
   const hits: string[] = [];
   page.on('request', (r) => {
-    if (r.url().endsWith('/world/manifest.json')) hits.push(r.url());
+    if (new URL(r.url()).pathname.endsWith('/world/manifest.json')) hits.push(r.url());
   });
   await page.goto('/?webgl&tier=low');
   await page.waitForFunction(() => document.documentElement.classList.contains('is-scene-ready'), undefined, {

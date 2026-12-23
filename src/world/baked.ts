@@ -9,6 +9,7 @@ import {
   Vector2,
 } from 'three/webgpu';
 import { fetchFile, fetchJson, OPTIONAL } from '../assets/loader';
+import { worldUrl } from '../assets/worldUrl';
 import { toThree, type Vec3 } from '../journey/types';
 import type { Tier } from '../quality/tiers';
 import type { BakedDecodeReply, BakedDecodeRequest } from './bakedDecode.worker';
@@ -486,7 +487,8 @@ function decodeWorker(): Worker | null {
 }
 
 /** Reads a map's pixels exactly (no colour management, no premultiplying), in a worker where there is one. */
-function pixels(url: string): Promise<Decoded> {
+function pixels(path: string): Promise<Decoded> {
+  const url = worldUrl(path);
   const w = decodeWorker();
   if (!w) return pixelsHere(url);
   const id = ++decodeId;
@@ -522,13 +524,12 @@ export interface BakedMaps {
  * share, then each hour's pair joins its layer as it arrives. Yields between the steps (the lantern room draws, R216).
  */
 export async function loadBakedMaps(
-  base: string,
   yieldTask: () => Promise<void>,
   opening: string,
   stops: readonly string[],
 ): Promise<BakedMaps> {
-  const meta = await fetchJson<LightMapMeta>('light/light.json', OPTIONAL, base);
-  const ao = await pixels(base + meta.files.aoCoarse);
+  const meta = await fetchJson<LightMapMeta>('light/light.json', OPTIONAL);
+  const ao = await pixels(meta.files.aoCoarse);
   await yieldTask();
   const n = meta.hours.length;
   const coarse = emptyLayers(meta.coarse.nx, meta.coarse.ny, n, ao);
@@ -543,7 +544,7 @@ export async function loadBakedMaps(
       const f = meta.files.hours[hour];
       const l = meta.hours.indexOf(hour);
       if (!f || l < 0) throw new Error(`no light map for ${hour}`);
-      const [kc, kf] = await Promise.all([pixels(base + f.keyCoarse), pixels(base + f.keyFine)]);
+      const [kc, kf] = await Promise.all([pixels(f.keyCoarse), pixels(f.keyFine)]);
       await yieldTask();
       fillLayer(coarse, kc, l);
       await yieldTask();

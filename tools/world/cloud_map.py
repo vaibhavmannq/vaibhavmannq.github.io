@@ -1,4 +1,4 @@
-"""The sky's own cloud map (plan Task 12b, s32): public/world/sky/clouds.png, 512 x 512 RGBA, tiling in both axes.
+"""The sky's own cloud map (plan Task 12b, s32): public/world/sky/clouds.webp, 512 x 512 RGBA, tiling in both axes.
 
 Run: python tools/world/cloud_map.py
 R  shapes: Perlin-Worley (the Nubis recipe: a soft fbm remapped by billowy Worley, so clouds have rounded edges)
@@ -10,10 +10,11 @@ Baked offline so the browser does no noise work (a 512^2 Worley sum would freeze
 import os
 import cv2
 import numpy as np
+from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
-OUT = os.path.join(ROOT, "public", "world", "sky", "clouds.png")
+OUT = os.path.join(ROOT, "public", "world", "sky", "clouds.webp")
 N = 512
 
 
@@ -87,7 +88,8 @@ def main():
     weather = value_fbm(N, 2, 3, 61)
     img = np.stack([equalise(shapes), detail, equalise(high), weather], -1)
     out = np.clip(img * 255 + 0.5, 0, 255).astype(np.uint8)
-    cv2.imwrite(OUT, cv2.cvtColor(out, cv2.COLOR_RGBA2BGRA), [cv2.IMWRITE_PNG_COMPRESSION, 9])
+    # lossless, and exact: the channels are data, so the colour under a clear texel is kept too
+    Image.fromarray(out).save(OUT, lossless=True, exact=True, quality=100, method=6)
     print(OUT, os.path.getsize(OUT) // 1024, "kB")
 
 

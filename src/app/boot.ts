@@ -3,6 +3,7 @@ import { PerspectiveCamera, Scene, Vector3 } from 'three/webgpu';
 import { fetchJson, loadManifest, OPTIONAL } from '../assets/loader';
 import type { Manifest } from '../assets/manifest';
 import { blankSky, createSkyStore, skyAmbients } from '../assets/skies';
+import { worldUrl } from '../assets/worldUrl';
 import { projects } from '../content/projects';
 import { type Pose, poseAt } from '../journey/camera';
 import { buildTable, createFlight, type FlightFrame } from '../journey/flight';
@@ -33,7 +34,6 @@ import { bootTier, TIERS, type Tier, type TierSettings } from '../quality/tiers'
 import { aaFor, aaModesFor, cutBetween } from '../render/aa';
 import { createPipeline, type Pipeline } from '../render/pipeline';
 import { primeLibraryFunctions } from '../render/prime';
-import { WORLD } from '../shared/base';
 import { createSound } from '../sound/engine';
 import { mountSoundToggle, soundRefused } from '../sound/toggle';
 import { nearTapsFor } from '../world/baked';
@@ -312,8 +312,8 @@ export async function boot(): Promise<App> {
   });
   // With no GPU nothing shows the skies, so jumps never wait for them (review I5).
   const placeReady = (i: number): Promise<void> => (pipeline ? skies.ready(i) : Promise.resolve());
-  // the high cloud sheet over the cards: its weather texture (1 MB) arrives before the sky is built
-  const highNoise = highSheetScale() > 0 ? await loadVolHigh(`${WORLD}clouds/`).catch(() => null) : null;
+  // the high cloud sheet over the cards: its weather texture arrives before the sky is built
+  const highNoise = highSheetScale() > 0 ? await loadVolHigh().catch(() => null) : null;
   const sky = createSky(light, skies, blank, highNoise);
   // Distance fades into the sky's own horizon colour, not a separate fog colour (see sky.ts horizonAt).
   // First light's mist (plan M3 Task 3) is height fog in the same colour, folded into the one fog: no draw, and the
@@ -349,8 +349,8 @@ export async function boot(): Promise<App> {
   const cards = createCloudCards(light, atlas, (d, dark) => sky.colorAt(d, dark), cloudMap);
   app.addPart(cards, 'clouds');
   Promise.all([
-    fillCloudMap(atlas, `${WORLD}sky/cards.png`),
-    fillCloudMap(cloudMap, `${WORLD}sky/clouds.png`),
+    fillCloudMap(atlas, worldUrl('sky/cards.webp')),
+    fillCloudMap(cloudMap, worldUrl('sky/clouds.webp')),
     fetchJson<CardMeta>('sky/cards.json', OPTIONAL),
   ]).then(
     ([, , meta]) => cards.ready(meta),
