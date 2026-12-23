@@ -44,3 +44,12 @@ describe('the case study (spec 2026-09-25 §4.8, storyboard F)', () => {
     }
   });
 });
+
+describe('the cards as Coast shows them', () => {
+  it('never says the visitor is inside another project', () => {
+    for (const p of projects) expect(`${p.aside} ${p.summary}`, p.slug).not.toMatch(/standing in it|you are on/i);
+  });
+  it('gives every project a live page to open', () => {
+    for (const p of projects) expect(p.links?.live, p.slug).toMatch(/^https:\/\//);
+  });
+});
