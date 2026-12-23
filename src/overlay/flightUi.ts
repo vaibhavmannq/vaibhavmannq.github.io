@@ -105,7 +105,10 @@ export function mountFlightUi(): FlightUi {
   const credit = $<HTMLAnchorElement>('.fc-credit');
   const stillImgs = Array.from(root.querySelectorAll<HTMLImageElement>('.rest-still'));
   // s64: the hour bar joins the hint (Stage 3 §4.3; owner picked the bar, D104)
-  if (coarse()) hint.textContent = 'Tap to go on · drag to look around · slide the bar to turn the hour';
+  if (document.documentElement.classList.contains('is-stills'))
+    // the stills: nothing to look around in, and no hour to turn
+    hint.innerHTML = coarse() ? 'Tap to go on' : '<kbd>→</kbd> go on · <kbd>←</kbd> back';
+  else if (coarse()) hint.textContent = 'Tap to go on · drag to look around · slide the bar to turn the hour';
   else hint.innerHTML = '<kbd>→</kbd> go on · <kbd>←</kbd> back · drag to look around · scroll to turn the hour';
   let isReady = false;
   let uiMarked = false;
@@ -168,6 +171,7 @@ export function mountFlightUi(): FlightUi {
       go.addEventListener('click', () => (isLast ? c.again() : c.goOn()));
       back.addEventListener('click', () => c.back());
       pause.addEventListener('click', () => c.pause());
+      $('.rest-stills').addEventListener('click', () => c.goOn());
     },
     still(i) {
       stillImgs.forEach((img, k) => {

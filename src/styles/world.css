@@ -113,6 +113,11 @@ html.is-stills .world {
   text-shadow: 0 1px 12px rgb(0 0 0 / 0.45);
 }
 
+/* the stills lie in the controls' layer: the sound button goes over them (it was hidden under the picture) */
+html.is-stills .stage {
+  z-index: 41;
+}
+
 /* owner, s33: "remove my name and i build line so we can actually focus on view now - we can do it in M9": hidden from
    sight (still read by screen readers) unless ?name=on; the hairline loader stays */
 
@@ -831,8 +836,11 @@ html.is-ui-idle .fc-credit:focus-visible {
   display: none;
 }
 
+/* a tap on the picture goes on (flightUi.ts), as a tap on the world does */
 html.is-stills .rest-stills {
   display: block;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .rest-still {
