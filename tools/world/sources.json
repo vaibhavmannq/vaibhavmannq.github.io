@@ -1,9 +1,10 @@
 {
-  "about": "Source files the world pipeline reads. All are CC0 from https://polyhaven.com (search by name). They stay outside git: put them under WORLD_SRC (default .superpowers/brainstorm/lookdev/assets) in hdri/, models/<name>/ and textures/<name>/. coast.py prefers the 8k skies and falls back to the 4k copies.",
+  "about": "Source files the world pipeline reads. The skies, models, textures and surfaces are CC0 from https://polyhaven.com (each one's page is https://polyhaven.com/a/<name>). They stay outside git: put the skies, models and textures under WORLD_SRC (default .superpowers/brainstorm/lookdev/assets) in hdri/, models/<name>/ and textures/<name>/. coast.py prefers the 8k skies and falls back to the 4k copies. cloud_cards.py cuts the clouds from kloppenheim_06, citrus_orchard_road and drackenstein_quarry. prep_surfaces.py downloads the surfaces itself.",
   "WORLD_SRC": ".superpowers/brainstorm/lookdev/assets",
   "hdri": [
     "belfast_sunset_puresky",
     "citrus_orchard_road_puresky",
+    "drackenstein_quarry_puresky",
     "evening_road_01_puresky",
     "industrial_sunset_02_puresky",
     "kloppenheim_06_puresky",
@@ -16,6 +17,50 @@
   ],
   "models": ["coastal_cliff_04", "island_tree_01", "island_tree_02", "island_tree_03", "searsia_burchellii"],
   "textures": ["aerial_grass_rock", "brown_mud_02", "coast_sand_03", "damp_beach_sand", "dark_rock", "seaside_rock"],
+  "surfaces": [
+    {
+      "file": "public/world/surfaces/rock_a.webp, rock_n.webp",
+      "name": "lichen_rock",
+      "source": "https://polyhaven.com/a/lichen_rock",
+      "licence": "CC0 (Poly Haven)"
+    },
+    {
+      "file": "public/world/surfaces/strata_a.webp, strata_n.webp",
+      "name": "cliff_side",
+      "source": "https://polyhaven.com/a/cliff_side",
+      "licence": "CC0 (Poly Haven)"
+    },
+    {
+      "file": "public/world/surfaces/moss_a.webp, moss_n.webp",
+      "name": "rocky_terrain_02",
+      "source": "https://polyhaven.com/a/rocky_terrain_02",
+      "licence": "CC0 (Poly Haven)"
+    },
+    {
+      "file": "public/world/surfaces/sand_a.webp, sand_n.webp",
+      "name": "coast_sand_01",
+      "source": "https://polyhaven.com/a/coast_sand_01",
+      "licence": "CC0 (Poly Haven)"
+    },
+    {
+      "file": "public/world/surfaces/shingle_a.webp, shingle_n.webp",
+      "name": "river_small_rocks",
+      "source": "https://polyhaven.com/a/river_small_rocks",
+      "licence": "CC0 (Poly Haven)"
+    },
+    {
+      "file": "public/world/surfaces/turf_a.webp, turf_n.webp",
+      "name": "sparse_grass",
+      "source": "https://polyhaven.com/a/sparse_grass",
+      "licence": "CC0 (Poly Haven)"
+    },
+    {
+      "file": "public/world/surfaces/soil_a.webp, soil_n.webp",
+      "name": "forrest_ground_01",
+      "source": "https://polyhaven.com/a/forrest_ground_01",
+      "licence": "CC0 (Poly Haven)"
+    }
+  ],
   "sound": [
     {
       "file": "public/world/sound/cove-lap.m4a",
@@ -62,14 +107,6 @@
       "source": "https://freesound.org/people/felix.blume/sounds/146436/",
       "title": "Dry grass rustling in the wind, in the desert of Chile.",
       "author": "felix.blume",
-      "licence": "CC0 1.0 (Freesound)",
-      "made": "36 s from the Freesound HQ preview, tail cross-faded into the head (3 s), -24 LUFS, mono AAC 48 kbit/s"
-    },
-    {
-      "file": "public/world/sound/cave.m4a",
-      "source": "https://freesound.org/people/Sclolex/sounds/177958/",
-      "title": "Water Dripping in Cave.wav",
-      "author": "Sclolex",
       "licence": "CC0 1.0 (Freesound)",
       "made": "36 s from the Freesound HQ preview, tail cross-faded into the head (3 s), -24 LUFS, mono AAC 48 kbit/s"
     },
