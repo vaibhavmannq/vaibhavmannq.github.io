@@ -161,6 +161,8 @@ export async function boot(): Promise<App> {
   // the flight (spec 2026-12-06 one flight, D78) starts on Golden's camera: open there so its parts load first
   const caps = detectCapabilities();
   const params = readParams(location.search);
+  // `?walk` (src/walk/): its code is its own chunk, asked for only here; null for every other visit
+  const walkKit = params.walk ? await import('../walk/walk') : null;
   // the rest boost (Task 14b): on since the owner chose it on his phone (s31, D57); `?boost=off` turns it off (`?rest=`
   // is the rest a flight opens at)
   const restBoost = new RestBoost(new URLSearchParams(location.search).get('boost') !== 'off');
@@ -170,12 +172,13 @@ export async function boot(): Promise<App> {
   // loading screen waited for Golden's parts, they waited for the screen to go, and only its 45 s cap let the visitor in
   // (47 s on the owner's phone; 11 s at Golden)
   const openQ = new URLSearchParams(location.search);
-  const openAt = openingRest(location.search, location.hash);
+  const openAt = walkKit ? walkKit.WALK_REST : openingRest(location.search, location.hash);
   const openU = stopCentre(track, OWN_HOUR[openAt] ?? 0);
   /** the stops whose parts the first view waits for, past the one it stands at: the rest's places and the link's hour */
   const openStops: StopId[] = [...(REST_STOPS[openAt] ?? [])];
-  const openHour = parseHour(openQ.get('hour'));
-  if (openHour !== null)
+  const openHour = walkKit ? walkKit.WALK_HOUR : parseHour(openQ.get('hour'));
+  // (the walk's hour lends the arch its light only: the parts Sunset's own meadow shows are not in its view)
+  if (openHour !== null && !walkKit)
     for (const h of [Math.floor(openHour), Math.ceil(openHour)]) openStops.push(STOP_IDS[h] ?? 'golden');
   let appRef: App | null = null;
   // Sound (plan M8 Task 9): silent until the visitor presses the toggle; it follows the places with or without a GPU.
@@ -423,7 +426,7 @@ export async function boot(): Promise<App> {
   // and First light's shallows compile after the loading screen, before the far wave (with the spots' glints, which
   // belonged to the walks: Phase C decides whether they go).
   // (s66: the ones a link's place or hour shows join with the near wave instead, or the screen would wait for them)
-  const joinNear = () => compileThenAdd(app, lantern, 'lantern');
+  const joinNear = () => compileThenAdd(app, walk?.lantern ?? lantern, 'lantern');
   const lateParts = [
     ['lanterns', duskLanterns],
     ['projectLanterns', projectLanterns],
@@ -511,7 +514,7 @@ export async function boot(): Promise<App> {
   // finger on the water, a little steer, holding to slow, and the keys that go on, back and pause
   const input = createInput({
     isControl,
-    active: () => !!flight || !!stillsWalk,
+    active: () => !walk && (!!flight || !!stillsWalk),
     moving: () => flight?.phase === 'moving',
     goOn: () => goOn(),
     back: () => goBack(),
@@ -542,7 +545,8 @@ export async function boot(): Promise<App> {
   window.addEventListener(
     'pointerdown',
     (event) => {
-      if (!worldLayer?.contains(event.target as Node) || (event.pointerType === 'mouse' && event.button !== 0)) return;
+      if (walk || !worldLayer?.contains(event.target as Node) || (event.pointerType === 'mouse' && event.button !== 0))
+        return;
       const touch = event.pointerType === 'touch';
       // in the capture phase, so it reads the fade before flightUi's own listener lifts it
       const wakes = html.classList.contains('is-staying') && html.classList.contains('is-ui-idle');
@@ -611,6 +615,11 @@ export async function boot(): Promise<App> {
   let fadeSeen = 0;
   let soundStarted = false;
   const flightUi = mountFlightUi();
+  // with no GPU the ordinary stills walk shows instead
+  const walk =
+    walkKit && pipeline
+      ? walkKit.createWalk(document.querySelector('.flight-ui') as HTMLElement, sound, caps.reducedMotion)
+      : null;
   // s49 (owner: "if you tap while it's loading it will automatically take you to the next scene"): nothing moves the
   // flight while the loading screen is up (a tap on it, or a key)
   const loadingUp = () =>
@@ -722,7 +731,7 @@ export async function boot(): Promise<App> {
   const HOUR_HELD = openHour;
   let hourLetGo = HOUR_HELD === null;
   // s64 (Stage 3 T7-T8): the hour bar at a rest (overlay/hourUi.ts); not in the stills walk (no world to light)
-  const hourUi = stillsWalk ? null : mountHourUi(document.querySelector('.flight-ui') as HTMLElement);
+  const hourUi = stillsWalk || walk ? null : mountHourUi(document.querySelector('.flight-ui') as HTMLElement);
   /** the hour the bar holds this frame (null: home, the journey's own) */
   let dialHour: number | null = null;
   // the postcard's shutter (s66, T14; overlay/postcard.ts): a few frames drawn at full size, the last one copied
@@ -852,6 +861,7 @@ export async function boot(): Promise<App> {
       pose.fov = flightFrame.pose.fov;
       pose.roll = flightFrame.pose.roll ?? 0;
     }
+    walk?.look(pose, dtS, timeS, camera.aspect);
     aimCamera(camera, pose);
     // a cut (a jump, a snap, a new drawing size) throws away the temporal history (Task 8, Review Focus 1, 2)
     if (lastPose && cutBetween(lastPose, pose, tierChanged)) pipeline?.resetHistory();
@@ -872,7 +882,12 @@ export async function boot(): Promise<App> {
     // the lanterns' twins are reachable by keyboard while resting at Night
     const twinsOff = !(state.resting && STOP_IDS[state.a] === 'night');
     if (lanternTwins && lanternTwins.hidden !== twinsOff) lanternTwins.hidden = twinsOff;
-    const hour = blendHours(HOURS[STOP_IDS[when.a] ?? 'golden'], HOURS[STOP_IDS[when.b] ?? 'golden'], when.hourWeight);
+    const hourOf = blendHours(
+      HOURS[STOP_IDS[when.a] ?? 'golden'],
+      HOURS[STOP_IDS[when.b] ?? 'golden'],
+      when.hourWeight,
+    );
+    const hour = walk ? walk.light(hourOf) : hourOf;
     const ambA = ambients[when.a] ?? ambients[0];
     const ambB = ambients[when.b] ?? ambients[0];
     if (ambA && ambB) light.apply(lightValues(hour, ambA, ambB, when.skyWeight), camera.position);
@@ -1100,6 +1115,7 @@ export async function boot(): Promise<App> {
       joinLate,
       seaEarly,
       openStops,
+      walk !== null,
     )
       .then(() => {
         performance.mark('gov:reset:base');

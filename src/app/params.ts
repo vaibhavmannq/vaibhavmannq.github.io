@@ -23,6 +23,8 @@ export interface Params {
   sharp: number;
   /** `?aa=off|fxaa|taau`: edge smoothing (plan world-to-100 Task 8); null = the default (render/aa.ts). */
   aa: AaMode | null;
+  /** `?walk`: the shore walk at the arch, a prototype (src/walk/). */
+  walk: boolean;
 }
 
 export function readParams(search: string): Params {
@@ -37,6 +39,7 @@ export function readParams(search: string): Params {
     up: q.get('up') === '1',
     sharp: 0.5,
     aa: isAaMode(q.get('aa')) ? (q.get('aa') as AaMode) : null,
+    walk: q.has('walk'),
   };
   const sharp = Number.parseFloat(q.get('sharp') ?? '');
   if (Number.isFinite(sharp)) params.sharp = Math.min(1, Math.max(0, sharp));
