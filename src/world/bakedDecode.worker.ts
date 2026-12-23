@@ -7,7 +7,8 @@ import { fetchFile, OPTIONAL } from '../assets/loader';
 
 export interface BakedDecodeRequest {
   id: number;
-  url: string;
+  /** the map itself, or its address */
+  file: Blob | string;
 }
 
 export type BakedDecodeReply =
@@ -17,9 +18,9 @@ export type BakedDecodeReply =
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 
 scope.onmessage = async (event: MessageEvent<BakedDecodeRequest>) => {
-  const { id, url } = event.data;
+  const { id, file } = event.data;
   try {
-    const bmp = await createImageBitmap(await fetchFile(url, OPTIONAL), {
+    const bmp = await createImageBitmap(typeof file === 'string' ? await fetchFile(file, OPTIONAL) : file, {
       colorSpaceConversion: 'none',
       premultiplyAlpha: 'none',
     });

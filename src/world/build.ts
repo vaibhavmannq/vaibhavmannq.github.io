@@ -11,10 +11,10 @@ import { STOPS } from '../journey/stops';
 import { STOP_IDS, type StopId } from '../journey/types';
 import { gpuHints } from '../quality/gpu';
 import { TIERS } from '../quality/tiers';
-import { runSliced } from '../shared/slice';
+import { runAll, runSliced } from '../shared/slice';
 import { createArch, createRockMaterial, decodeArch, type RimKey } from './arch';
 import { type AuroraData, createAurora } from './aurora';
-import { loadBakedMaps } from './baked';
+import { askForLight, loadBakedMaps } from './baked';
 import { BOWL, createBowl, fallsLayout, rimTrees } from './bowl';
 import { capInstances, windClipped } from './caps';
 import { createCliffs, decodeCliffs } from './cliffs';
@@ -24,12 +24,15 @@ import { COVE_SEEN_FROM } from './cove';
 import { cragPrisms, createCrags, edgeScrub } from './crags';
 import { createDressing, decodeDressing } from './dressing';
 import {
+  bakeCapsSteps,
   bakeGroveSteps,
+  bakePropsSteps,
   createCaps,
   createGrove,
   createGroveProps,
   createLoneTree,
   decodeGrove,
+  type PropsLook,
   SUNSET_CROWN,
   SUNSET_FRAME,
   SUNSET_SCRUB,
@@ -40,6 +43,7 @@ import {
   createHeightSampler,
   createSurfaceSampler,
   type GridMeta,
+  type HeightAt,
   type Patch,
   patchCut,
   withPatch,
@@ -60,7 +64,7 @@ import { LIVE_CASTERS, LIVE_RECEIVERS, type LightUniforms } from './light';
 import { createMeadow, PLANT_STOPS } from './meadow';
 import { createNightLife, NIGHT_REEDS_ON } from './nightlife';
 import type { WorldPart } from './part';
-import { PART_STOPS, partOrder } from './partOrder';
+import { neededSoon, type OpensAt, PART_STOPS, partOrder } from './partOrder';
 import { createPeaks } from './peaks';
 import { createPebbles, createStones } from './pebbles';
 import { createPlankton, waterline } from './plankton';
@@ -107,6 +111,8 @@ export const yieldTask = () =>
   });
 /** A build sliced for the lantern room (shared/slice.ts) runs this long before the browser may draw (s29 Task 7b). */
 const SLICE_MS = 8;
+/** ...and this long once the world shows (the far wave's bakes) */
+const FAR_SLICE_MS = 4;
 /** s51: the longest a far part waits for the flight to rest before it compiles anyway (ms). */
 const HOLD_FAR_MS = 20000;
 /** ms between two far parts' compiles (B6, s54) */
@@ -163,6 +169,7 @@ function giveUp(app: App, names: readonly string[]): void {
     if (app.joined.has(n)) continue;
     app.failed.add(n);
     app.baseNames.delete(n);
+    app.placeNames.delete(n);
   }
 }
 
@@ -236,8 +243,13 @@ export async function loadBase(
   beforeFar: () => Promise<unknown> = () => Promise.resolve(),
   /** the heights and the sea, made and compiling since stage A (B3) */
   early: Promise<EarlySea | null> = Promise.resolve(null),
-  /** s66: more stops whose parts the first view waits for (a link's rest of two places, its hour): the near wave's too */
-  alsoHere: readonly StopId[] = [],
+  /**
+   * s66: more stops whose parts the first view waits for (a link's rest of two places, its hour): the near wave's too; and
+   * the stops of the rests on either side, whose parts are made with them
+   */
+  opens: OpensAt = { here: [], before: [], after: [] },
+  /** the baked light's list, asked for since stage A (baked.ts askForLight) */
+  lightAsked = askForLight(opening(), STOP_IDS),
 ): Promise<void> {
   const dressingMeta = app.manifest.base.dressing;
   const auroraMeta = app.manifest.base.aurora;
@@ -247,10 +259,15 @@ export async function loadBase(
   const groveMeta = app.manifest.base.grove;
   // Opening on a cove stop, the cove pack (its cliffs and grove, 0.75 MB) is fetched with the base, not after it: on
   // 10 Mbit/s they joined 1.7 s after the ground and popped into Golden's first view (plan M8 Task 5).
-  const coveFiles = () =>
-    Promise.all([cliffsMeta ? fetchBinary(cliffsMeta.file) : null, groveMeta ? fetchBinary(groveMeta.file) : null]);
-  const coveEarly = [opening(), ...alsoHere].some((s) => COVE_SEEN_FROM.has(s)) ? coveFiles() : null;
-  coveEarly?.catch(() => undefined); // its failure is handled where it is awaited
+  const coveFiles = () => {
+    const cliffs = Promise.resolve(cliffsMeta ? fetchBinary(cliffsMeta.file) : null);
+    const grove = Promise.resolve(groveMeta ? fetchBinary(groveMeta.file) : null);
+    for (const file of [cliffs, grove]) file.catch(() => undefined); // its failure is handled where it is awaited
+    return { cliffs, grove };
+  };
+  const hereStops = [opening(), ...opens.here];
+  const coveHere = hereStops.some((s) => COVE_SEEN_FROM.has(s));
+  const coveEarly = coveHere ? coveFiles() : null;
   // The baked light (Task 11): shadows and the sky's share; `?baked=off` leaves every place unshadowed (an A/B). A
   // failed download leaves it off too: the light is as before, never broken.
   // finer ground near places (Task 10; a 4 m patch over the cove): small (43 kB), with the base, since every plant and rock is placed from the
@@ -265,7 +282,7 @@ export async function loadBase(
   ).catch(() => []);
   const bakedMaps = (async () => {
     // the opening hour's pair before the first view, the other hours after it (Task 11e: −2.6 MB on a first visit)
-      const m = await loadBakedMaps(yieldTask, opening(), STOP_IDS);
+    const m = await loadBakedMaps(lightAsked, yieldTask, opening(), STOP_IDS);
     const first = m.order[0];
     const layer = first ? await m.loadHour(first) : -1;
     // the first upload must carry every layer (the empty ones are lit everywhere), not only the one just filled
@@ -503,9 +520,19 @@ export async function loadBase(
   const byName = new Map(parts);
   // All compiles start at once, nearest parts first (the driver builds pipelines in parallel); each part joins as
   // soon as its own shader is ready, never waiting for one that is slower but not needed here (plan M2.5 Task 8).
-  const join = (name: string) => {
+  const join = async (name: string) => {
     const part = byName.get(name);
-    return part ? compileThenAdd(app, part, name) : Promise.resolve();
+    if (part) return compileThenAdd(app, part, name);
+    // a pack's part kept for the far wave: made now, once its pack's files are in
+    await (HEADLAND_PACK.includes(name) ? rockReady : coveReady);
+    const make = later.get(name);
+    try {
+      if (make) await compileThenAdd(app, await make(), name);
+    } catch (error) {
+      without(name)(error);
+    }
+    later.delete(name);
+    giveUp(app, [name]); // (nothing to do for one that has joined)
   };
   // The headland pack (the arch and the stacks, 1.9 MB of rock) and the cove pack (its cliffs and grove, 0.7 MB) are
   // fetched after the base, so the ground and sea never wait for them, and a failed download costs only that pack
@@ -515,103 +542,138 @@ export async function loadBase(
     capsFound = resolve;
   });
   const surfaceAt = surfaceWith();
-  const coveReady = (async () => {
+  // The packs' parts that neither the opening place, the first Go on nor the rest before needs are only noted here, and
+  // made after the loading screen has gone, in the far wave: baking the plateau's woods alone takes 0.8 s of the page's
+  // time on a desktop, more on a phone
+  const soon = neededSoon([...COVE_PACK, ...HEADLAND_PACK], { ...opens, here: hereStops });
+  const later = new Map<string, () => WorldPart | Promise<WorldPart>>();
+  /** Makes a pack's part and starts its compile, or notes it for the far wave. One that cannot be made costs only itself. */
+  const place = async (joins: Promise<void>[], name: string, make: () => WorldPart | Promise<WorldPart>) => {
+    if (!soon.has(name)) {
+      later.set(name, make);
+      return;
+    }
     try {
-      const [cliffsBuf, groveBuf] = await (coveEarly ?? coveFiles());
-      // Golden's pebbles (s16): made here, drawn with the rock material, so they join with the cove pack
-      const joins: Promise<void>[] = [compileThenAdd(app, createPebbles(surfaceAt, rock), 'pebbles')];
-      await yieldTask();
-      if (cliffsMeta && cliffsBuf)
-        joins.push(compileThenAdd(app, createCliffs(decodeCliffs(cliffsBuf, cliffsMeta), cliffsMeta, rock), 'cliffs'));
+      joins.push(compileThenAdd(app, await make(), name));
+    } catch (error) {
+      without(name)(error);
+    }
+  };
+  /**
+   * A bake of plants: behind the loading screen in one go (in slices, a frame of the hidden world after each made it take
+   * several times as long); once the world shows, in slices, so its frames stay on time (and the governor looks away).
+   */
+  const baked = async (steps: ReturnType<typeof bakeGroveSteps>) => {
+    if (!document.documentElement.classList.contains('is-scene-ready')) return runAll(steps);
+    app.baking = true;
+    try {
+      return await runSliced(steps, FAR_SLICE_MS, yieldTask);
+    } finally {
+      app.baking = false;
+    }
+  };
+  let nearBegun: () => void = () => undefined;
+  /** the near wave's compiles have begun: a pack whose files came early still compiles after them, as it always has */
+  const afterNear = new Promise<void>((resolve) => {
+    nearBegun = resolve;
+  });
+  const coveReady = (async () => {
+    const joins: Promise<void>[] = [];
+    let rocksIn: Promise<void> | null = null;
+    try {
+      if (!coveHere) await afterNear;
+      const files = coveEarly ?? coveFiles();
+      const rocks = async () => {
+        const cliffsBuf = await files.cliffs.catch(without('cliffs'));
+        // Golden's pebbles (s16): made here, drawn with the rock material, so they join with the cove pack
+        await place(joins, 'pebbles', () => createPebbles(surfaceAt, rock));
+        await yieldTask();
+        if (cliffsMeta && cliffsBuf)
+          await place(joins, 'cliffs', () => createCliffs(decodeCliffs(cliffsBuf, cliffsMeta), cliffsMeta, rock));
+      };
+      rocksIn = rocks();
+      // elsewhere the cliffs come late, and the opening view may show a part of the grove's (the arch's scrub)
+      if (coveHere) await rocksIn;
+      const groveBuf = await files.grove;
       if (groveMeta && groveBuf) {
         const groveData = decodeGrove(groveBuf, groveMeta);
         const groveBaked = await runSliced(bakeGroveSteps(groveData, surfaceAt), SLICE_MS, yieldTask);
         const grove = createGrove(groveData, surfaceAt, light, groveBaked);
-        joins.push(compileThenAdd(app, grove, 'grove'));
+        // the arch's scrub crest (s51) shares the grove's shrub (plan M4 Task 3); s63 T8 (owner: the bushes "add some
+        // unique aspect to blue hour"; s62 had them off): back, clipped lower by the wind
+        const makeCaps = async () => {
+          const caps = windClipped(await capsAt);
+          if (!caps.length) throw new Error('no arch to stand on');
+          return createCaps(grove, caps, await baked(bakeCapsSteps(grove, caps)));
+        };
+        await place(joins, 'grove', () => grove);
+        /** plants of a place's own, out of the mirror (each bakes them: 20-60 ms, the plateau's woods 0.8 s) */
+        const props = async (
+          name: string,
+          stop: StopId,
+          plants: Float32Array,
+          groundAt: HeightAt,
+          { mirror = false, crown, shown, far }: PropsLook = {},
+        ) => {
+          const bake = await baked(bakePropsSteps(grove, plants, groundAt, crown, far));
+          return createGroveProps(grove, plants, groundAt, stop, name, mirror, crown, shown, far, bake);
+        };
         // s63 T6: move 3's plateau woods: copses thickening toward the crater, trees along the burn (that flight only)
-        joins.push(
-          compileThenAdd(
-            app,
-            createGroveProps(
-              grove,
-              plateauWoods(drawn, course),
-              drawn,
-              'night',
-              'plateau-woods',
-              false,
-              undefined,
-              streamShown,
-            ),
-            'plateau-woods',
-          ),
+        await place(joins, 'plateau-woods', () =>
+          props('plateau-woods', 'night', plateauWoods(drawn, course), drawn, { shown: streamShown }),
         );
         await yieldTask();
-        joins.push(
-          compileThenAdd(
-            app,
-            createGroveProps(
-              grove,
-              approachWoods(drawn),
-              drawn,
-              'sunrise',
-              'approach-woods',
-              false,
-              undefined,
-              approachShown,
-              true,
-            ),
-            'approach-woods',
-          ),
+        await place(joins, 'approach-woods', () =>
+          props('approach-woods', 'sunrise', approachWoods(drawn), drawn, { shown: approachShown, far: true }),
         );
         // Deep midnight's lone tree on the ridge's knoll (plan M6 Task 3)
-        joins.push(compileThenAdd(app, createLoneTree(grove, ridgeGround), 'lonetree'));
+        await place(joins, 'lonetree', () => createLoneTree(grove, ridgeGround));
         // Sunset's framing tree (plan M8 Task 3, D38)
-        const sunsetEye = [SHOTS.sunset.cam[0], SHOTS.sunset.cam[1]] as const;
-        const frame = scrubInstances(sunsetEye, SHOTS.sunset.look[0], [...SUNSET_FRAME, ...SUNSET_SCRUB], surfaceAt);
         // out of the sea's mirror (s33, Task 16d: its reflection is hidden by the clifftop from Sunset's eye; R203)
-        const scrub = createGroveProps(grove, frame, surfaceAt, 'sunset', 'scrub', false, {
-          model: 0,
-          trim: SUNSET_CROWN,
+        await place(joins, 'scrub', () => {
+          const sunsetEye = [SHOTS.sunset.cam[0], SHOTS.sunset.cam[1]] as const;
+          const frame = scrubInstances(sunsetEye, SHOTS.sunset.look[0], [...SUNSET_FRAME, ...SUNSET_SCRUB], surfaceAt);
+          return props('scrub', 'sunset', frame, surfaceAt, { crown: { model: 0, trim: SUNSET_CROWN } });
         });
-        joins.push(compileThenAdd(app, scrub, 'scrub'));
-        await yieldTask(); // each grove prop bakes its own plants (20-60 ms): the lantern room draws between (s29)
+        await yieldTask(); // the lantern room draws between (s29)
         // shrubs clinging to the drops below Dusk's and Sunrise's eye (M8.5 #2 part 2), on the ground as drawn
         for (const site of cragSites.filter((s) => s.id === 'dusk' || s.id === 'sunrise')) {
           const name = `edge-${site.id}`;
-          joins.push(compileThenAdd(app, createGroveProps(grove, edgeScrub(drawn, site), drawn, site.id, name), name));
+          await place(joins, name, () => props(name, site.id, edgeScrub(drawn, site), drawn, { mirror: true }));
           await yieldTask();
         }
         // trees along Night's rim (plan M8 Task 7), each standing on the rim's top
         // and shrubs on the colonnade's ledge (M8.5 #9), in the same draw; out of the lagoon's mirror (R203, s27: its
         // soft reflection looks the same without them, which cost 0.8 ms at low)
-        const ledge = shellLedgePlants();
-        const rim = new Float32Array([...rimTrees(shellTop), ...ledge]);
-        const rimZ = new Map<string, number>();
-        for (let i = 0; i < rim.length; i += 10) rimZ.set(`${rim[i + 1]},${rim[i + 2]}`, rim[i + 3] as number);
-        const onRim = (x: number, y: number) => rimZ.get(`${x},${y}`) ?? 0;
-        joins.push(compileThenAdd(app, createGroveProps(grove, rim, onRim, 'night', 'rimtrees', false), 'rimtrees'));
+        await place(joins, 'rimtrees', () => {
+          const rim = new Float32Array([...rimTrees(shellTop), ...shellLedgePlants()]);
+          const rimZ = new Map<string, number>();
+          for (let i = 0; i < rim.length; i += 10) rimZ.set(`${rim[i + 1]},${rim[i + 2]}`, rim[i + 3] as number);
+          return props('rimtrees', 'night', rim, (x, y) => rimZ.get(`${x},${y}`) ?? 0);
+        });
         await yieldTask();
-        // the arch's scrub crest (s51) shares the grove's shrub (plan M4 Task 3); s63 T8 (owner: the bushes "add some
-        // unique aspect to blue hour"; s62 had them off): back, clipped lower by the wind
-        joins.push(
-          capsAt.then((caps) =>
-            caps.length ? compileThenAdd(app, createCaps(grove, windClipped(caps)), 'caps') : undefined,
-          ),
-        );
+        await place(joins, 'caps', makeCaps);
       }
-      await Promise.all(joins);
     } catch (error) {
       console.warn('the cove pack failed to load', error);
     }
-    giveUp(app, COVE_PACK);
+    await rocksIn;
+    await Promise.all(joins);
+    giveUp(
+      app,
+      COVE_PACK.filter((n) => !later.has(n)),
+    );
   })();
   const rockReady = (async () => {
+    const joins: Promise<void>[] = [];
     try {
-      const [archBuf, stacksBuf] = await Promise.all([
+      const files = Promise.all([
         archMeta ? fetchBinary(archMeta.file) : null,
         stacksMeta ? fetchBinary(stacksMeta.file) : null,
       ]);
-      const joins: Promise<void>[] = [];
+      files.catch(() => undefined); // its failure is handled where it is awaited
+      await afterNear;
+      const [archBuf, stacksBuf] = await files;
       // Blue hour's sea sparkle lights where the rock meets the water (plan M4 Task 1)
       const feet: Float32Array[] = [];
       const caps: Float32Array[] = [];
@@ -620,32 +682,38 @@ export async function loadBase(
         feet.push(waterline(parts.position, parts.index, archMeta));
         // its scrub crest (s51; off in s62, back in s63 T8)
         caps.push(capInstances(parts.position, parts.index, archMeta, 11));
-        joins.push(compileThenAdd(app, createArch(parts, archMeta, rock), 'arch'));
+        await place(joins, 'arch', () => createArch(parts, archMeta, rock));
       }
       if (stacksMeta && stacksBuf) {
         const parts = decodeStacks(stacksBuf, stacksMeta);
         feet.push(waterline(parts.position, parts.index, stacksMeta));
         // no scrub caps on the stacks (owner, s25: from Blue hour they read as specks floating over the tops); the
         // arch keeps its caps
-        joins.push(compileThenAdd(app, createStacks(parts, stacksMeta, rock), 'stacks'));
+        await place(joins, 'stacks', () => createStacks(parts, stacksMeta, rock));
       }
       capsFound(new Float32Array(caps.flatMap((c) => Array.from(c))));
       const all = new Float32Array(feet.reduce((n, a) => n + a.length, 0));
       feet.reduce((o, a) => (all.set(a, o), o + a.length), 0);
-      joins.push(compileThenAdd(app, createPlankton(all, reducedMotion), 'plankton'));
-      await Promise.all(joins);
+      await place(joins, 'plankton', () => createPlankton(all, reducedMotion));
     } catch (error) {
       console.warn('the headland rock failed to load', error);
     }
-    giveUp(app, HEADLAND_PACK);
+    await Promise.all(joins);
+    giveUp(
+      app,
+      HEADLAND_PACK.filter((n) => !later.has(n)),
+    );
     capsFound(new Float32Array(0)); // no rock, no caps (a second resolve is a no-op)
   })();
   // two waves: what the opening stop shows, then the rest (sharing the driver with far parts slowed the near ones)
   const stop = opening();
-  const order = partOrder([...byName.keys()], stop);
   for (const n of byName.keys()) app.baseNames.add(n);
-  const hereStops = [stop, ...alsoHere];
-  const here = order.filter((n) => hereStops.some((s) => PART_STOPS[n]?.has(s)));
+  /** the packs' parts: Go on and a fade wait for them too */
+  const packNames = [...COVE_PACK, ...HEADLAND_PACK].filter((n) => !app.failed.has(n));
+  // (the sea sparkle shows by the hour wherever the visitor is; the others only at their own places)
+  for (const n of packNames) (n === 'plankton' ? app.baseNames : app.placeNames).add(n);
+  const order = partOrder([...byName.keys(), ...packNames.filter((n) => !soon.has(n))], stop);
+  const here = order.filter((n) => byName.has(n) && hereStops.some((s) => PART_STOPS[n]?.has(s)));
   // each part's compile starts a frame after the last: started together, their shader building ran as one block
   // that froze the lantern room for 0.5 s (R216); the GPU still builds them side by side
   const staggered = async (names: string[], oneByOne = false) => {
@@ -658,8 +726,9 @@ export async function loadBase(
         const by = performance.now() + HOLD_FAR_MS;
         while (app.flying && performance.now() < by) await new Promise((r) => setTimeout(r, 100));
         await join(n);
-        // B6 (s54): a breath between far compiles, so the rest's frames are not all spent on them
-        await new Promise((r) => setTimeout(r, FAR_BREATH_MS));
+        // B6 (s54): a breath between far compiles, so the rest's frames are not all spent on them (none while Go on
+        // waits for them)
+        for (let ms = 0; ms < FAR_BREATH_MS && !app.goWaiting; ms += 100) await new Promise((r) => setTimeout(r, 100));
         continue;
       }
       started.push(join(n));
@@ -669,6 +738,7 @@ export async function loadBase(
         since = performance.now();
       }
     }
+    if (!oneByOne) nearBegun();
     await Promise.all(started);
   };
   performance.mark('boot:built');
